@@ -1,0 +1,22 @@
+# 将证书路径替换为实际路径；HTTPS 部署时设置 SESSION_COOKIE_SECURE=true。
+server {
+    listen 80;
+    server_name songs.example.edu.cn;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name songs.example.edu.cn;
+
+    ssl_certificate /etc/letsencrypt/live/songs.example.edu.cn/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/songs.example.edu.cn/privkey.pem;
+
+    location / {
+        proxy_pass http://127.0.0.1:7100;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Host $host;
+    }
+}

@@ -1,0 +1,58 @@
+server:
+  port: ${SERVER_PORT:7100}
+  address: ${SERVER_ADDRESS:0.0.0.0}
+  forward-headers-strategy: framework
+  shutdown: graceful
+  servlet:
+    session:
+      timeout: 2h
+      cookie:
+        http-only: true
+        same-site: strict
+        secure: ${SESSION_COOKIE_SECURE:false}
+
+spring:
+  application:
+    name: campus-melody
+  datasource:
+    url: jdbc:h2:file:${CAMPUS_DATA_DIR:./data}/campus-melody;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ${CAMPUS_DB_PASSWORD:}
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 1MB
+      max-request-size: 1MB
+  jackson:
+    time-zone: Asia/Shanghai
+  lifecycle:
+    timeout-per-shutdown-phase: 15s
+
+campus:
+  students-file: ${CAMPUS_STUDENTS_FILE:./students.txt}
+  data-dir: ${CAMPUS_DATA_DIR:./data}
+  hash-secret: ${CAMPUS_HASH_SECRET:}
+  admin-username: ${CAMPUS_ADMIN_USERNAME:admin}
+  admin-password: ${CAMPUS_ADMIN_PASSWORD:admin123}
+  deepseek:
+    api-key: ${DEEPSEEK_API_KEY:}
+    base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+    model: ${DEEPSEEK_MODEL:deepseek-flash}
+    timeout-seconds: ${DEEPSEEK_TIMEOUT_SECONDS:20}
+  turnstile:
+    site-key: ${TURNSTILE_SITE_KEY:}
+    secret-key: ${TURNSTILE_SECRET_KEY:}
+    site-verify-url: ${TURNSTILE_SITE_VERIFY_URL:https://challenges.cloudflare.com/turnstile/v0/siteverify}
+    expected-hostname: ${TURNSTILE_EXPECTED_HOSTNAME:hbicdg.xin}
+    validate-action: ${TURNSTILE_VALIDATE_ACTION:true}
+    timeout-seconds: ${TURNSTILE_TIMEOUT_SECONDS:10}
+
+logging:
+  level:
+    root: info
+    campus.melody: info

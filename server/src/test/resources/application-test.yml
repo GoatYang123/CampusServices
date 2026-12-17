@@ -1,0 +1,19 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:campus-test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+campus:
+  students-file: src/test/resources/students.txt
+  data-dir: target/test-data
+  hash-secret: test-only-secret-key-with-at-least-32-characters
+  admin-username: admin
+  admin-password: test-password
+  turnstile:
+    site-key: 1x00000000000000000000AA
+    secret-key: 1x0000000000000000000000000000000AA
+    expected-hostname: ""
+    validate-action: false
+logging:
+  level:
+    root: warn

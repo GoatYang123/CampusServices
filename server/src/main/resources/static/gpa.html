@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f5f5f7">
+    <meta name="description" content="HBIC OSSD GPA Calculator — enter an individual weight for every quiz, assignment, project, test and final exam.">
+    <title>GPA 成绩计算器 · HBIC校园服务</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=1.3.1.1217">
+    <link rel="stylesheet" href="/gpa.css">
+    <script src="/turnstile.js?v=1.3.1.1217" defer></script>
+    <script src="/gpa.js?v=1.3.1.1217" defer></script>
+    <script src="/background.js" defer></script>
+</head>
+<body class="student-page gpa-page">
+<canvas class="ambient-background" aria-hidden="true"></canvas>
+<header class="site-header">
+    <div class="header-inner">
+        <a class="brand" href="/" aria-label="HBIC校园服务首页 / HBIC Campus Services home">
+            <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 8l11-2M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+            <span><strong>HBIC校园服务</strong><small>HBIC Campus Services</small></span>
+        </a>
+        <nav class="header-actions" aria-label="Quick navigation / 快捷导航">
+            <a class="text-button" href="/?view=forum">Forum <span class="nav-zh">HBIC论坛</span></a>
+            <a class="text-button" href="/?view=melody">Melody <span class="nav-zh">校园点歌台</span></a>
+            <a class="text-button gpa-current" href="/gpa.html" aria-current="page">GPA <span class="nav-zh">成绩计算器</span></a>
+            <a class="text-button" href="/?view=guidelines">Guidelines <span class="nav-zh">服务指南</span></a>
+            <a class="text-button admin-entry" href="/admin.html">Station <span class="nav-zh">管理后台</span></a>
+            <a class="text-button" href="/?view=updates">Updates <span class="nav-zh">更新日志</span></a>
+        </nav>
+    </div>
+</header>
+
+<main class="page-shell gpa-shell">
+    <section class="gpa-hero" aria-labelledby="gpa-title">
+        <div>
+            <p class="eyebrow">OSSD GRADE PLANNER</p>
+            <h1 id="gpa-title">Every mark.<br><span>Every weight.</span></h1>
+            <p class="hero-zh">每一项成绩，都有它自己的分量。</p>
+        </div>
+        <p>Start with the assessments you know. Your current grade uses completed work only, and the forecast guides your next step.<span>先填写已知项目即可。当前成绩只计算已完成部分，目标预测会告诉你后续需要努力达到的水平。</span></p>
+    </section>
+
+    <section class="card gpa-account" aria-labelledby="storage-title">
+        <div class="gpa-account-intro">
+            <p class="eyebrow">PRIVATE GRADE STORAGE</p>
+            <h2 id="storage-title">Your grades, ready next time.</h2>
+            <p class="section-zh">登录后按课程保存，下次继续录入。</p>
+        </div>
+        <form id="gpa-login-form" class="gpa-login-form" novalidate>
+            <div><label for="gpa-student-name-input">Student name <span class="label-zh">学生姓名</span></label><input id="gpa-student-name-input" name="name" maxlength="80" autocomplete="name" placeholder="Name on the roster / 名单内姓名" required></div>
+            <div class="turnstile-field"><div id="gpa-turnstile" class="turnstile-widget"></div></div>
+            <button id="gpa-login-button" class="secondary-button" type="submit">Sign in to save <span class="button-zh">登录并保存成绩</span></button>
+        </form>
+        <div id="gpa-student-panel" class="gpa-student-panel hidden">
+            <div class="gpa-signed-in"><small>Signed in / 当前学生</small><strong id="gpa-student-name"></strong></div>
+            <div class="gpa-course-picker">
+                <label for="saved-courses">Saved courses / 已保存课程</label>
+                <div class="gpa-course-picker-row">
+                    <select id="saved-courses"><option value="">+ New course / 新建课程</option></select>
+                    <button id="delete-course-button" class="delete-course-button" type="button" disabled>Delete <span class="button-zh">删除</span></button>
+                </div>
+            </div>
+            <button id="gpa-logout-button" class="text-button" type="button">Sign out / 退出</button>
+        </div>
+        <p id="gpa-account-error" class="form-error" role="alert"></p>
+    </section>
+
+    <div class="gpa-layout">
+        <section class="card gpa-form-card" aria-labelledby="planner-title">
+            <div class="section-heading">
+                <div><p class="eyebrow">COURSE DETAILS</p><h2 id="planner-title">Assessment planner</h2><p class="section-zh">课程成绩计算</p></div>
+                <span id="weight-status" class="weight-status">0% planned · 100% unassigned</span>
+            </div>
+            <form id="gpa-form" novalidate>
+                <div class="form-two-columns gpa-course-fields">
+                    <div><label for="subject">Subject <span class="label-zh">课程名称</span></label><input id="subject" maxlength="80" value="ICS3U" autocomplete="off" required></div>
+                    <div><label for="target">Target grade <span class="label-zh">目标成绩（%）</span></label><input id="target" type="number" min="0" max="100" step="0.01" value="80" required></div>
+                </div>
+
+                <div class="assessment-head" aria-hidden="true"><span>Item / 项目</span><span>Category / 类别</span><span>Weight % / 权重</span><span>Score % / 分数</span><span></span></div>
+                <div id="assessment-list" class="assessment-list"></div>
+
+                <div class="assessment-actions">
+                    <button id="add-assessment" class="secondary-button" type="button">+ Add assessment <span class="button-zh">添加项目</span></button>
+                    <p>Enter only the assessments you know. Total weight cannot exceed 100%.<br><span>只填写已知的考核项目即可，权重合计不能超过 100%，其余可稍后补充。</span></p>
+                </div>
+                <p id="gpa-error" class="form-error" role="alert"></p>
+                <div class="gpa-submit-actions">
+                    <button id="save-grades-button" class="secondary-button" type="button" disabled>Save to server <span class="button-zh">保存到服务器</span></button>
+                    <button id="calculate-button" class="primary-button" type="submit"><span>Calculate my grade <span class="button-zh">计算当前成绩</span></span><span aria-hidden="true">→</span></button>
+                </div>
+                <p id="save-status" class="save-status" role="status">Sign in to save this course on the server. / 登录后可保存这门课程。</p>
+            </form>
+        </section>
+
+        <aside class="gpa-results" aria-live="polite">
+            <section class="gpa-result-main">
+                <p class="eyebrow">CURRENT WEIGHTED GRADE</p>
+                <div class="grade-line"><strong id="current-grade">—</strong><span>%</span><b id="grade-level">Level —</b></div>
+                <p id="result-subject">Complete the planner to see your result.</p>
+                <div class="weight-progress" aria-label="Completed course weight"><span id="weight-progress-bar"></span></div>
+                <div class="result-weight"><span><b id="completed-weight">—</b>% completed</span><span><b id="remaining-weight">—</b>% upcoming</span></div>
+            </section>
+            <section class="card target-card">
+                <p class="eyebrow">TARGET FORECAST</p>
+                <h2 id="target-heading">Plan your next step.</h2>
+                <p id="target-message" class="section-zh">输入成绩后，这里会显示目标预测。</p>
+                <div class="required-grade"><strong id="required-grade">—</strong><span>%</span></div>
+                <p id="required-label">Required average on remaining work</p>
+                <dl class="result-details">
+                    <div><dt>Maximum possible final</dt><dd><span id="maximum-grade">—</span>%</dd></div>
+                    <div><dt>Planned assessment weight</dt><dd><span id="planned-weight">—</span>%</dd></div>
+                    <div><dt>Weight not yet planned</dt><dd><span id="unassigned-weight">—</span>%</dd></div>
+                    <div><dt>Completed assessments</dt><dd id="completed-count">—</dd></div>
+                    <div><dt>Calculation basis</dt><dd>Completed weight only</dd></div>
+                </dl>
+            </section>
+            <p class="gpa-note">Current grade is normalized across completed work. Upcoming items are not treated as zero. Grades are stored only for the signed-in student when you select “Save to server”; other students cannot read them.<br>当前成绩按已完成项目的权重归一化，未考及尚未填写的权重均不会按 0 分计算。登录学生点击“保存到服务器”后，成绩才会按学生与课程保存，其他学生无法读取。</p>
+        </aside>
+    </div>
+</main>
+<footer class="site-footer">
+    <div class="footer-main"><span>HBIC校园服务 · OSSD 成绩计算器</span><span>Every mark. Every weight. · 清晰掌握每一项成绩</span></div>
+    <div class="footer-meta"><a class="footer-contact" href="mailto:feifayang@qq.com">Contact us <span class="label-zh">联系我们</span> · feifayang@qq.com</a><span class="icp-placeholder">京ICP备2026088999号</span></div>
+</footer>
+</body>
+</html>

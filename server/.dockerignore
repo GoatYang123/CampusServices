@@ -1,0 +1,6 @@
+target
+data
+.mvn
+node_modules
+.git
+*.log

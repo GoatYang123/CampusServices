@@ -1,0 +1,477 @@
+"use strict";
+
+const list = document.querySelector("#assessment-list");
+const form = document.querySelector("#gpa-form");
+const addButton = document.querySelector("#add-assessment");
+const errorBox = document.querySelector("#gpa-error");
+const calculateButton = document.querySelector("#calculate-button");
+const saveButton = document.querySelector("#save-grades-button");
+const subjectInput = document.querySelector("#subject");
+const targetInput = document.querySelector("#target");
+const savedCourses = document.querySelector("#saved-courses");
+const deleteCourseButton = document.querySelector("#delete-course-button");
+const accountError = document.querySelector("#gpa-account-error");
+const saveStatus = document.querySelector("#save-status");
+let csrfToken = "";
+let studentName = "";
+let formDirty = false;
+let turnstileEnabled = false;
+
+const defaults = [
+    { name: "Quiz 1", category: "QUIZ", weight: "10", score: "85" },
+    { name: "Assignment 1", category: "ASSIGNMENT", weight: "20", score: "88" },
+    { name: "Project 1", category: "PROJECT", weight: "20", score: "" }
+];
+
+async function api(path, options = {}) {
+    const method = (options.method || "GET").toUpperCase();
+    const headers = { Accept: "application/json", ...(options.headers || {}) };
+    if (options.body) headers["Content-Type"] = "application/json";
+    if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
+    const response = await fetch(path, { ...options, method, headers, credentials: "same-origin" });
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body?.success) {
+        const error = new Error(body?.message || "Request failed. Please try again. / 请求失败，请稍后重试");
+        error.status = response.status;
+        throw error;
+    }
+    return body.data;
+}
+
+async function prepareGpaTurnstile() {
+    if (!turnstileEnabled) return;
+    try {
+        await CampusTurnstile.render(
+            "gpa-turnstile",
+            "student-login",
+            () => { accountError.textContent = ""; },
+            (message) => { accountError.textContent = message; }
+        );
+    } catch {
+        accountError.textContent = "Verification could not load. Please refresh and retry. / 验证加载失败，请刷新后重试";
+    }
+}
+
+async function requireGpaTurnstile() {
+    if (!turnstileEnabled) return "";
+    await prepareGpaTurnstile();
+    const token = CampusTurnstile.response("gpa-turnstile");
+    if (!token) throw new Error("Please complete human verification. / 请先完成人机验证");
+    return token;
+}
+
+function addAssessment(data = {}) {
+    if (list.children.length >= 100) return;
+    const row = document.createElement("div");
+    row.className = "assessment-row";
+    row.innerHTML = `
+        <input class="assessment-name" type="text" maxlength="80" aria-label="Assessment name / 项目名称" placeholder="Item name / 项目名称" required>
+        <select class="assessment-category" aria-label="Category / 类别">
+            <option value="QUIZ">Quiz / 测验</option>
+            <option value="ASSIGNMENT">Assignment / 作业</option>
+            <option value="PROJECT">Project / 项目</option>
+            <option value="TEST">Test / 单元测试</option>
+            <option value="FINAL_EXAM">Final Exam / 期末考试</option>
+        </select>
+        <input class="assessment-weight" type="number" min="0.01" max="100" step="0.01" aria-label="Weight percent / 权重百分比" placeholder="Weight" required>
+        <input class="assessment-score" type="number" min="0" max="100" step="0.01" aria-label="Score percent; blank if upcoming / 分数，未考留空" placeholder="Upcoming">
+        <button class="remove-assessment" type="button" aria-label="Remove assessment / 删除项目" title="Remove / 删除">×</button>`;
+    row.querySelector(".assessment-name").value = data.name || `Quiz ${document.querySelectorAll('.assessment-category option[value="QUIZ"]:checked').length + 1}`;
+    row.querySelector(".assessment-category").value = data.category || "QUIZ";
+    row.querySelector(".assessment-weight").value = data.weight ?? "";
+    row.querySelector(".assessment-score").value = data.score ?? "";
+    row.querySelector(".remove-assessment").addEventListener("click", () => {
+        if (list.children.length === 1) {
+            showError("Keep at least one assessment. / 至少保留一个考核项目。");
+            return;
+        }
+        row.remove();
+        updateWeightStatus();
+        updateRemoveButtons();
+        markDirty();
+    });
+    row.addEventListener("input", () => {
+        errorBox.textContent = "";
+        updateWeightStatus();
+        markDirty();
+    });
+    row.addEventListener("change", () => {
+        updateWeightStatus();
+        markDirty();
+    });
+    list.append(row);
+    updateWeightStatus();
+    updateRemoveButtons();
+}
+
+function updateRemoveButtons() {
+    addButton.disabled = list.children.length >= 100;
+}
+
+function readNumber(input, label, allowBlank, allowZero) {
+    const raw = input.value.trim();
+    if (!raw) {
+        if (allowBlank) return null;
+        throw new Error(`${label} is required / 请填写${label}。`);
+    }
+    if (!/^\d+(\.\d{1,2})?$/.test(raw)) {
+        throw new Error(`${label} must be a number with at most 2 decimals / ${label}须为最多两位小数的数字。`);
+    }
+    const value = Number(raw);
+    const minimumValid = allowZero ? value >= 0 : value > 0;
+    if (!Number.isFinite(value) || !minimumValid || value > 100) {
+        throw new Error(`${label} must be ${allowZero ? "0–100" : "greater than 0 and at most 100"} / ${label}超出范围。`);
+    }
+    return value;
+}
+
+function collectRequest() {
+    const subject = subjectInput.value.trim();
+    if (!subject) throw new Error("Enter a subject name. / 请填写课程名称。");
+    const target = readNumber(targetInput, "Target / 目标成绩", false, true);
+    const names = new Set();
+    let finalExams = 0;
+    let total = 0;
+    const assessments = [...list.children].map((row, index) => {
+        const name = row.querySelector(".assessment-name").value.trim();
+        if (!name) throw new Error(`Assessment ${index + 1}: enter a name / 请填写第 ${index + 1} 项名称。`);
+        const normalized = name.toLocaleLowerCase();
+        if (names.has(normalized)) throw new Error(`Duplicate assessment name: ${name} / 项目名称不能重复。`);
+        names.add(normalized);
+        const category = row.querySelector(".assessment-category").value;
+        if (category === "FINAL_EXAM" && ++finalExams > 1) {
+            throw new Error("Only one Final Exam is allowed. / Final Exam 只能添加一次。");
+        }
+        const weight = readNumber(row.querySelector(".assessment-weight"), `Weight for ${name} / ${name} 的权重`, false, false);
+        const score = readNumber(row.querySelector(".assessment-score"), `Score for ${name} / ${name} 的分数`, true, true);
+        total += weight;
+        return { name, category, weight, score };
+    });
+    if (total > 100.000001) {
+        throw new Error(`Total weight is ${Number(total.toFixed(2))}%; it cannot exceed 100%. / 当前权重合计 ${Number(total.toFixed(2))}%，不能超过 100%。`);
+    }
+    if (!assessments.some(item => item.score !== null)) {
+        throw new Error("Enter at least one completed score. / 请至少填写一个已完成分数。");
+    }
+    return { subject, target, assessments };
+}
+
+function updateWeightStatus() {
+    let total = 0;
+    list.querySelectorAll(".assessment-weight").forEach(input => {
+        const value = Number(input.value);
+        if (input.value && Number.isFinite(value)) total += value;
+    });
+    total = Number(total.toFixed(2));
+    const valid = total <= 100.000001;
+    const badge = document.querySelector("#weight-status");
+    const unassigned = Math.max(0, Number((100 - total).toFixed(2)));
+    badge.textContent = `${total}% planned · ${unassigned}% unassigned`;
+    badge.classList.toggle("valid", valid);
+}
+
+function showError(message) {
+    errorBox.textContent = message;
+}
+
+function markDirty() {
+    formDirty = true;
+    saveStatus.textContent = studentName
+        ? "Unsaved changes / 有尚未保存的修改"
+        : "Sign in to save this course on the server. / 登录后可保存这门课程。";
+}
+
+function updateDeleteButton() {
+    deleteCourseButton.disabled = !studentName || !savedCourses.value;
+}
+
+function updateAccount() {
+    const signedIn = Boolean(studentName);
+    document.querySelector("#gpa-login-form").classList.toggle("hidden", signedIn);
+    document.querySelector("#gpa-student-panel").classList.toggle("hidden", !signedIn);
+    document.querySelector("#gpa-student-name").textContent = studentName;
+    saveButton.disabled = !signedIn;
+    if (!signedIn) {
+        savedCourses.replaceChildren(new Option("+ New course / 新建课程", ""));
+        saveStatus.textContent = "Sign in to save this course on the server. / 登录后可保存这门课程。";
+    }
+    updateDeleteButton();
+}
+
+function applySession(session) {
+    csrfToken = session.csrfToken || "";
+    studentName = session.role === "student" ? session.name : "";
+    updateAccount();
+}
+
+async function ensureSession() {
+    if (csrfToken) return;
+    applySession(await api("/api/auth/session"));
+}
+
+async function calculate(request) {
+    await ensureSession();
+    return api("/api/gpa/calculate", { method: "POST", body: JSON.stringify(request) });
+}
+
+function renderResult(result) {
+    document.querySelector("#current-grade").textContent = result.currentGrade;
+    document.querySelector("#grade-level").textContent = `Level ${result.level}`;
+    document.querySelector("#result-subject").textContent = `${result.subject} · Target ${result.target}%`;
+    document.querySelector("#completed-weight").textContent = result.completedWeight;
+    document.querySelector("#remaining-weight").textContent = result.remainingWeight;
+    document.querySelector("#planned-weight").textContent = result.plannedWeight;
+    document.querySelector("#unassigned-weight").textContent = result.unassignedWeight;
+    document.querySelector("#weight-progress-bar").style.width = `${result.completedWeight}%`;
+    document.querySelector("#required-grade").textContent = result.requiredRemainingAverage ?? "—";
+    document.querySelector("#maximum-grade").textContent = result.maximumPossible;
+    document.querySelector("#completed-count").textContent = `${result.completedCount} / ${result.assessmentCount}`;
+    document.querySelector("#target-message").textContent = result.targetMessage;
+    const headings = {
+        ON_TRACK: "Your target is within reach.",
+        ALREADY_REACHED: "Target secured.",
+        NOT_POSSIBLE: "Target needs a rethink."
+    };
+    document.querySelector("#target-heading").textContent = headings[result.targetStatus] || "Target forecast";
+    const requiredLabels = {
+        ON_TRACK: "Average needed across all remaining course weight / 全部剩余课程所需加权平均分",
+        ALREADY_REACHED: "Target secured / 即使剩余项目得 0 分也能达标",
+        NOT_POSSIBLE: "No achievable remaining average / 无可达成的剩余平均分"
+    };
+    document.querySelector("#required-label").textContent = requiredLabels[result.targetStatus] || "Target forecast";
+}
+
+function clearResult() {
+    ["current-grade", "completed-weight", "remaining-weight", "planned-weight", "unassigned-weight",
+        "required-grade", "maximum-grade", "completed-count"].forEach(id => {
+        document.getElementById(id).textContent = "—";
+    });
+    document.querySelector("#grade-level").textContent = "Level —";
+    document.querySelector("#result-subject").textContent = "Complete the planner to see your result.";
+    document.querySelector("#weight-progress-bar").style.width = "0";
+    document.querySelector("#target-heading").textContent = "Plan your next step.";
+    document.querySelector("#target-message").textContent = "输入成绩后，这里会显示目标预测。";
+    document.querySelector("#required-label").textContent = "Required average on remaining work";
+}
+
+function formatSavedAt(value) {
+    if (!value) return "";
+    return new Intl.DateTimeFormat("en-GB", {
+        year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false
+    }).format(new Date(value));
+}
+
+async function refreshCourseList() {
+    const courses = await api("/api/gpa/courses");
+    const currentSubject = subjectInput.value.trim().toLocaleLowerCase();
+    savedCourses.replaceChildren(new Option("+ New course / 新建课程", ""));
+    courses.forEach(course => savedCourses.add(new Option(course.subject, course.subject)));
+    const matching = courses.find(course => course.subject.toLocaleLowerCase() === currentSubject);
+    savedCourses.value = matching ? matching.subject : "";
+    updateDeleteButton();
+    return courses;
+}
+
+function applyCourse(course) {
+    subjectInput.value = course.subject;
+    targetInput.value = course.target;
+    list.replaceChildren();
+    course.assessments.forEach(addAssessment);
+    renderResult(course.calculation);
+    formDirty = false;
+    errorBox.textContent = "";
+    saveStatus.textContent = `Saved to server · ${formatSavedAt(course.updatedAt)} / 已保存到服务器`;
+}
+
+async function loadCourse(subject) {
+    accountError.textContent = "";
+    saveButton.disabled = true;
+    try {
+        const course = await api(`/api/gpa/course?subject=${encodeURIComponent(subject)}`);
+        if (course) applyCourse(course);
+    } catch (error) {
+        accountError.textContent = error.message;
+        if (error.status === 401) applySession({ role: "guest", csrfToken: "" });
+    } finally {
+        saveButton.disabled = !studentName;
+        updateDeleteButton();
+    }
+}
+
+async function restoreSavedCourse() {
+    const courses = await refreshCourseList();
+    const currentSubject = subjectInput.value.trim().toLocaleLowerCase();
+    const matching = courses.find(course => course.subject.toLocaleLowerCase() === currentSubject);
+    const selected = matching || (!formDirty ? courses[0] : null);
+    if (selected) {
+        savedCourses.value = selected.subject;
+        await loadCourse(selected.subject);
+    }
+}
+
+function startNewCourse() {
+    savedCourses.value = "";
+    updateDeleteButton();
+    subjectInput.value = "";
+    targetInput.value = "80";
+    list.replaceChildren();
+    addAssessment({ name: "Quiz 1", category: "QUIZ", weight: "", score: "" });
+    clearResult();
+    formDirty = true;
+    errorBox.textContent = "";
+    saveStatus.textContent = "New course — not saved yet. / 新课程尚未保存。";
+    subjectInput.focus();
+}
+
+form.addEventListener("submit", async event => {
+    event.preventDefault();
+    errorBox.textContent = "";
+    let request;
+    try {
+        request = collectRequest();
+    } catch (error) {
+        showError(error.message);
+        return;
+    }
+    calculateButton.disabled = true;
+    calculateButton.querySelector("span").firstChild.textContent = "Calculating… ";
+    try {
+        renderResult(await calculate(request));
+    } catch (error) {
+        showError(error.message);
+    } finally {
+        calculateButton.disabled = false;
+        calculateButton.querySelector("span").firstChild.textContent = "Calculate my grade ";
+    }
+});
+
+saveButton.addEventListener("click", async () => {
+    errorBox.textContent = "";
+    accountError.textContent = "";
+    if (!studentName) {
+        accountError.textContent = "Please sign in before saving. / 请先登录再保存成绩。";
+        return;
+    }
+    let request;
+    try {
+        request = collectRequest();
+    } catch (error) {
+        showError(error.message);
+        return;
+    }
+    saveButton.disabled = true;
+    calculateButton.disabled = true;
+    saveStatus.textContent = "Saving… / 正在保存…";
+    try {
+        const saved = await api("/api/gpa/course", { method: "PUT", body: JSON.stringify(request) });
+        renderResult(saved.calculation);
+        formDirty = false;
+        saveStatus.textContent = `Saved to server · ${formatSavedAt(saved.savedAt)} / 已保存到服务器`;
+        await refreshCourseList();
+    } catch (error) {
+        saveStatus.textContent = "Not saved / 尚未保存";
+        showError(error.message);
+        if (error.status === 401) {
+            applySession({ role: "guest", csrfToken: "" });
+            accountError.textContent = "Your session has expired. Please sign in again. / 登录已过期，请重新登录。";
+        }
+    } finally {
+        saveButton.disabled = !studentName;
+        calculateButton.disabled = false;
+    }
+});
+
+deleteCourseButton.addEventListener("click", async () => {
+    accountError.textContent = "";
+    errorBox.textContent = "";
+    const subject = savedCourses.value;
+    if (!studentName || !subject) return;
+    const confirmed = window.confirm(
+        `Delete the saved course “${subject}”? This cannot be undone.\n确定删除已保存课程“${subject}”吗？此操作无法撤销。`);
+    if (!confirmed) return;
+    deleteCourseButton.disabled = true;
+    saveButton.disabled = true;
+    savedCourses.disabled = true;
+    saveStatus.textContent = "Deleting… / 正在删除…";
+    try {
+        await api(`/api/gpa/course?subject=${encodeURIComponent(subject)}`, { method: "DELETE" });
+        await refreshCourseList();
+        startNewCourse();
+        saveStatus.textContent = `Deleted ${subject} / 已删除课程 ${subject}`;
+    } catch (error) {
+        saveStatus.textContent = "Not deleted / 尚未删除";
+        accountError.textContent = error.message;
+        if (error.status === 401) {
+            applySession({ role: "guest", csrfToken: "" });
+            accountError.textContent = "Your session has expired. Please sign in again. / 登录已过期，请重新登录。";
+        }
+    } finally {
+        savedCourses.disabled = false;
+        saveButton.disabled = !studentName;
+        updateDeleteButton();
+    }
+});
+
+document.querySelector("#gpa-login-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    accountError.textContent = "";
+    const button = document.querySelector("#gpa-login-button");
+    const name = document.querySelector("#gpa-student-name-input").value.trim();
+    if (!name) {
+        accountError.textContent = "Enter your student name. / 请输入学生姓名。";
+        return;
+    }
+    button.disabled = true;
+    try {
+        const turnstileToken = await requireGpaTurnstile();
+        const session = await api("/api/auth/student/login", { method: "POST", body: JSON.stringify({ name, turnstileToken }) });
+        applySession(session);
+        saveStatus.textContent = "Signed in — select Save to server after reviewing your grades. / 已登录，核对成绩后点击保存。";
+        await restoreSavedCourse();
+        document.querySelector("#gpa-login-form").reset();
+    } catch (error) {
+        accountError.textContent = error.message;
+    } finally {
+        if (turnstileEnabled) CampusTurnstile.reset("gpa-turnstile");
+        button.disabled = false;
+    }
+});
+
+document.querySelector("#gpa-logout-button").addEventListener("click", async () => {
+    accountError.textContent = "";
+    try {
+        await api("/api/auth/logout", { method: "POST" });
+        applySession({ role: "guest", csrfToken: "" });
+    } catch (error) {
+        accountError.textContent = error.message;
+    }
+});
+
+savedCourses.addEventListener("change", () => {
+    if (savedCourses.value) loadCourse(savedCourses.value);
+    else startNewCourse();
+});
+
+[subjectInput, targetInput].forEach(input => input.addEventListener("input", markDirty));
+addButton.addEventListener("click", () => {
+    addAssessment();
+    markDirty();
+});
+
+(async function initialize() {
+    defaults.forEach(addAssessment);
+    formDirty = false;
+    try {
+        const [session, settings] = await Promise.all([
+            api("/api/auth/session"),
+            api("/api/settings/public")
+        ]);
+        turnstileEnabled = Boolean(settings.turnstileEnabled);
+        CampusTurnstile.configure(settings);
+        await prepareGpaTurnstile();
+        applySession(session);
+        if (studentName) await restoreSavedCourse();
+    } catch (error) {
+        accountError.textContent = error.message;
+    }
+})();

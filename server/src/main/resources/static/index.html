@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f5f5f7">
+    <meta name="description" content="HBIC Campus Services — campus tools and song requests in one place. HBIC校园服务，校园工具与点歌服务一站可达。">
+    <title>HBIC校园服务 · HBIC Campus Services</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=1.3.1.1217">
+    <script src="/turnstile.js?v=1.3.1.1217" defer></script>
+    <script src="/app.js?v=1.3.1.1217" defer></script>
+    <script src="/background.js?v=1.3.1.1217" defer></script>
+</head>
+<body class="student-page">
+<canvas class="ambient-background" aria-hidden="true"></canvas>
+<header class="site-header">
+    <div class="header-inner">
+        <a class="brand" href="/" aria-label="HBIC校园服务首页 / HBIC Campus Services home">
+            <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 8l11-2M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+            <span><strong data-site-name>HBIC校园服务</strong><small>HBIC Campus Services</small></span>
+        </a>
+        <nav class="header-actions" aria-label="Quick navigation / 快捷导航">
+            <button class="text-button service-nav-button hidden active" id="forum-nav" type="button" aria-current="page">Forum <span class="nav-zh">HBIC论坛</span></button>
+            <button class="text-button service-nav-button hidden" id="melody-nav" type="button">Melody <span class="nav-zh">校园点歌台</span></button>
+            <a class="text-button" href="/gpa.html">GPA <span class="nav-zh">成绩计算器</span></a>
+            <button class="text-button" id="rules-button" type="button">Guidelines <span class="nav-zh">服务指南</span></button>
+            <a class="text-button admin-entry" href="/admin.html">Station <span class="nav-zh">管理后台</span></a>
+            <button class="text-button" id="updates-button" type="button">Updates <span class="nav-zh">更新日志</span></button>
+        </nav>
+    </div>
+</header>
+
+<main class="page-shell">
+    <section id="login-view" class="login-layout" aria-labelledby="login-title">
+        <div class="login-intro">
+            <p class="eyebrow">CAMPUS SERVICES</p>
+            <h1 id="login-title">Your campus.<br><span>Made simple.</span></h1>
+            <p class="intro-copy" data-site-description>Campus services, all in one place. / 校园服务，一站可达。</p>
+            <div class="record-visual" aria-hidden="true"><span></span></div>
+        </div>
+        <div class="login-card card">
+            <p class="eyebrow">STUDENT ACCESS</p>
+            <div class="auth-switch" role="tablist" aria-label="Student access / 学生登录与注册">
+                <button id="login-tab" class="auth-tab active" type="button" role="tab" aria-selected="true" aria-controls="login-panel">Sign in <span class="tab-zh">登录</span></button>
+                <button id="register-tab" class="auth-tab" type="button" role="tab" aria-selected="false" aria-controls="register-panel">Register <span class="tab-zh">注册</span></button>
+            </div>
+            <div id="login-panel" role="tabpanel" aria-labelledby="login-tab">
+                <h2>Student sign in</h2>
+                <p class="section-zh">学生登录</p>
+                <p class="muted">Enter your name exactly as it appears on the student roster.</p>
+                <p class="muted zh-copy">请输入学生名单中的真实姓名。</p>
+                <form id="login-form" class="stack-form">
+                    <label for="student-name">Full name <span class="label-zh">学生姓名</span></label>
+                    <input id="student-name" name="name" type="text" maxlength="80" autocomplete="name" placeholder="Your name / 学生姓名" required>
+                    <p class="field-hint">Roster members only. No password required. / 无需密码，仅名单内学生可登录。</p>
+                    <div class="turnstile-field"><div id="login-turnstile" class="turnstile-widget"></div></div>
+                    <button class="primary-button full-width" type="submit"><span>Enter HBIC <span class="button-zh">进入HBIC校园服务</span></span><span aria-hidden="true">→</span></button>
+                    <p id="login-error" class="form-error" role="alert"></p>
+                </form>
+            </div>
+            <div id="register-panel" class="hidden" role="tabpanel" aria-labelledby="register-tab">
+                <h2>Create your account</h2>
+                <p class="section-zh">新学生注册</p>
+                <p class="muted">Register once with your name and birth date.</p>
+                <p class="muted zh-copy">使用姓名和生日完成注册，每位学生仅可注册一次。</p>
+                <div id="registration-closed" class="registration-closed hidden" role="status">
+                    <strong>Registration is currently closed.</strong>
+                    <p>Please check back later or contact the station administrator.</p>
+                    <p class="section-zh">当前暂未开放注册，请稍后再试或联系广播站管理员。</p>
+                </div>
+                <form id="register-form" class="stack-form">
+                    <label for="register-name">Full name <span class="label-zh">学生姓名</span></label>
+                    <input id="register-name" name="name" type="text" maxlength="80" autocomplete="name" placeholder="Your name / 学生姓名" required>
+                    <label for="register-birth-date">Birth date <span class="label-zh">生日</span></label>
+                    <input id="register-birth-date" name="birthDate" type="date" min="1900-01-01" required>
+                    <p class="field-hint">Your birth date is stored privately and never shown on the site. / 生日仅保存在服务端，不会在网站公开。</p>
+                    <div class="turnstile-field"><div id="register-turnstile" class="turnstile-widget"></div></div>
+                    <button class="primary-button full-width" type="submit"><span>Register &amp; sign in <span class="button-zh">注册并登录</span></span><span aria-hidden="true">→</span></button>
+                    <p id="register-error" class="form-error" role="alert"></p>
+                </form>
+            </div>
+            <div class="privacy-note">Your name is protected with HMAC-SHA-256 for duplicate prevention.<br><span>姓名将经 HMAC-SHA-256 哈希后用于防重复校验。</span></div>
+        </div>
+    </section>
+
+    <section id="app-view" class="app-layout hidden" aria-label="HBIC校园服务学生端 / HBIC student app">
+        <div class="welcome-row">
+            <div>
+                <p class="eyebrow" id="service-eyebrow">HBIC FORUM · HBIC论坛</p>
+                <h1 id="service-title">Every voice, connected.</h1>
+                <p class="hero-zh" id="service-description">分享校园里的此刻，听见彼此的声音。</p>
+            </div>
+            <div class="user-chip">
+                <span class="avatar" id="user-avatar">S</span>
+                <span><small>Signed in / 当前学生</small><strong id="current-user"></strong></span>
+                <button id="logout-button" class="icon-button" type="button" title="Sign out / 退出登录" aria-label="Sign out / 退出登录">↗</button>
+            </div>
+        </div>
+
+        <section id="forum-view" class="forum-view" aria-labelledby="forum-title">
+            <div class="forum-layout">
+                <div class="forum-main">
+                    <form id="post-form" class="card forum-composer">
+                        <div class="forum-composer-heading">
+                            <span class="avatar" id="post-avatar">S</span>
+                            <div><h2 id="forum-title">Share your campus moment</h2><p class="section-zh">发布校园动态</p></div>
+                        </div>
+                        <label class="sr-only" for="post-content">Post content / 帖子内容</label>
+                        <textarea id="post-content" maxlength="2000" rows="4" placeholder="What’s happening at HBIC? / 分享校园里的新鲜事……" required></textarea>
+                        <div class="forum-composer-footer">
+                            <small><span id="post-length">0</span>/2000</small>
+                            <button id="submit-post" class="primary-button" type="submit">Post <span class="button-zh">发布帖子</span><span aria-hidden="true">→</span></button>
+                        </div>
+                        <p id="post-error" class="form-error" role="alert"></p>
+                        <p class="field-hint">AI reviews every new post before publication. Uncertain posts are sent to student moderators.<br><span>新帖子将先由 AI 审核，无法确定时转交学生审核员，审核通过后公开。</span></p>
+                    </form>
+
+                    <div class="forum-feed-heading">
+                        <div><p class="eyebrow">CAMPUS CONVERSATIONS</p><h2>Latest posts</h2><p class="section-zh">校园新鲜事</p></div>
+                        <button id="forum-refresh" class="secondary-button" type="button">Refresh <span class="button-zh">刷新</span></button>
+                    </div>
+                    <div id="forum-feed" class="forum-feed" aria-live="polite"></div>
+                </div>
+
+                <aside class="forum-sidebar" aria-label="Forum community notes / 论坛社区提示">
+                    <div class="quote-card"><p>“Every voice makes our campus.”</p><small>每一种声音，都让校园更完整。</small></div>
+                    <div class="tips-card card">
+                        <h3>Community notes <span class="section-zh">社区小约定</span></h3>
+                        <ul>
+                            <li><span>01</span><div>Be kind and authentic.<small>友善交流，分享真实的校园生活。</small></div></li>
+                            <li><span>02</span><div>Keep content campus-friendly.<small>发布健康文明、适合校园的内容。</small></div></li>
+                            <li><span>03</span><div>Join the conversation.<small>点赞、评论或转发你感兴趣的帖子。</small></div></li>
+                        </ul>
+                    </div>
+                    <button id="forum-moderation-link" class="secondary-button forum-moderation-link hidden" type="button">Review posts <span class="button-zh">学生审核员入口</span><span aria-hidden="true">→</span></button>
+                    <button id="forum-melody-link" class="secondary-button forum-melody-link" type="button">Visit Melody <span class="button-zh">进入校园点歌台</span><span aria-hidden="true">→</span></button>
+                </aside>
+            </div>
+        </section>
+
+        <div id="melody-view" class="hidden" aria-label="Campus Melody / 校园点歌台">
+        <section class="announcement-bar" aria-label="Station announcement / 广播站公告">
+            <div><strong>Station announcement <span class="label-zh">广播站公告</span></strong><p id="announcement-text"></p></div>
+        </section>
+
+        <section class="stats-row" aria-label="Request statistics / 点歌统计">
+            <article><strong id="pending-count">0</strong><div><span>Up Next</span><small>待播歌曲</small></div></article>
+            <article><strong id="played-count">0</strong><div><span>Played</span><small>已播歌曲</small></div></article>
+            <article><strong>1</strong><div><span>Request per student</span><small>每人一首，审核后公开</small></div></article>
+        </section>
+
+        <div class="content-tabs" role="tablist" aria-label="Request features / 点歌功能">
+            <button id="tab-request" class="tab active" type="button" role="tab" aria-selected="true" data-panel="request">Request <span class="tab-zh">我要点歌</span></button>
+            <button id="tab-pending" class="tab" type="button" role="tab" aria-selected="false" data-panel="pending">Up Next <span class="tab-zh">待播清单</span><span id="tab-pending-count" class="tab-count">0</span></button>
+            <button id="tab-played" class="tab" type="button" role="tab" aria-selected="false" data-panel="played">History <span class="tab-zh">播放历史</span></button>
+        </div>
+
+        <section id="panel-request" class="tab-panel" role="tabpanel" aria-labelledby="tab-request">
+            <div class="request-grid">
+                <article class="card request-card">
+                    <div class="section-heading">
+                        <div><p class="eyebrow">YOUR MELODY</p><h2>Request a song</h2><p class="section-zh">点一首歌</p></div>
+                        <span id="request-status" class="status-pill">Open / 开放中</span>
+                    </div>
+                    <form id="song-form" class="stack-form">
+                        <div class="form-two-columns">
+                            <div><label for="song-name">Song title <span class="label-zh">歌曲名称 *</span></label><input id="song-name" maxlength="120" placeholder="What would you like to hear? / 歌曲名称" required></div>
+                            <div><label for="artist">Artist <span class="label-zh">歌手 *</span></label><input id="artist" maxlength="120" placeholder="Artist name / 歌手姓名" required></div>
+                        </div>
+                        <div>
+                            <div class="label-row"><label for="message">Message <span class="label-zh">留言 / 祝福</span></label><small><span id="message-length">0</span>/500</small></div>
+                            <textarea id="message" maxlength="500" rows="5" placeholder="Share the story behind this song… / 写下这首歌背后的故事或祝福……"></textarea>
+                        </div>
+                        <div class="submit-row">
+                            <p>One song per student. Admin approval is required before publication.<br><span>每位学生仅可点歌一次，审核通过后才会出现在待播清单。</span></p>
+                            <button id="submit-song" class="primary-button" type="submit">Submit request <span class="button-zh">提交点歌</span><span aria-hidden="true">→</span></button>
+                        </div>
+                        <p id="song-error" class="form-error" role="alert"></p>
+                    </form>
+                    <div id="submitted-state" class="submitted-state hidden">
+                        <svg class="success-seal" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+                        <p class="eyebrow">REQUEST RECEIVED</p>
+                        <h2>Your request is in review.</h2>
+                        <p class="section-zh">你的点歌已提交，正在等待审核。</p>
+                        <p>It will appear in Up Next after administrator approval. You can browse approved songs in the meantime.</p>
+                        <p class="zh-copy">管理员审核通过后，歌曲才会进入待播清单。你也可以先查看其他已通过审核的歌曲。</p>
+                        <button id="view-my-queue" class="secondary-button" type="button">View Up Next <span class="button-zh">查看待播清单</span> →</button>
+                    </div>
+                </article>
+                <aside class="request-aside">
+                    <div class="quote-card"><p>“Music says what words cannot.”</p><small>让音乐，说出难以表达的心意。</small></div>
+                    <div class="tips-card card">
+                        <h3>Before you submit <span class="section-zh">点歌小贴士</span></h3>
+                        <ul><li><span>01</span><div>Check the song and artist names.<small>确认歌曲与歌手名称准确。</small></div></li><li><span>02</span><div>Keep messages campus-friendly.<small>留言健康文明，适合公开广播。</small></div></li><li><span>03</span><div>Wait for administrator approval.<small>审核通过后才会公开显示。</small></div></li></ul>
+                    </div>
+                </aside>
+            </div>
+        </section>
+
+        <section id="panel-pending" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-pending">
+            <div class="list-heading"><div><p class="eyebrow">UP NEXT</p><h2>Approved for broadcast</h2><p class="section-zh">待播清单</p><p class="muted">Only administrator-approved songs appear here. / 这里仅显示审核通过的歌曲。</p></div><button class="secondary-button refresh-button" type="button">Refresh <span class="button-zh">刷新</span></button></div>
+            <div id="pending-list" class="song-list"></div>
+        </section>
+
+        <section id="panel-played" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-played">
+            <div class="list-heading"><div><p class="eyebrow">PLAYED MELODIES</p><h2>Broadcast history</h2><p class="section-zh">播放历史</p><p class="muted">Melodies that have filled our campus. / 这些旋律，曾在校园里响起。</p></div><button class="secondary-button refresh-button" type="button">Refresh <span class="button-zh">刷新</span></button></div>
+            <div id="played-list" class="song-list"></div>
+        </section>
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="footer-main"><span data-site-name>HBIC校园服务</span><span>One campus. Every service. · 校园服务，一站可达</span></div>
+    <div class="footer-meta"><a class="footer-contact" href="mailto:feifayang@qq.com">Contact us <span class="label-zh">联系我们</span> · feifayang@qq.com</a><span class="icp-placeholder">京ICP备2026088999号</span></div>
+</footer>
+
+<dialog id="rules-dialog" class="rules-dialog" aria-labelledby="rules-title">
+    <button id="close-rules" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
+    <p class="eyebrow">CAMPUS SERVICE GUIDELINES</p><h2 id="rules-title">Using campus services</h2><p class="section-zh">校园服务指南</p>
+    <div id="rules-content" class="rules-content"></div>
+</dialog>
+<dialog id="updates-dialog" class="rules-dialog updates-dialog" aria-labelledby="updates-title">
+    <button id="close-updates" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
+    <p class="eyebrow">WHAT’S NEW · 更新日志</p>
+    <h2 id="updates-title">Campus services, improved.</h2>
+    <p class="section-zh">校园服务更新</p>
+    <div class="update-release-meta">
+        <strong>Version <span id="update-version">1.3.1.1217</span></strong>
+        <time datetime="2026-12-17">December 17, 2026 · 2026年12月17日</time>
+    </div>
+    <ul class="update-list">
+        <li><strong>Human verification, built in</strong><p>Cloudflare Turnstile now protects student sign-in, registration and GPA sign-in. Every token is verified on the server before access is granted.</p><small>学生登录、注册和 GPA 登录现已接入 Cloudflare Turnstile 人机验证，所有令牌均经服务端校验后才会放行。</small></li>
+        <li><strong>AI-reviewed campus conversations</strong><p>New posts and reposts are checked by DeepSeek V4.1 Flash before publication. Uncertain or unavailable AI results go directly to human review.</p><small>新帖子和转发先经 DeepSeek V4.1 Flash 审核，AI 无法确定或暂时不可用时自动转交人工审核。</small></li>
+        <li><strong>Student moderators</strong><p>Administrators can grant forum moderation permission to students. Moderators can review pending posts and remove published content.</p><small>管理员可向学生授予论坛审核权限，获权学生可处理待审帖子并删除已发布内容。</small></li>
+        <li><strong>Welcome to HBIC Forum</strong><p>The student home is now a shared campus forum. Every signed-in student can publish posts and join the conversation.</p><small>登录后的首页全新升级为 HBIC 论坛，每位学生都可以发布帖子、参与校园交流。</small></li>
+        <li><strong>Like, comment and repost</strong><p>Appreciate a post, leave a comment, or share it with your own message. Activity is saved for every student to see.</p><small>支持点赞、评论和带留言转发，所有互动持久保存并跨用户同步。</small></li>
+        <li><strong>Melody, one tap away</strong><p>The complete song-request experience now has its own place in the top navigation.</p><small>点歌台移至顶部菜单，原有点歌、审核、投票与播放记录功能完整保留。</small></li>
+        <li><strong>Consistent navigation, everywhere</strong><p>Forum and Melody now stay available on GPA and Station, with the ICP filing shown across every campus service page.</p><small>GPA 与管理后台现已补齐论坛和点歌台入口，备案号也在所有校园服务页面统一显示。</small></li>
+    </ul>
+</dialog>
+<dialog id="moderation-dialog" class="rules-dialog moderation-dialog" aria-labelledby="moderation-title">
+    <button id="close-moderation" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
+    <p class="eyebrow">STUDENT MODERATION · 学生审核</p>
+    <h2 id="moderation-title">Review before publication.</h2>
+    <p class="section-zh">审核通过后，帖子才会出现在校园动态中。</p>
+    <div class="moderation-summary">
+        <strong><span id="moderation-count">0</span> awaiting review <span class="label-zh">篇待审核</span></strong>
+        <button id="refresh-moderation" class="secondary-button" type="button">Refresh <span class="button-zh">刷新</span></button>
+    </div>
+    <div id="moderation-list" class="moderation-list" aria-live="polite"></div>
+</dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

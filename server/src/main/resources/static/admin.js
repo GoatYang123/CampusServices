@@ -1,0 +1,431 @@
+"use strict";
+
+const adminState = { csrf: "", panel: "songs", students: [], name: null };
+let adminSessionMonitor = null;
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
+
+async function api(path, options = {}) {
+    const method = (options.method || "GET").toUpperCase();
+    const headers = { "Accept": "application/json", ...(options.headers || {}) };
+    if (options.body && !(options.body instanceof FormData)) headers["Content-Type"] = "application/json";
+    if (method !== "GET" && adminState.csrf) headers["X-CSRF-Token"] = adminState.csrf;
+    const response = await fetch(path, { ...options, method, headers, credentials: "same-origin" });
+    const body = await response.json().catch(() => ({ success: false, message: "Unrecognized server response / 服务器返回了无法识别的内容" }));
+    if (!response.ok || !body.success) {
+        const error = new Error(body.message || "Request failed / 请求失败");
+        error.status = response.status;
+        throw error;
+    }
+    return body.data;
+}
+
+function toast(message, error = false) {
+    const element = $("#admin-toast");
+    element.textContent = message;
+    element.classList.toggle("error", error);
+    element.classList.add("show");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => element.classList.remove("show"), 3600);
+}
+
+function handleError(error) {
+    if (error.status === 401) showAdminLogin("Your session has expired. Please sign in again. / 登录状态已失效，请重新登录");
+    toast(error.message, true);
+}
+
+function showAdminLogin(message = "") {
+    clearInterval(adminSessionMonitor);
+    adminSessionMonitor = null;
+    adminState.name = null;
+    $("#admin-app-view").classList.add("hidden");
+    $("#admin-login-view").classList.remove("hidden");
+    $("#admin-login-error").textContent = message;
+}
+
+async function showAdminApp(session) {
+    adminState.name = session.name;
+    $("#admin-login-view").classList.add("hidden");
+    $("#admin-app-view").classList.remove("hidden");
+    await Promise.all([loadSummary(), loadSongs(), loadSettings(), loadStudents()]);
+    startAdminSessionMonitor();
+}
+
+function startAdminSessionMonitor() {
+    clearInterval(adminSessionMonitor);
+    adminSessionMonitor = setInterval(async () => {
+        const currentName = adminState.name;
+        if (!currentName) return;
+        try {
+            const session = await api("/api/auth/session");
+            if (session.role !== "admin" || session.name !== currentName) {
+                adminState.csrf = "";
+                showAdminLogin("This account signed in on another device. You have been signed out. / 该账号已在其他设备登录，你已掉线");
+            }
+        } catch (error) {
+            // 网络暂时不可用时保留当前页面，下次继续检查。
+        }
+    }, 10000);
+}
+
+async function loadSummary() {
+    const summary = await api("/api/admin/summary");
+    $("#admin-review-count").textContent = summary.reviewCount;
+    $("#admin-pending-count").textContent = summary.pendingCount;
+    $("#admin-played-count").textContent = summary.playedCount;
+    $("#admin-student-count").textContent = summary.studentCount;
+    $("#roster-count").textContent = summary.studentCount;
+}
+
+function formatTime(value) {
+    if (!value) return "—";
+    return new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(value));
+}
+
+function cell(text, className = "") {
+    const td = document.createElement("td");
+    if (className) td.className = className;
+    td.textContent = text ?? "";
+    return td;
+}
+
+function actionButton(label, className, handler) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `table-button ${className || ""}`.trim();
+    button.textContent = label;
+    button.addEventListener("click", () => handler(button));
+    return button;
+}
+
+function statusElement(song) {
+    const status = document.createElement("span");
+    let state = "review";
+    let text = "Pending review / 待审核";
+    if (song.reviewStatus === "REJECTED") {
+        state = "rejected";
+        text = "Rejected / 已拒绝";
+    } else if (song.reviewStatus === "APPROVED" && song.played) {
+        state = "played";
+        text = "Played / 已播放";
+    } else if (song.reviewStatus === "APPROVED") {
+        state = "approved";
+        text = "Up Next / 待播放";
+    }
+    status.className = `table-status ${state}`;
+    status.textContent = text;
+    return status;
+}
+
+function songRow(song) {
+    const row = document.createElement("tr");
+    const songCell = document.createElement("td");
+    const title = document.createElement("strong");
+    title.textContent = song.songName;
+    const artist = document.createElement("small");
+    artist.textContent = song.artist;
+    songCell.append(title, artist);
+    const student = document.createElement("td");
+    const name = document.createElement("strong");
+    name.textContent = song.requesterName;
+    const hash = document.createElement("small");
+    hash.textContent = song.studentHash;
+    student.append(name, hash);
+    const votes = cell(String(song.votes));
+    const status = document.createElement("td");
+    status.append(statusElement(song));
+    const actions = document.createElement("td");
+    const actionGroup = document.createElement("div");
+    actionGroup.className = "table-actions";
+
+    const review = (statusValue, button) => {
+        button.disabled = true;
+        (async () => {
+            try {
+                await api(`/api/admin/songs/${song.id}/review`, { method: "PATCH", body: JSON.stringify({ status: statusValue }) });
+                toast(statusValue === "APPROVED" ? "Approved and added to Up Next / 已通过并加入待播清单" : "Request rejected / 已拒绝该点歌");
+                await Promise.all([loadSongs(), loadSummary()]);
+            } catch (error) { handleError(error); } finally { button.disabled = false; }
+        })();
+    };
+    if (!song.played && song.reviewStatus !== "APPROVED") {
+        actionGroup.append(actionButton("Approve / 通过", "approve", (button) => review("APPROVED", button)));
+    }
+    if (!song.played && song.reviewStatus !== "REJECTED") {
+        actionGroup.append(actionButton("Reject / 拒绝", "danger", (button) => review("REJECTED", button)));
+    }
+    if (song.reviewStatus === "APPROVED") {
+        actionGroup.append(actionButton(song.played ? "Return / 恢复待播" : "Mark played / 标记已播", "", async (button) => {
+            button.disabled = true;
+            try {
+                await api(`/api/admin/songs/${song.id}/played`, { method: "PATCH", body: JSON.stringify({ played: !song.played }) });
+                toast(song.played ? "Returned to Up Next / 已恢复为待播放" : "Marked as played / 已标记为已播放");
+                await Promise.all([loadSongs(), loadSummary()]);
+            } catch (error) { handleError(error); } finally { button.disabled = false; }
+        }));
+    }
+    actionGroup.append(actionButton("Delete / 删除", "danger", async (button) => {
+        if (!window.confirm(`Delete “${song.songName}”? This lets the student submit again.\n确定删除这首点歌吗？删除后该学生可以重新点歌。`)) return;
+        button.disabled = true;
+        try {
+            await api(`/api/admin/songs/${song.id}`, { method: "DELETE" });
+            toast("Request deleted / 点歌记录已删除");
+            await Promise.all([loadSongs(), loadSummary()]);
+        } catch (error) { handleError(error); } finally { button.disabled = false; }
+    }));
+    actions.append(actionGroup);
+    row.append(songCell, student, cell(song.message || "—", "message-cell"), votes, status,
+        cell(formatTime(song.createdAt)), actions);
+    return row;
+}
+
+async function loadSongs() {
+    try {
+        const filter = $("#admin-filter").value;
+        const query = encodeURIComponent($("#admin-search").value.trim());
+        const songs = await api(`/api/admin/songs?filter=${filter}&query=${query}`);
+        const tbody = $("#admin-song-list");
+        tbody.replaceChildren();
+        if (!songs.length) {
+            const row = document.createElement("tr");
+            const empty = cell("No matching requests / 没有找到符合条件的点歌记录");
+            empty.colSpan = 7;
+            empty.className = "table-empty";
+            row.append(empty);
+            tbody.append(row);
+            return;
+        }
+        songs.forEach((song) => tbody.append(songRow(song)));
+    } catch (error) { handleError(error); }
+}
+
+async function loadStudents() {
+    try {
+        adminState.students = await api("/api/admin/students");
+        renderStudents();
+    } catch (error) { handleError(error); }
+}
+
+function renderStudents() {
+    const query = $("#student-search").value.trim().toLocaleLowerCase();
+    const filtered = adminState.students.filter((student) => student.name.toLocaleLowerCase().includes(query));
+    const tbody = $("#admin-student-list");
+    tbody.replaceChildren();
+    if (!filtered.length) {
+        const row = document.createElement("tr");
+        const empty = cell("No matching students / 没有匹配的学生");
+        empty.colSpan = 3;
+        empty.className = "table-empty";
+        row.append(empty);
+        tbody.append(row);
+        return;
+    }
+    filtered.forEach((student) => {
+        const name = student.name;
+        const row = document.createElement("tr");
+        const nameCell = document.createElement("td");
+        const strong = document.createElement("strong");
+        strong.textContent = name;
+        nameCell.append(strong);
+        const access = cell(student.forumModerator ? "Student moderator / 学生审核员" : "Student / 普通学生");
+        const actions = document.createElement("td");
+        const actionGroup = document.createElement("div");
+        actionGroup.className = "table-actions";
+        actionGroup.append(actionButton(
+            student.forumModerator ? "Revoke moderator / 收回审核权限" : "Make moderator / 授予审核权限",
+            student.forumModerator ? "danger" : "approve",
+            async (button) => {
+                button.disabled = true;
+                try {
+                    await api("/api/admin/students/moderator", {
+                        method: "PATCH",
+                        body: JSON.stringify({ name, enabled: !student.forumModerator })
+                    });
+                    toast(student.forumModerator ? "Moderator permission revoked / 已收回审核员权限" : "Student moderator added / 已授予学生审核员权限");
+                    await loadStudents();
+                } catch (error) { handleError(error); } finally { button.disabled = false; }
+            }));
+        actionGroup.append(actionButton("Remove / 删除", "danger", async (button) => {
+            if (!window.confirm(`Remove ${name} from the roster? They will no longer be able to sign in.\n确定从名单中删除 ${name} 吗？删除后该学生将无法登录。`)) return;
+            button.disabled = true;
+            try {
+                await api("/api/admin/students", { method: "DELETE", body: JSON.stringify({ name }) });
+                toast("Student removed / 学生已删除");
+                await Promise.all([loadStudents(), loadSummary()]);
+            } catch (error) { handleError(error); } finally { button.disabled = false; }
+        }));
+        actions.append(actionGroup);
+        row.append(nameCell, access, actions);
+        tbody.append(row);
+    });
+}
+
+async function loadSettings() {
+    try {
+        const settings = await api("/api/admin/settings");
+        $("#setting-site-name").value = settings.siteName;
+        $("#setting-site-description").value = settings.siteDescription;
+        document.title = `Station Console · ${settings.siteName}`;
+        $(".brand small").textContent = `${settings.siteName} · 广播站后台`;
+        $("#setting-announcement").value = settings.announcement;
+        $("#setting-rules").value = settings.rules;
+        $("#setting-registration-open").checked = settings.registrationOpen;
+        $("#setting-requests-open").checked = settings.requestsOpen;
+        $("#setting-votes-open").checked = settings.votesOpen;
+    } catch (error) { handleError(error); }
+}
+
+async function loadLogs() {
+    try {
+        const logs = await api("/api/admin/logs");
+        const list = $("#admin-log-list");
+        list.replaceChildren();
+        if (!logs.length) {
+            const empty = document.createElement("div");
+            empty.className = "empty-state";
+            empty.textContent = "No activity yet / 暂无操作日志";
+            list.append(empty);
+            return;
+        }
+        logs.forEach((log) => {
+            const item = document.createElement("div");
+            item.className = "log-item";
+            const time = document.createElement("time");
+            time.textContent = formatTime(log.createdAt);
+            const actor = document.createElement("strong");
+            actor.textContent = log.actor;
+            const action = document.createElement("span");
+            action.textContent = log.action;
+            const target = document.createElement("span");
+            target.textContent = log.target || "—";
+            item.append(time, actor, action, target);
+            list.append(item);
+        });
+    } catch (error) { handleError(error); }
+}
+
+$("#admin-login-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector("button[type=submit]");
+    button.disabled = true;
+    $("#admin-login-error").textContent = "";
+    try {
+        const session = await api("/api/auth/admin/login", {
+            method: "POST",
+            body: JSON.stringify({ username: $("#admin-username").value.trim(), password: $("#admin-password").value })
+        });
+        adminState.csrf = session.csrfToken;
+        $("#admin-login-form").reset();
+        await showAdminApp(session);
+    } catch (error) {
+        $("#admin-login-error").textContent = error.message;
+    } finally { button.disabled = false; }
+});
+
+$("#admin-logout").addEventListener("click", async () => {
+    try {
+        await api("/api/auth/logout", { method: "POST" });
+        adminState.csrf = "";
+        showAdminLogin();
+    } catch (error) { handleError(error); }
+});
+
+$("#admin-student-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const input = $("#admin-student-name");
+    const button = form.querySelector("button[type=submit]");
+    button.disabled = true;
+    try {
+        await api("/api/admin/students", { method: "POST", body: JSON.stringify({ name: input.value.trim() }) });
+        form.reset();
+        input.focus();
+        toast("Student added / 学生已添加");
+        await Promise.all([loadStudents(), loadSummary()]);
+    } catch (error) { handleError(error); } finally { button.disabled = false; }
+});
+$("#admin-student-file").addEventListener("change", () => {
+    $("#student-upload-result").textContent = "";
+});
+
+$("#admin-student-upload-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const input = $("#admin-student-file");
+    const button = form.querySelector("button[type=submit]");
+    const resultElement = $("#student-upload-result");
+    const file = input.files[0];
+    if (!file) return;
+    button.disabled = true;
+    resultElement.textContent = "";
+    try {
+        const body = new FormData();
+        body.append("file", file);
+        const result = await api("/api/admin/students/batch", { method: "POST", body });
+        let message = `Added ${result.addedCount}; skipped ${result.duplicateCount} duplicates / 已新增 ${result.addedCount} 人，跳过 ${result.duplicateCount} 个重复姓名`;
+        if (result.duplicateNames.length) {
+            const preview = result.duplicateNames.slice(0, 6).join(", ");
+            const remaining = result.duplicateNames.length > 6 ? ` +${result.duplicateNames.length - 6} more` : "";
+            message += `. Skipped: ${preview}${remaining}`;
+        }
+        resultElement.textContent = message;
+        form.reset();
+        toast("TXT import complete / TXT 批量添加完成");
+        await Promise.all([loadStudents(), loadSummary()]);
+    } catch (error) { handleError(error); } finally { button.disabled = false; }
+});
+
+$("#student-search").addEventListener("input", renderStudents);
+$("#admin-search-button").addEventListener("click", loadSongs);
+$("#admin-filter").addEventListener("change", loadSongs);
+$("#admin-search").addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); loadSongs(); } });
+$("#refresh-logs").addEventListener("click", loadLogs);
+
+$$('[data-admin-panel]').forEach((tab) => tab.addEventListener("click", () => {
+    adminState.panel = tab.dataset.adminPanel;
+    $$('[data-admin-panel]').forEach((item) => {
+        item.classList.toggle("active", item === tab);
+        item.setAttribute("aria-selected", String(item === tab));
+    });
+    $$(".admin-panel").forEach((panel) => panel.classList.toggle("hidden", panel.id !== `admin-panel-${adminState.panel}`));
+    if (adminState.panel === "logs") loadLogs();
+    if (adminState.panel === "settings") loadSettings();
+    if (adminState.panel === "students") loadStudents();
+    if (adminState.panel === "songs") loadSongs();
+}));
+
+$("#settings-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector("button[type=submit]");
+    button.disabled = true;
+    $("#settings-message").textContent = "";
+    try {
+        const settings = await api("/api/admin/settings", {
+            method: "PATCH",
+            body: JSON.stringify({
+                siteName: $("#setting-site-name").value.trim(),
+                siteDescription: $("#setting-site-description").value.trim(),
+                announcement: $("#setting-announcement").value.trim(),
+                rules: $("#setting-rules").value.trim(),
+                registrationOpen: $("#setting-registration-open").checked,
+                requestsOpen: $("#setting-requests-open").checked,
+                votesOpen: $("#setting-votes-open").checked
+            })
+        });
+        document.title = `Station Console · ${settings.siteName}`;
+        $(".brand small").textContent = `${settings.siteName} · 广播站后台`;
+        $("#settings-message").textContent = "Saved. Changes are live on the student site. / 设置已保存，并立即在学生端生效。";
+        toast("Settings saved / 系统设置已保存");
+    } catch (error) { handleError(error); } finally { button.disabled = false; }
+});
+
+(async function initialize() {
+    try {
+        const session = await api("/api/auth/session");
+        adminState.csrf = session.csrfToken;
+        if (session.role === "admin") await showAdminApp(session);
+        else showAdminLogin();
+    } catch (error) {
+        showAdminLogin("Unable to connect. Please refresh and try again. / 暂时无法连接服务器，请稍后刷新");
+    }
+})();

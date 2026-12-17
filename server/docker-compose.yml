@@ -1,0 +1,18 @@
+services:
+  campus-melody:
+    build: .
+    container_name: campus-melody
+    restart: unless-stopped
+    ports:
+      - "7100:7100"
+    environment:
+      CAMPUS_ADMIN_USERNAME: ${CAMPUS_ADMIN_USERNAME:-admin}
+      CAMPUS_ADMIN_PASSWORD: ${CAMPUS_ADMIN_PASSWORD:-please-change-this-password}
+      CAMPUS_HASH_SECRET: ${CAMPUS_HASH_SECRET:-}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      TZ: Asia/Shanghai
+    volumes:
+      - ./students.txt:/data/students.txt:ro
+      - campus-data:/data
+volumes:
+  campus-data:

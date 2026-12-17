@@ -1,0 +1,785 @@
+package campus.melody;
+
+import campus.melody.service.ForumAiModerator;
+import campus.melody.service.SongService;
+import campus.melody.service.StudentService;
+import campus.melody.service.TurnstileService;
+import campus.melody.web.AuthSupport;
+import campus.melody.web.BusinessException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpSession;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class CampusMelodyIntegrationTest {
+    private static final Path TEST_ROSTER = Path.of("src/test/resources/students.txt");
+    private static final String ORIGINAL_TEST_ROSTER = "张三\n李四\n王五\n赵六\n陈晨\n林晓\n";
+    private static final String GPA_REQUEST = """
+            {
+              "subject": "Mathematics",
+              "target": 80,
+              "assessments": [
+                {"name": "Quiz 1", "category": "QUIZ", "weight": 10, "score": 85},
+                {"name": "Assignment 1", "category": "ASSIGNMENT", "weight": 20, "score": 88},
+                {"name": "Project 1", "category": "PROJECT", "weight": 20, "score": null}
+              ]
+            }
+            """;
+
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper objectMapper;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired SongService songService;
+    @Autowired StudentService studentService;
+    @MockitoBean ForumAiModerator forumAiModerator;
+    @MockitoBean TurnstileService turnstileService;
+
+    @BeforeEach
+    void cleanDatabase() {
+        when(forumAiModerator.moderate(anyString())).thenReturn(new ForumAiModerator.Decision(
+                ForumAiModerator.DecisionType.APPROVE, "Safe test content / 测试内容安全", 0.99, "deepseek-flash"));
+        jdbc.update("DELETE FROM forum_moderators");
+        jdbc.update("DELETE FROM forum_comments");
+        jdbc.update("DELETE FROM forum_post_likes");
+        jdbc.update("DELETE FROM forum_posts");
+        jdbc.update("DELETE FROM gpa_assessments");
+        jdbc.update("DELETE FROM gpa_courses");
+        jdbc.update("DELETE FROM song_votes");
+        jdbc.update("DELETE FROM operation_logs");
+        jdbc.update("DELETE FROM song_requests");
+        jdbc.update("DELETE FROM student_registrations");
+        jdbc.update("UPDATE app_settings SET site_name = 'HBIC校园服务', site_description = 'Campus services, all in one place.', registration_open = TRUE, requests_open = TRUE, votes_open = TRUE WHERE id = 1");
+    }
+
+    @AfterEach
+    void restoreTestRoster() throws Exception {
+        Files.writeString(TEST_ROSTER, ORIGINAL_TEST_ROSTER, StandardCharsets.UTF_8);
+        studentService.reload();
+    }
+
+    @Test
+    void turnstileProtectsStudentLoginAndRegistrationWithoutExposingSecret() throws Exception {
+        when(turnstileService.isEnabled()).thenReturn(true);
+        when(turnstileService.getSiteKey()).thenReturn("public-site-key");
+        mvc.perform(get("/api/settings/public"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.turnstileEnabled").value(true))
+                .andExpect(jsonPath("$.data.turnstileSiteKey").value("public-site-key"))
+                .andExpect(jsonPath("$.data.turnstileSecretKey").doesNotExist());
+
+        mvc.perform(post("/api/auth/student/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "张三"))))
+                .andExpect(status().isUnauthorized());
+        when(turnstileService.verify(any(), eq("student-login"), any())).thenReturn(false);
+        mvc.perform(post("/api/auth/student/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", "张三", "turnstileToken", "invalid-token"))))
+                .andExpect(status().isUnauthorized());
+        when(turnstileService.verify(any(), eq("student-login"), any())).thenReturn(true);
+        mvc.perform(post("/api/auth/student/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", "张三", "turnstileToken", "valid-token"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("张三"));
+
+        mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", "验证注册", "birthDate", "2007-01-02"))))
+                .andExpect(status().isUnauthorized());
+        when(turnstileService.verify(any(), eq("student-register"), any())).thenReturn(true);
+        mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", "验证注册", "birthDate", "2007-01-02", "turnstileToken", "valid-token"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("验证注册"));
+
+        String home = mvc.perform(get("/index.html")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String gpa = mvc.perform(get("/gpa.html")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(home).contains("turnstile.js", "id=\"login-turnstile\"", "id=\"register-turnstile\"");
+        assertThat(gpa).contains("turnstile.js", "id=\"gpa-turnstile\"");
+    }
+
+    @Test
+    void onlyStudentsInTxtCanLogin() throws Exception {
+        mvc.perform(post("/api/auth/student/login")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"名单外学生\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false));
+
+        Login login = login("张三");
+        assertThat(login.session.getAttribute(AuthSupport.STUDENT_HASH).toString()).hasSize(64);
+        assertThat(login.session.getAttribute(AuthSupport.STUDENT_NAME)).isEqualTo("张三");
+    }
+
+    @Test
+    void studentCanRegisterWithNameAndBirthDateAndAdminDeleteCleansRegistration() throws Exception {
+        Login registered = register("注册测试", "2008-05-20");
+        String studentHash = registered.session.getAttribute(AuthSupport.STUDENT_HASH).toString();
+
+        assertThat(studentHash).hasSize(64);
+        assertThat(jdbc.queryForObject("SELECT student_name FROM student_registrations WHERE student_hash = ?",
+                String.class, studentHash)).isEqualTo("注册测试");
+        assertThat(jdbc.queryForObject("SELECT birth_date FROM student_registrations WHERE student_hash = ?",
+                java.sql.Date.class, studentHash).toLocalDate()).isEqualTo(LocalDate.of(2008, 5, 20));
+        mvc.perform(get("/api/auth/session").session(registered.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.birthDate").doesNotExist());
+
+        mvc.perform(post("/api/auth/logout").session(registered.session)
+                        .header("X-CSRF-Token", registered.csrf))
+                .andExpect(status().isOk());
+        login("注册测试");
+
+        Login admin = adminLogin();
+        mvc.perform(delete("/api/admin/students").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "注册测试"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("注册测试"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM student_registrations", Long.class)).isZero();
+        mvc.perform(post("/api/auth/student/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"注册测试\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void registrationCanBeClosedAndReopenedWithoutAffectingExistingStudents() throws Exception {
+        jdbc.update("UPDATE app_settings SET registration_open = FALSE WHERE id = 1");
+
+        mvc.perform(get("/api/settings/public"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.registrationOpen").value(false));
+        mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", "关闭注册测试", "birthDate", "2008-05-20"))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Registration is currently closed")));
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM student_registrations", Long.class)).isZero();
+        assertThat(studentService.authenticate("关闭注册测试")).isEmpty();
+        assertThat(studentService.authenticate("张三")).isPresent();
+
+        jdbc.update("UPDATE app_settings SET registration_open = TRUE WHERE id = 1");
+        mvc.perform(get("/api/settings/public"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.registrationOpen").value(true));
+        register("注册恢复测试", "2008-05-20");
+    }
+
+    @Test
+    void registrationRejectsNormalizedDuplicatesAndExistingRosterNames() throws Exception {
+        register("Normalize Test", "2007-01-02");
+
+        mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", "  ｎｏｒｍａｌｉｚｅ   ｔｅｓｔ ", "birthDate", "2007-01-02"))))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", "张三", "birthDate", "2007-01-02"))))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM student_registrations", Long.class)).isEqualTo(1);
+    }
+
+    @Test
+    void registrationRejectsMissingInvalidAndFutureBirthDates() throws Exception {
+        String future = LocalDate.now(ZoneId.of("Asia/Shanghai")).plusDays(1).toString();
+        mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", "Future Date", "birthDate", future))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "Missing Date"))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", "Old Date", "birthDate", "1899-12-31"))))
+                .andExpect(status().isBadRequest());
+
+        assertThat(studentService.authenticate("Future Date")).isEmpty();
+        assertThat(studentService.authenticate("Missing Date")).isEmpty();
+        assertThat(studentService.authenticate("Old Date")).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM student_registrations", Long.class)).isZero();
+    }
+
+    @Test
+    void wechatOwnerVerificationFileIsServedFromTheSiteRoot() throws Exception {
+        mvc.perform(get("/70aa8318a5e365d7ac6d7c6175cd946d.txt"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string("c988d73d4249430d8001f893116b6fa34877cab9"));
+    }
+
+    @Test
+    void everyPageUsesUnifiedCampusServiceIdentityAndNavigation() throws Exception {
+        for (String path : List.of("/index.html", "/gpa.html", "/admin.html")) {
+            List<String> navigationLabels = List.of("Forum", "Melody", "GPA", "Guidelines", "Station", "Updates");
+            String html = mvc.perform(get(path))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", "no-cache, must-revalidate"))
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(html).contains("HBIC校园服务", "HBIC Campus Services",
+                            "<footer class=\"site-footer\">", "京ICP备2026088999号", "1.3.1.1217")
+                    .doesNotContain("HBIC校园点歌网站");
+
+            int navigationStart = html.indexOf("<nav class=\"header-actions\"");
+            int navigationEnd = html.indexOf("</nav>", navigationStart);
+            assertThat(navigationStart).isNotNegative();
+            assertThat(navigationEnd).isGreaterThan(navigationStart);
+            String navigation = html.substring(navigationStart, navigationEnd);
+            int previousPosition = -1;
+            for (String label : navigationLabels) {
+                int position = navigation.indexOf(label);
+                assertThat(position).as("%s navigation contains %s", path, label).isNotNegative();
+                assertThat(position).as("%s navigation order at %s", path, label).isGreaterThan(previousPosition);
+                previousPosition = position;
+            }
+            if (!path.equals("/index.html")) {
+                assertThat(navigation).contains("href=\"/?view=forum\"", "href=\"/?view=melody\"");
+            }
+        }
+
+        mvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-cache, must-revalidate"));
+
+        String home = mvc.perform(get("/index.html")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(home).contains("Your campus.", "Made simple.", "CAMPUS SERVICES", "Every voice, connected.",
+                        "id=\"forum-view\"", "id=\"post-form\"", "id=\"melody-view\"", "id=\"updates-dialog\"",
+                        "id=\"forum-moderation-link\"", "id=\"moderation-dialog\"", "id=\"moderation-list\"",
+                        "1.3.1.1217", "京ICP备2026088999号")
+                .doesNotContain("Your song.", "Your story.", "Share a melody.");
+        mvc.perform(get("/api/settings/public"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.siteVersion").value("1.3.1.1217"));
+    }
+
+    @Test
+    void gpaCalculationIsPublicButSavedCoursesRequireStudentLogin() throws Exception {
+        MvcResult guestResult = mvc.perform(get("/api/auth/session"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("guest"))
+                .andReturn();
+        MockHttpSession guest = (MockHttpSession) guestResult.getRequest().getSession(false);
+        String guestCsrf = guest.getAttribute(AuthSupport.CSRF_TOKEN).toString();
+
+        mvc.perform(post("/api/gpa/calculate").session(guest)
+                        .header("X-CSRF-Token", guestCsrf)
+                        .contentType(MediaType.APPLICATION_JSON).content(GPA_REQUEST))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.subject").value("Mathematics"))
+                .andExpect(jsonPath("$.data.currentGrade").value(87.0))
+                .andExpect(jsonPath("$.data.completedWeight").value(30.0))
+                .andExpect(jsonPath("$.data.remainingWeight").value(70.0))
+                .andExpect(jsonPath("$.data.maximumPossible").value(96.1))
+                .andExpect(jsonPath("$.data.requiredRemainingAverage").value(77.0))
+                .andExpect(jsonPath("$.data.targetStatus").value("ON_TRACK"));
+
+        mvc.perform(get("/api/gpa/courses").session(guest))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void studentCanSaveListLoadAndDeleteGpaCourse() throws Exception {
+        Login login = login("张三");
+        mvc.perform(put("/api/gpa/course").session(login.session)
+                        .header("X-CSRF-Token", login.csrf)
+                        .contentType(MediaType.APPLICATION_JSON).content(GPA_REQUEST))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.savedAt").isNotEmpty())
+                .andExpect(jsonPath("$.data.calculation.subject").value("Mathematics"));
+
+        mvc.perform(get("/api/gpa/courses").session(login.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].subject").value("Mathematics"));
+        mvc.perform(get("/api/gpa/course").param("subject", "mathematics").session(login.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.assessments.length()").value(3))
+                .andExpect(jsonPath("$.data.assessments[2].score").doesNotExist())
+                .andExpect(jsonPath("$.data.calculation.currentGrade").value(87.0));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM gpa_assessments", Long.class)).isEqualTo(3);
+
+        mvc.perform(delete("/api/gpa/course").param("subject", "Mathematics").session(login.session)
+                        .header("X-CSRF-Token", login.csrf))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.deleted").value(true));
+        mvc.perform(get("/api/gpa/courses").session(login.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
+    void oneStudentCanSubmitOnlyOnceEvenAfterLogoutAndLogin() throws Exception {
+        Login login = login("张三");
+        long id = submit(login, "晴天", "周杰伦");
+        assertThat(id).isPositive();
+        mvc.perform(get("/api/songs").param("filter", "pending").session(login.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+        review(id, "APPROVED");
+        mvc.perform(get("/api/songs").param("filter", "pending").session(login.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].songName").value("晴天"))
+                .andExpect(jsonPath("$.data[0].requesterName").value("张*"))
+                .andExpect(jsonPath("$.data[0].reviewStatus").value("APPROVED"));
+        mvc.perform(get("/api/songs").param("filter", "played").session(login.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+        submitExpectingConflict(login, "七里香", "周杰伦");
+
+        mvc.perform(post("/api/auth/logout").session(login.session)
+                        .header("X-CSRF-Token", login.csrf))
+                .andExpect(status().isOk());
+        Login again = login("张三");
+        submitExpectingConflict(again, "稻香", "周杰伦");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM song_requests", Long.class)).isEqualTo(1);
+    }
+
+    @Test
+    void studentCanToggleOneVotePerSong() throws Exception {
+        Login requester = login("张三");
+        long songId = submit(requester, "夜空中最亮的星", "逃跑计划");
+        review(songId, "APPROVED");
+        Login voter = login("李四");
+
+        mvc.perform(post("/api/songs/{id}/vote", songId).session(voter.session)
+                        .header("X-CSRF-Token", voter.csrf))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.voted").value(true))
+                .andExpect(jsonPath("$.data.votes").value(1));
+        mvc.perform(post("/api/songs/{id}/vote", songId).session(voter.session)
+                        .header("X-CSRF-Token", voter.csrf))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.voted").value(false))
+                .andExpect(jsonPath("$.data.votes").value(0));
+    }
+
+    @Test
+    void forumSupportsPersistentPostsLikesCommentsAndReposts() throws Exception {
+        mvc.perform(get("/api/forum/posts"))
+                .andExpect(status().isUnauthorized());
+
+        Login author = login("张三");
+        MvcResult created = mvc.perform(post("/api/forum/posts").session(author.session)
+                        .header("X-CSRF-Token", author.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("content", "Welcome to the HBIC Forum! <b>Plain text</b>"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.authorName").value("张三"))
+                .andExpect(jsonPath("$.data.content").value("Welcome to the HBIC Forum! <b>Plain text</b>"))
+                .andExpect(jsonPath("$.data.likes").value(0))
+                .andReturn();
+        long postId = objectMapper.readTree(created.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        Login classmate = login("李四");
+        mvc.perform(post("/api/forum/posts/{id}/like", postId).session(classmate.session)
+                        .header("X-CSRF-Token", classmate.csrf))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.liked").value(true))
+                .andExpect(jsonPath("$.data.likes").value(1));
+        mvc.perform(post("/api/forum/posts/{id}/comments", postId).session(classmate.session)
+                        .header("X-CSRF-Token", classmate.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("content", "Great to see you here!"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.authorName").value("李四"));
+        mvc.perform(get("/api/forum/posts/{id}/comments", postId).session(author.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].content").value("Great to see you here!"));
+        mvc.perform(post("/api/forum/posts/{id}/repost", postId).session(classmate.session)
+                        .header("X-CSRF-Token", classmate.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("content", "Sharing with my class"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.originalPost.id").value(postId))
+                .andExpect(jsonPath("$.data.originalPost.authorName").value("张三"));
+
+        mvc.perform(get("/api/forum/posts").session(author.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].content").value("Sharing with my class"))
+                .andExpect(jsonPath("$.data[0].originalPost.content")
+                        .value("Welcome to the HBIC Forum! <b>Plain text</b>"))
+                .andExpect(jsonPath("$.data[1].likes").value(1))
+                .andExpect(jsonPath("$.data[1].comments").value(1))
+                .andExpect(jsonPath("$.data[1].reposts").value(1))
+                .andExpect(jsonPath("$.data[1].likedByMe").value(false));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM forum_posts", Long.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM forum_post_likes", Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM forum_comments", Long.class)).isEqualTo(1);
+    }
+
+    @Test
+    void uncertainForumPostRequiresStudentModeratorApprovalBeforePublication() throws Exception {
+        when(forumAiModerator.moderate(anyString())).thenReturn(new ForumAiModerator.Decision(
+                ForumAiModerator.DecisionType.REVIEW, "Needs human context / 需要人工判断", 0.42, "deepseek-flash"));
+        Login author = login("张三");
+        MvcResult created = mvc.perform(post("/api/forum/posts").session(author.session)
+                        .header("X-CSRF-Token", author.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("content", "A post needing context"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.moderationStatus").value("PENDING_REVIEW"))
+                .andExpect(jsonPath("$.data.moderationReason").value("Needs human context / 需要人工判断"))
+                .andReturn();
+        long postId = objectMapper.readTree(created.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+        mvc.perform(get("/api/forum/posts").session(author.session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+
+        Login moderator = login("李四");
+        mvc.perform(get("/api/forum/moderation/queue").session(moderator.session))
+                .andExpect(status().isForbidden());
+        Login admin = adminLogin();
+        mvc.perform(patch("/api/admin/students/moderator").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "李四", "enabled", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.forumModerator").value(true));
+        mvc.perform(get("/api/admin/students").session(admin.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[1].name").value("李四"))
+                .andExpect(jsonPath("$.data[1].forumModerator").value(true));
+        mvc.perform(get("/api/auth/session").session(moderator.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.forumModerator").value(true));
+        mvc.perform(get("/api/forum/moderation/queue").session(moderator.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(postId));
+
+        mvc.perform(patch("/api/forum/moderation/posts/{id}", postId).session(moderator.session)
+                        .header("X-CSRF-Token", moderator.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "decision", "APPROVED", "reason", "Safe after reading context / 结合语境确认安全"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.moderationStatus").value("APPROVED"))
+                .andExpect(jsonPath("$.data.moderatedBy").value("李四"));
+        mvc.perform(get("/api/forum/posts").session(author.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].moderationStatus").value("APPROVED"));
+
+        mvc.perform(delete("/api/forum/moderation/posts/{id}", postId).session(author.session)
+                        .header("X-CSRF-Token", author.csrf))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/forum/moderation/posts/{id}", postId).session(moderator.session)
+                        .header("X-CSRF-Token", moderator.csrf))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.deleted").value(true));
+        mvc.perform(get("/api/forum/posts").session(author.session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+
+        mvc.perform(patch("/api/admin/students/moderator").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "李四", "enabled", false))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.forumModerator").value(false));
+        mvc.perform(get("/api/forum/moderation/queue").session(moderator.session))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectedForumPostNeverBecomesPublicOrInteractive() throws Exception {
+        when(forumAiModerator.moderate(anyString())).thenReturn(new ForumAiModerator.Decision(
+                ForumAiModerator.DecisionType.REJECT, "Clear rule violation / 明确违反规则", 0.98, "deepseek-flash"));
+        Login author = login("张三");
+        MvcResult created = mvc.perform(post("/api/forum/posts").session(author.session)
+                        .header("X-CSRF-Token", author.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("content", "Rejected test post"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.moderationStatus").value("REJECTED"))
+                .andReturn();
+        long postId = objectMapper.readTree(created.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+        mvc.perform(get("/api/forum/posts").session(author.session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(post("/api/forum/posts/{id}/like", postId).session(author.session)
+                        .header("X-CSRF-Token", author.csrf))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void forumValidatesContentAndRejectsUnknownPosts() throws Exception {
+        Login login = login("张三");
+        mvc.perform(post("/api/forum/posts").session(login.session)
+                        .header("X-CSRF-Token", login.csrf)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"  \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/forum/posts/{id}/comments", 999999).session(login.session)
+                        .header("X-CSRF-Token", login.csrf)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"Hello\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/forum/posts/{id}/like", 999999).session(login.session)
+                        .header("X-CSRF-Token", login.csrf))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/forum/posts").session(login.session).contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"No CSRF\"}"))
+                .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM forum_posts", Long.class)).isZero();
+    }
+
+    @Test
+    void pendingAndRejectedSongsStayPrivateUntilApproved() throws Exception {
+        Login requester = login("张三");
+        long songId = submit(requester, "审核测试歌曲", "测试歌手");
+        mvc.perform(get("/api/songs").param("filter", "all").session(requester.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+
+        Login voter = login("李四");
+        mvc.perform(post("/api/songs/{id}/vote", songId).session(voter.session)
+                        .header("X-CSRF-Token", voter.csrf))
+                .andExpect(status().isBadRequest());
+
+        review(songId, "REJECTED");
+        mvc.perform(get("/api/songs").param("filter", "all").session(requester.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+        Login admin = adminLogin();
+        mvc.perform(get("/api/admin/songs").param("filter", "rejected").session(admin.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].requesterName").value("张三"))
+                .andExpect(jsonPath("$.data[0].reviewStatus").value("REJECTED"));
+
+        review(songId, "APPROVED");
+        mvc.perform(get("/api/songs").param("filter", "pending").session(requester.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].songName").value("审核测试歌曲"));
+    }
+
+    @Test
+    void studentCannotAccessAdminApisAndMutationsRequireCsrf() throws Exception {
+        Login login = login("张三");
+        mvc.perform(get("/api/admin/songs").session(login.session))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/songs").session(login.session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"songName\":\"晴天\",\"artist\":\"周杰伦\",\"message\":\"\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminTxtBatchImportSkipsDuplicates() throws Exception {
+        Login admin = adminLogin();
+        MockMultipartFile file = new MockMultipartFile("file", "students.txt", "text/plain",
+                "\uFEFF张三\n张三\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        mvc.perform(multipart("/api/admin/students/batch").file(file).session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.addedCount").value(0))
+                .andExpect(jsonPath("$.data.duplicateCount").value(2))
+                .andExpect(jsonPath("$.data.studentCount").isNumber());
+    }
+
+    @Test
+    void newerStudentLoginInvalidatesOnlyTheSameAccount() throws Exception {
+        Login first = login("张三");
+        Login otherStudent = login("李四");
+        Login latest = login("张三");
+
+        assertThat(first.session.isInvalid()).isTrue();
+        assertThat(otherStudent.session.isInvalid()).isFalse();
+        assertThat(latest.session.isInvalid()).isFalse();
+    }
+
+    @Test
+    void newerAdminLoginInvalidatesPreviousAdminSession() throws Exception {
+        Login first = adminLogin();
+        Login latest = adminLogin();
+
+        assertThat(first.session.isInvalid()).isTrue();
+        assertThat(latest.session.isInvalid()).isFalse();
+    }
+
+    @Test
+    void adminCanUpdateWebsiteNameAndIntroduction() throws Exception {
+        Login admin = adminLogin();
+        var payload = java.util.Map.of(
+                "siteName", "HBIC校园服务",
+                "siteDescription", "Share your melody.\n让校园听见你的心意。",
+                "announcement", "Station announcement / 广播站公告",
+                "rules", "One song per student. / 每位学生一首歌曲。",
+                "registrationOpen", false,
+                "requestsOpen", true,
+                "votesOpen", true);
+
+        mvc.perform(patch("/api/admin/settings").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.siteName").value("HBIC校园服务"))
+                .andExpect(jsonPath("$.data.siteDescription").value("Share your melody.\n让校园听见你的心意。"))
+                .andExpect(jsonPath("$.data.registrationOpen").value(false));
+
+        mvc.perform(get("/api/settings/public"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.siteName").value("HBIC校园服务"))
+                .andExpect(jsonPath("$.data.siteDescription").value("Share your melody.\n让校园听见你的心意。"))
+                .andExpect(jsonPath("$.data.announcement").value("Station announcement / 广播站公告"))
+                .andExpect(jsonPath("$.data.registrationOpen").value(false));
+    }
+
+    @Test
+    void concurrentSubmissionsAreStoppedByDatabaseUniqueConstraint() throws Exception {
+        int threads = 12;
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<String>> results = new ArrayList<>();
+        try {
+            for (int i = 0; i < threads; i++) {
+                results.add(executor.submit(() -> {
+                    ready.countDown();
+                    start.await(5, TimeUnit.SECONDS);
+                    try {
+                        songService.submit("same-student-hash", "张三", "同一学生并发点歌", "歌手", "测试");
+                        return "created";
+                    } catch (BusinessException ex) {
+                        return ex.getMessage();
+                    }
+                }));
+            }
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            long created = 0;
+            long conflicts = 0;
+            for (Future<String> result : results) {
+                String value = result.get(15, TimeUnit.SECONDS);
+                if (value.equals("created")) created++;
+                if (value.contains("仅可点歌一次")) conflicts++;
+            }
+            assertThat(created).isEqualTo(1);
+            assertThat(conflicts).isEqualTo(threads - 1);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM song_requests", Long.class)).isEqualTo(1);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private Login register(String name, String birthDate) throws Exception {
+        MvcResult result = mvc.perform(post("/api/auth/student/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", name, "birthDate", birthDate))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("student"))
+                .andExpect(jsonPath("$.data.name").value(name))
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
+        return new Login(session, session.getAttribute(AuthSupport.CSRF_TOKEN).toString());
+    }
+
+    private Login login(String name) throws Exception {
+        MvcResult result = mvc.perform(post("/api/auth/student/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", name))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("student"))
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
+        String csrf = session.getAttribute(AuthSupport.CSRF_TOKEN).toString();
+        return new Login(session, csrf);
+    }
+
+    private Login adminLogin() throws Exception {
+        MvcResult result = mvc.perform(post("/api/auth/admin/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "username", "admin", "password", "test-password"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("admin"))
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
+        return new Login(session, session.getAttribute(AuthSupport.CSRF_TOKEN).toString());
+    }
+
+    private void review(long songId, String reviewStatus) throws Exception {
+        Login admin = adminLogin();
+        mvc.perform(patch("/api/admin/songs/{id}/review", songId).session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("status", reviewStatus))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewStatus").value(reviewStatus));
+    }
+
+    private long submit(Login login, String song, String artist) throws Exception {
+        MvcResult result = mvc.perform(post("/api/songs").session(login.session)
+                        .header("X-CSRF-Token", login.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "songName", song, "artist", artist, "message", "测试祝福"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andReturn();
+        JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
+        return body.path("data").path("id").asLong();
+    }
+
+    private void submitExpectingConflict(Login login, String song, String artist) throws Exception {
+        mvc.perform(post("/api/songs").session(login.session)
+                        .header("X-CSRF-Token", login.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "songName", song, "artist", artist, "message", "重复提交"))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("你已经提交过歌曲，每位学生仅可点歌一次"));
+    }
+
+    private record Login(MockHttpSession session, String csrf) {
+    }
+}

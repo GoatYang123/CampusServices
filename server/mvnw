@@ -1,0 +1,22 @@
+#!/usr/bin/env sh
+set -eu
+BASE_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+MAVEN_VERSION=3.9.9
+MAVEN_HOME="$BASE_DIR/.mvn/apache-maven-$MAVEN_VERSION"
+if [ ! -x "$MAVEN_HOME/bin/mvn" ]; then
+  ARCHIVE="$BASE_DIR/.mvn/apache-maven-$MAVEN_VERSION-bin.tar.gz"
+  URL="https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/apache-maven-$MAVEN_VERSION-bin.tar.gz"
+  mkdir -p "$BASE_DIR/.mvn"
+  echo "正在下载 Maven $MAVEN_VERSION..." >&2
+  if command -v curl >/dev/null 2>&1; then
+    curl --fail --location "$URL" --output "$ARCHIVE"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -O "$ARCHIVE" "$URL"
+  else
+    echo "需要 curl 或 wget 来下载 Maven，也可以直接安装 Maven 3.9+。" >&2
+    exit 1
+  fi
+  tar -xzf "$ARCHIVE" -C "$BASE_DIR/.mvn"
+  rm -f "$ARCHIVE"
+fi
+exec "$MAVEN_HOME/bin/mvn" "$@"

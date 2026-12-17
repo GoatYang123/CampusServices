@@ -1,0 +1,9 @@
+{
+  "name": "campus-melody-preview",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Java 校园点歌系统预览启动器",
+  "scripts": {
+    "dev": "node scripts/dev.mjs"
+  }
+}

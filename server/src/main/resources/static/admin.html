@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f5f5f7">
+    <meta name="description" content="HBIC Campus Services station console. HBIC校园服务广播站管理后台。">
+    <title>Station Console · HBIC校园服务</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=1.3.1.1217">
+    <script src="/admin.js?v=1.3.1.1217" defer></script>
+    <script src="/background.js?v=1.3.1.1217" defer></script>
+</head>
+<body class="admin-page">
+<canvas class="ambient-background" aria-hidden="true"></canvas>
+<header class="site-header admin-header">
+    <div class="header-inner">
+        <a class="brand" href="/" aria-label="HBIC校园服务首页 / HBIC Campus Services home"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 8l11-2M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span><strong>HBIC校园服务</strong><small>HBIC Campus Services</small></span></a>
+        <nav class="header-actions" aria-label="Quick navigation / 快捷导航">
+            <a class="text-button" href="/?view=forum">Forum <span class="nav-zh">HBIC论坛</span></a>
+            <a class="text-button" href="/?view=melody">Melody <span class="nav-zh">校园点歌台</span></a>
+            <a class="text-button" href="/gpa.html">GPA <span class="nav-zh">成绩计算器</span></a>
+            <a class="text-button" href="/?view=guidelines">Guidelines <span class="nav-zh">服务指南</span></a>
+            <a class="text-button admin-entry" href="/admin.html" aria-current="page">Station <span class="nav-zh">管理后台</span></a>
+            <a class="text-button" href="/?view=updates">Updates <span class="nav-zh">更新日志</span></a>
+        </nav>
+    </div>
+</header>
+<main class="admin-shell">
+    <section id="admin-login-view" class="admin-login card">
+        <p class="eyebrow">STATION MANAGEMENT</p>
+        <h1>Administrator sign in</h1><p class="section-zh">管理员登录</p>
+        <p class="muted">Review requests, manage the playlist, and maintain the student roster.</p>
+        <p class="muted zh-copy">登录后审核点歌、管理播放列表与学生名单。</p>
+        <form id="admin-login-form" class="stack-form">
+            <label for="admin-username">Username <span class="label-zh">管理员账号</span></label><input id="admin-username" autocomplete="username" required>
+            <label for="admin-password">Password <span class="label-zh">管理员密码</span></label><input id="admin-password" type="password" autocomplete="current-password" required>
+            <button class="primary-button full-width" type="submit"><span>Sign in <span class="button-zh">登录后台</span></span><span aria-hidden="true">→</span></button>
+            <p id="admin-login-error" class="form-error" role="alert"></p>
+        </form>
+    </section>
+
+    <section id="admin-app-view" class="hidden">
+        <div class="admin-title-row"><div><p class="eyebrow">STATION OVERVIEW</p><h1>Good day, Station.</h1><p class="section-zh">点歌台管理</p><p class="muted">Review every request before it reaches the playlist. / 审核每一份心意，再安排每一次播放。</p></div><button id="admin-logout" class="secondary-button" type="button">Sign out <span class="button-zh">退出登录</span></button></div>
+        <section class="stats-row admin-stats"><article><strong id="admin-review-count">0</strong><div><span>Awaiting review</span><small>待审核</small></div></article><article><strong id="admin-pending-count">0</strong><div><span>Up Next</span><small>待播歌曲</small></div></article><article><strong id="admin-played-count">0</strong><div><span>Played</span><small>已播歌曲</small></div></article><article><strong id="admin-student-count">0</strong><div><span>Students</span><small>名单学生</small></div></article></section>
+        <div class="content-tabs admin-tabs" role="tablist" aria-label="Console sections / 后台功能"><button class="tab active" data-admin-panel="songs" type="button">Requests <span class="tab-zh">审核与歌曲</span></button><button class="tab" data-admin-panel="students" type="button">Students <span class="tab-zh">学生管理</span></button><button class="tab" data-admin-panel="settings" type="button">Settings <span class="tab-zh">网站与开放设置</span></button><button class="tab" data-admin-panel="logs" type="button">Activity <span class="tab-zh">操作日志</span></button></div>
+
+        <section id="admin-panel-songs" class="admin-panel">
+            <div class="list-heading compact"><div><p class="eyebrow">MODERATION & PLAYLIST</p><h2>Song requests</h2><p class="section-zh">歌曲审核与管理</p></div></div>
+            <div class="admin-toolbar"><div class="filter-group"><select id="admin-filter" aria-label="Song filter / 歌曲筛选"><option value="review">Awaiting review / 待审核</option><option value="pending">Up Next / 待播放</option><option value="played">Played / 已播放</option><option value="rejected">Rejected / 已拒绝</option><option value="all">All requests / 全部歌曲</option></select><input id="admin-search" type="search" maxlength="80" placeholder="Search songs, artists, students / 搜索歌曲、歌手或学生"></div><button id="admin-search-button" class="secondary-button" type="button">Search <span class="button-zh">查询</span></button></div>
+            <div class="table-wrap"><table class="song-table"><thead><tr><th>Song <span class="label-zh">歌曲</span></th><th>Student <span class="label-zh">点歌学生</span></th><th>Message <span class="label-zh">留言</span></th><th>Votes <span class="label-zh">票数</span></th><th>Status <span class="label-zh">状态</span></th><th>Submitted <span class="label-zh">提交时间</span></th><th>Actions <span class="label-zh">操作</span></th></tr></thead><tbody id="admin-song-list"></tbody></table></div>
+        </section>
+
+        <section id="admin-panel-students" class="admin-panel hidden">
+            <div class="list-heading"><div><p class="eyebrow">STUDENT ROSTER</p><h2>Student management</h2><p class="section-zh">学生名单管理</p><p class="muted">Changes are saved directly to students.txt. / 增删操作将直接写入 students.txt。</p></div></div>
+            <form id="admin-student-form" class="student-add-form card"><div><label for="admin-student-name">Add a student <span class="label-zh">添加学生</span></label><input id="admin-student-name" maxlength="80" autocomplete="off" placeholder="Student full name / 学生真实姓名" required></div><button class="primary-button" type="submit">Add student <span class="button-zh">添加学生</span></button></form>
+            <form id="admin-student-upload-form" class="student-upload-form card">
+                <div class="upload-description"><label for="admin-student-file">Batch import <span class="label-zh">TXT 批量添加</span></label><p>UTF-8 TXT, one name per line. Existing and repeated names are skipped automatically.<br><span>每行一个姓名，已有或文件内重复的姓名将自动跳过，其余姓名正常添加。</span></p></div>
+                <div class="upload-controls"><input id="admin-student-file" name="file" type="file" accept=".txt,text/plain" required><button class="primary-button" type="submit">Upload &amp; add <span class="button-zh">上传并添加</span></button></div>
+                <p id="student-upload-result" class="form-success" role="status" aria-live="polite"></p>
+            </form>
+            <div class="roster-toolbar"><strong><span id="roster-count">0</span> students <span class="label-zh">名学生</span></strong><input id="student-search" type="search" placeholder="Filter students / 搜索学生" aria-label="Filter students / 搜索学生"></div>
+            <div class="table-wrap"><table class="song-table student-table"><thead><tr><th>Name <span class="label-zh">姓名</span></th><th>Forum role <span class="label-zh">论坛权限</span></th><th>Actions <span class="label-zh">操作</span></th></tr></thead><tbody id="admin-student-list"></tbody></table></div>
+        </section>
+
+        <section id="admin-panel-settings" class="admin-panel hidden">
+            <form id="settings-form" class="card settings-card stack-form">
+                <div class="section-heading"><div><p class="eyebrow">SITE IDENTITY & ACCESS</p><h2>Website settings</h2><p class="section-zh">网站与开放设置</p></div><button class="primary-button" type="submit">Save changes <span class="button-zh">保存设置</span></button></div>
+                <label for="setting-site-name">Website name <span class="label-zh">网站名称</span></label><input id="setting-site-name" type="text" maxlength="120" required>
+                <label for="setting-site-description">Website introduction <span class="label-zh">网站简介</span></label><textarea id="setting-site-description" rows="3" maxlength="2000" required></textarea>
+                <p class="field-hint settings-hint">Shown on the student site and in the browser title. / 将显示在学生端品牌区域、简介及浏览器标题中。</p>
+                <label for="setting-announcement">Announcement <span class="label-zh">广播站公告</span></label><textarea id="setting-announcement" rows="4" maxlength="5000" required></textarea>
+                <label for="setting-rules">Guidelines, one per line <span class="label-zh">点歌规则（每行一条）</span></label><textarea id="setting-rules" rows="9" maxlength="10000" required></textarea>
+                <div class="switch-grid"><label class="switch-card"><span><strong>Allow student registration</strong><small>开放学生注册 · 关闭后注册页显示提示，服务端拒绝所有新注册</small></span><input id="setting-registration-open" type="checkbox" role="switch"></label><label class="switch-card"><span><strong>Accept song requests</strong><small>开放学生点歌 · 关闭后服务端将拒绝所有新点歌</small></span><input id="setting-requests-open" type="checkbox" role="switch"></label><label class="switch-card"><span><strong>Enable voting</strong><small>开放歌曲投票 · 关闭后学生无法新增或取消投票</small></span><input id="setting-votes-open" type="checkbox" role="switch"></label></div>
+                <p id="settings-message" class="form-success" role="status"></p>
+            </form>
+        </section>
+
+        <section id="admin-panel-logs" class="admin-panel hidden">
+            <div class="list-heading"><div><p class="eyebrow">AUDIT TRAIL</p><h2>Recent activity</h2><p class="section-zh">最近操作</p></div><button id="refresh-logs" class="secondary-button" type="button">Refresh <span class="button-zh">刷新日志</span></button></div>
+            <div id="admin-log-list" class="log-list"></div>
+        </section>
+    </section>
+</main>
+<footer class="site-footer">
+    <div class="footer-main"><span>HBIC校园服务 · Station Console</span><span>One campus. Every service. · 校园服务，一站可达</span></div>
+    <div class="footer-meta"><a class="footer-contact" href="mailto:feifayang@qq.com">Contact us <span class="label-zh">联系我们</span> · feifayang@qq.com</a><span class="icp-placeholder">京ICP备2026088999号</span></div>
+</footer>
+<div id="admin-toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
