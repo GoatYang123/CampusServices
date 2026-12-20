@@ -1,11 +1,17 @@
+/*
+ * Decompiled with CFR 0.152.
+ *
+ * Could not load the following classes:
+ *  org.springframework.jdbc.core.JdbcTemplate
+ *  org.springframework.stereotype.Repository
+ */
 package campus.melody.repository;
 
 import campus.melody.model.AppSettings;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Repository;
-
 import java.sql.Timestamp;
 import java.time.Instant;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
 
 @Repository
 public class SettingsRepository {
@@ -16,29 +22,10 @@ public class SettingsRepository {
     }
 
     public AppSettings get() {
-        return jdbc.queryForObject("""
-                SELECT site_name, site_description, announcement, rules,
-                       registration_open, requests_open, votes_open, updated_at
-                FROM app_settings WHERE id = 1
-                """, (rs, rowNum) -> new AppSettings(
-                rs.getString("site_name"),
-                rs.getString("site_description"),
-                rs.getString("announcement"),
-                rs.getString("rules"),
-                rs.getBoolean("registration_open"),
-                rs.getBoolean("requests_open"),
-                rs.getBoolean("votes_open"),
-                rs.getTimestamp("updated_at").toInstant()));
+        return (AppSettings)this.jdbc.queryForObject("SELECT site_name, site_description, announcement, rules,\n       registration_open, requests_open, votes_open, updated_at\nFROM app_settings WHERE id = 1\n", (rs, rowNum) -> new AppSettings(rs.getString("site_name"), rs.getString("site_description"), rs.getString("announcement"), rs.getString("rules"), rs.getBoolean("registration_open"), rs.getBoolean("requests_open"), rs.getBoolean("votes_open"), rs.getTimestamp("updated_at").toInstant()));
     }
 
-    public void update(String siteName, String siteDescription, String announcement, String rules,
-                       boolean registrationOpen, boolean requestsOpen, boolean votesOpen) {
-        jdbc.update("""
-                UPDATE app_settings
-                SET site_name = ?, site_description = ?, announcement = ?, rules = ?,
-                    registration_open = ?, requests_open = ?, votes_open = ?, updated_at = ?
-                WHERE id = 1
-                """, siteName, siteDescription, announcement, rules, registrationOpen, requestsOpen, votesOpen,
-                Timestamp.from(Instant.now()));
+    public void update(String siteName, String siteDescription, String announcement, String rules, boolean registrationOpen, boolean requestsOpen, boolean votesOpen) {
+        this.jdbc.update("UPDATE app_settings\nSET site_name = ?, site_description = ?, announcement = ?, rules = ?,\n    registration_open = ?, requests_open = ?, votes_open = ?, updated_at = ?\nWHERE id = 1\n", new Object[]{siteName, siteDescription, announcement, rules, registrationOpen, requestsOpen, votesOpen, Timestamp.from(Instant.now())});
     }
 }

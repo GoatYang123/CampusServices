@@ -1,18 +1,55 @@
+/*
+ * Decompiled with CFR 0.152.
+ *
+ * Could not load the following classes:
+ *  jakarta.servlet.http.HttpSession
+ *  jakarta.validation.Valid
+ *  jakarta.validation.constraints.NotBlank
+ *  jakarta.validation.constraints.NotBlank$List
+ *  jakarta.validation.constraints.NotNull
+ *  jakarta.validation.constraints.NotNull$List
+ *  jakarta.validation.constraints.Size
+ *  jakarta.validation.constraints.Size$List
+ *  org.springframework.http.HttpStatus
+ *  org.springframework.web.bind.annotation.DeleteMapping
+ *  org.springframework.web.bind.annotation.GetMapping
+ *  org.springframework.web.bind.annotation.PatchMapping
+ *  org.springframework.web.bind.annotation.PathVariable
+ *  org.springframework.web.bind.annotation.PostMapping
+ *  org.springframework.web.bind.annotation.RequestBody
+ *  org.springframework.web.bind.annotation.RequestMapping
+ *  org.springframework.web.bind.annotation.RequestParam
+ *  org.springframework.web.bind.annotation.RestController
+ *  org.springframework.web.multipart.MultipartFile
+ */
 package campus.melody.web;
 
 import campus.melody.repository.OperationLogRepository;
 import campus.melody.repository.SettingsRepository;
 import campus.melody.repository.SongRepository;
 import campus.melody.service.ForumModeratorService;
+import campus.melody.service.HashService;
+import campus.melody.service.PersistentLoginService;
 import campus.melody.service.StudentRegistrationService;
 import campus.melody.service.StudentService;
+import campus.melody.web.ApiResponse;
+import campus.melody.web.AuthSupport;
+import campus.melody.web.BusinessException;
+import campus.melody.web.SongDto;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -24,17 +61,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-
 @RestController
-@RequestMapping("/api/admin")
+@RequestMapping(value={"/api/admin"})
 public class AdminController {
     private final SongRepository songs;
     private final SettingsRepository settings;
@@ -42,185 +70,163 @@ public class AdminController {
     private final StudentService students;
     private final StudentRegistrationService registrations;
     private final ForumModeratorService moderators;
+    private final PersistentLoginService persistentLogins;
+    private final HashService hashes;
 
-    public AdminController(SongRepository songs, SettingsRepository settings, OperationLogRepository logs,
-                           StudentService students, StudentRegistrationService registrations,
-                           ForumModeratorService moderators) {
-        this.songs = songs;
-        this.settings = settings;
-        this.logs = logs;
-        this.students = students;
-        this.registrations = registrations;
-        this.moderators = moderators;
+    public AdminController(SongRepository songRepository, SettingsRepository settingsRepository, OperationLogRepository operationLogRepository, StudentService studentService, StudentRegistrationService studentRegistrationService, ForumModeratorService forumModeratorService, PersistentLoginService persistentLoginService, HashService hashService) {
+        this.songs = songRepository;
+        this.settings = settingsRepository;
+        this.logs = operationLogRepository;
+        this.students = studentService;
+        this.registrations = studentRegistrationService;
+        this.moderators = forumModeratorService;
+        this.persistentLogins = persistentLoginService;
+        this.hashes = hashService;
     }
 
-    @GetMapping("/songs")
-    public Map<String, Object> songs(@RequestParam(defaultValue = "review") String filter,
-                                     @RequestParam(required = false) String query,
-                                     HttpSession session) {
-        AuthSupport.requireAdmin(session);
-        if (!List.of("all", "review", "pending", "played", "rejected").contains(filter)) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST,
-                    "Unsupported song filter / 不支持的歌曲筛选方式");
+    @GetMapping(value={"/songs"})
+    public Map<String, Object> songs(@RequestParam(name="filter", defaultValue="review") String string, @RequestParam(name="query", required=false) String string2, HttpSession httpSession) {
+        AuthSupport.requireAdmin(httpSession);
+        if (!List.of("all", "review", "pending", "played", "rejected").contains(string)) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Unsupported song filter / \u4e0d\u652f\u6301\u7684\u6b4c\u66f2\u7b5b\u9009\u65b9\u5f0f");
         }
-        if (query != null && query.length() > 80) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST,
-                    "Search terms are limited to 80 characters / 搜索关键词最多 80 个字符");
+        if (string2 != null && string2.length() > 80) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Search terms are limited to 80 characters / \u641c\u7d22\u5173\u952e\u8bcd\u6700\u591a 80 \u4e2a\u5b57\u7b26");
         }
-        List<SongDto> result = songs.findAdmin(filter, query).stream().map(SongDto::adminView).toList();
-        return ApiResponse.ok(result);
+        List<SongDto> list = this.songs.findAdmin(string, string2).stream().map(SongDto::adminView).toList();
+        return ApiResponse.ok(list);
     }
 
-    @PatchMapping("/songs/{id}/review")
-    public Map<String, Object> review(@PathVariable long id,
-                                      @Valid @RequestBody ReviewRequest body,
-                                      HttpSession session) {
-        String admin = AuthSupport.requireAdmin(session);
-        String reviewStatus = body.status().strip().toUpperCase(Locale.ROOT);
-        if (!List.of("APPROVED", "REJECTED").contains(reviewStatus)) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST,
-                    "Unsupported review decision / 不支持的审核状态");
+    @PatchMapping(value={"/songs/{id}/review"})
+    public Map<String, Object> review(@PathVariable("id") long l, @Valid @RequestBody ReviewRequest reviewRequest, HttpSession httpSession) {
+        String string = AuthSupport.requireAdmin(httpSession);
+        String string2 = reviewRequest.status().strip().toUpperCase(Locale.ROOT);
+        if (!List.of("APPROVED", "REJECTED").contains(string2)) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Unsupported review decision / \u4e0d\u652f\u6301\u7684\u5ba1\u6838\u72b6\u6001");
         }
-        if (!songs.setReviewStatus(id, reviewStatus, admin)) {
-            throw new BusinessException(HttpStatus.CONFLICT,
-                    "A played song cannot be reviewed again / 已播放歌曲不能重新审核");
+        if (!this.songs.setReviewStatus(l, string2, string)) {
+            throw new BusinessException(HttpStatus.CONFLICT, "A played song cannot be reviewed again / \u5df2\u64ad\u653e\u6b4c\u66f2\u4e0d\u80fd\u91cd\u65b0\u5ba1\u6838");
         }
-        boolean approved = reviewStatus.equals("APPROVED");
-        logs.add(admin, approved ? "审核通过 / Approved" : "审核拒绝 / Rejected", "Song request / 点歌 #" + id);
-        return ApiResponse.ok(Map.of("id", id, "reviewStatus", reviewStatus));
+        boolean bl = string2.equals("APPROVED");
+        this.logs.add(string, bl ? "\u5ba1\u6838\u901a\u8fc7 / Approved" : "\u5ba1\u6838\u62d2\u7edd / Rejected", "Song request / \u70b9\u6b4c #" + l);
+        return ApiResponse.ok(Map.of("id", l, "reviewStatus", string2));
     }
 
-    @PatchMapping("/songs/{id}/played")
-    public Map<String, Object> setPlayed(@PathVariable long id,
-                                         @Valid @RequestBody PlayedRequest body,
-                                         HttpSession session) {
-        String admin = AuthSupport.requireAdmin(session);
-        if (!songs.setPlayed(id, body.played())) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST,
-                    "Only approved songs can change playback state / 只有审核通过的歌曲才能修改播放状态");
+    @PatchMapping(value={"/songs/{id}/played"})
+    public Map<String, Object> setPlayed(@PathVariable("id") long l, @Valid @RequestBody PlayedRequest playedRequest, HttpSession httpSession) {
+        String string = AuthSupport.requireAdmin(httpSession);
+        if (!this.songs.setPlayed(l, playedRequest.played())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Only approved songs can change playback state / \u53ea\u6709\u5ba1\u6838\u901a\u8fc7\u7684\u6b4c\u66f2\u624d\u80fd\u4fee\u6539\u64ad\u653e\u72b6\u6001");
         }
-        logs.add(admin, body.played() ? "标记已播放 / Marked played" : "恢复待播放 / Returned to Up Next",
-                "Song request / 点歌 #" + id);
-        return ApiResponse.ok(Map.of("id", id, "played", body.played()));
+        this.logs.add(string, playedRequest.played() != false ? "\u6807\u8bb0\u5df2\u64ad\u653e / Marked played" : "\u6062\u590d\u5f85\u64ad\u653e / Returned to Up Next", "Song request / \u70b9\u6b4c #" + l);
+        return ApiResponse.ok(Map.of("id", l, "played", playedRequest.played()));
     }
 
-    @DeleteMapping("/songs/{id}")
-    public Map<String, Object> delete(@PathVariable long id, HttpSession session) {
-        String admin = AuthSupport.requireAdmin(session);
-        if (!songs.delete(id)) {
-            throw new BusinessException(HttpStatus.NOT_FOUND,
-                    "Song request not found / 未找到该点歌记录");
+    @DeleteMapping(value={"/songs/{id}"})
+    public Map<String, Object> delete(@PathVariable("id") long l, HttpSession httpSession) {
+        String string = AuthSupport.requireAdmin(httpSession);
+        if (!this.songs.delete(l)) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "Song request not found / \u672a\u627e\u5230\u8be5\u70b9\u6b4c\u8bb0\u5f55");
         }
-        logs.add(admin, "删除点歌 / Deleted request", "Song request / 点歌 #" + id);
+        this.logs.add(string, "\u5220\u9664\u70b9\u6b4c / Deleted request", "Song request / \u70b9\u6b4c #" + l);
         return ApiResponse.ok(Map.of("deleted", true));
     }
 
-    @GetMapping("/students")
-    public Map<String, Object> students(HttpSession session) {
-        AuthSupport.requireAdmin(session);
-        return ApiResponse.ok(moderators.studentAccessList());
+    @GetMapping(value={"/students"})
+    public Map<String, Object> students(HttpSession httpSession) {
+        AuthSupport.requireAdmin(httpSession);
+        return ApiResponse.ok(this.moderators.studentAccessList());
     }
 
-    @PostMapping("/students")
-    public Map<String, Object> addStudent(@Valid @RequestBody StudentRequest body,
-                                          HttpSession session) {
-        String admin = AuthSupport.requireAdmin(session);
-        String name = students.add(body.name());
-        logs.add(admin, "添加学生 / Added student", name);
-        return ApiResponse.ok(Map.of("name", name, "studentCount", students.count()));
+    @PostMapping(value={"/students"})
+    public Map<String, Object> addStudent(@Valid @RequestBody StudentRequest studentRequest, HttpSession httpSession) {
+        String string = AuthSupport.requireAdmin(httpSession);
+        String string2 = this.students.add(studentRequest.name());
+        this.logs.add(string, "\u6dfb\u52a0\u5b66\u751f / Added student", string2);
+        return ApiResponse.ok(Map.of("name", string2, "studentCount", this.students.count()));
     }
 
-    @PostMapping(value = "/students/batch", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public Map<String, Object> addStudentsFromTxt(@RequestParam("file") MultipartFile file,
-                                                  HttpSession session) {
-        String admin = AuthSupport.requireAdmin(session);
-        String filename = file.getOriginalFilename();
-        if (file.isEmpty() || filename == null || !filename.toLowerCase(Locale.ROOT).endsWith(".txt")) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST,
-                    "Choose a non-empty UTF-8 TXT file / 请选择非空的 UTF-8 TXT 文件");
+    @PostMapping(value={"/students/batch"}, consumes={"multipart/form-data"})
+    public Map<String, Object> addStudentsFromTxt(@RequestParam(value="file") MultipartFile multipartFile, HttpSession httpSession) {
+        String string = AuthSupport.requireAdmin(httpSession);
+        String string2 = multipartFile.getOriginalFilename();
+        if (multipartFile.isEmpty() || string2 == null || !string2.toLowerCase(Locale.ROOT).endsWith(".txt")) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Choose a non-empty UTF-8 TXT file / \u8bf7\u9009\u62e9\u975e\u7a7a\u7684 UTF-8 TXT \u6587\u4ef6");
         }
-        if (file.getSize() > 1_000_000) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST,
-                    "TXT files are limited to 1 MB / TXT 文件不能超过 1 MB");
+        if (multipartFile.getSize() > 1000000L) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "TXT files are limited to 1 MB / TXT \u6587\u4ef6\u4e0d\u80fd\u8d85\u8fc7 1 MB");
         }
-        List<String> lines = decodeUtf8(file).lines().toList();
-        if (lines.size() > 5000) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST,
-                    "Each import is limited to 5,000 rows / 每次最多导入 5,000 行");
+        List<String> list = AdminController.decodeUtf8(multipartFile).lines().toList();
+        if (list.size() > 5000) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Each import is limited to 5,000 rows / \u6bcf\u6b21\u6700\u591a\u5bfc\u5165 5,000 \u884c");
         }
-        StudentService.BatchAddResult result = students.addBatch(lines);
-        logs.add(admin, "批量添加学生 / Batch student import",
-                "Added " + result.addedCount() + ", duplicates skipped " + result.duplicateCount());
-        return ApiResponse.ok(result);
+        StudentService.BatchAddResult batchAddResult = this.students.addBatch(list);
+        this.logs.add(string, "\u6279\u91cf\u6dfb\u52a0\u5b66\u751f / Batch student import", "Added " + batchAddResult.addedCount() + ", duplicates skipped " + batchAddResult.duplicateCount());
+        return ApiResponse.ok(batchAddResult);
     }
 
-    @DeleteMapping("/students")
-    public Map<String, Object> removeStudent(@Valid @RequestBody StudentRequest body,
-                                             HttpSession session) {
-        String admin = AuthSupport.requireAdmin(session);
-        String name = students.remove(body.name());
-        registrations.remove(name);
-        moderators.revoke(name);
-        logs.add(admin, "删除学生 / Removed student", name);
-        return ApiResponse.ok(Map.of("name", name, "studentCount", students.count()));
+    @DeleteMapping(value={"/students"})
+    public Map<String, Object> removeStudent(@Valid @RequestBody StudentRequest studentRequest, HttpSession httpSession) {
+        String string = AuthSupport.requireAdmin(httpSession);
+        String string2 = this.students.remove(studentRequest.name());
+        this.registrations.remove(string2);
+        this.moderators.revoke(string2);
+        this.persistentLogins.revokeStudent(this.hashes.studentHash(string2));
+        this.logs.add(string, "\u5220\u9664\u5b66\u751f / Removed student", string2);
+        return ApiResponse.ok(Map.of("name", string2, "studentCount", this.students.count()));
     }
 
-    @PatchMapping("/students/moderator")
-    public Map<String, Object> setForumModerator(@Valid @RequestBody ModeratorRequest body,
-                                                 HttpSession session) {
-        String admin = AuthSupport.requireAdmin(session);
-        ForumModeratorService.StudentForumAccess access = moderators.setModerator(
-                body.name(), body.enabled(), admin);
-        logs.add(admin, body.enabled() ? "授予学生审核员权限" : "收回学生审核员权限", access.name());
-        return ApiResponse.ok(access);
+    @PatchMapping(value={"/students/moderator"})
+    public Map<String, Object> setForumModerator(@Valid @RequestBody ModeratorRequest moderatorRequest, HttpSession httpSession) {
+        String string = AuthSupport.requireAdmin(httpSession);
+        ForumModeratorService.StudentForumAccess studentForumAccess = this.moderators.setModerator(moderatorRequest.name(), moderatorRequest.enabled(), string);
+        this.logs.add(string, moderatorRequest.enabled() != false ? "\u6388\u4e88\u5b66\u751f\u5ba1\u6838\u5458\u6743\u9650" : "\u6536\u56de\u5b66\u751f\u5ba1\u6838\u5458\u6743\u9650", studentForumAccess.name());
+        return ApiResponse.ok(studentForumAccess);
     }
 
-    @GetMapping("/settings")
-    public Map<String, Object> getSettings(HttpSession session) {
-        AuthSupport.requireAdmin(session);
-        return ApiResponse.ok(settings.get());
+    @PatchMapping(value={"/students/video-uploader"})
+    public Map<String, Object> setVideoUploader(@Valid @RequestBody VideoUploaderRequest videoUploaderRequest, HttpSession httpSession) {
+        String string = AuthSupport.requireAdmin(httpSession);
+        ForumModeratorService.StudentForumAccess studentForumAccess = this.moderators.setVideoUploader(videoUploaderRequest.name(), videoUploaderRequest.enabled(), string);
+        this.logs.add(string, videoUploaderRequest.enabled() != false ? "\u6388\u4e88\u89c6\u9891\u53d1\u5e03\u6743\u9650" : "\u6536\u56de\u89c6\u9891\u53d1\u5e03\u6743\u9650", studentForumAccess.name());
+        return ApiResponse.ok(studentForumAccess);
     }
 
-    @PatchMapping("/settings")
-    public Map<String, Object> updateSettings(@Valid @RequestBody SettingsRequest body,
-                                              HttpSession session) {
-        String admin = AuthSupport.requireAdmin(session);
-        settings.update(body.siteName().strip(), body.siteDescription().strip(),
-                body.announcement().strip(), body.rules().strip(), body.registrationOpen(),
-                body.requestsOpen(), body.votesOpen());
-        logs.add(admin, "更新网站与开放设置 / Updated site settings", "System settings / 系统设置");
-        return ApiResponse.ok(settings.get());
+    @GetMapping(value={"/settings"})
+    public Map<String, Object> getSettings(HttpSession httpSession) {
+        AuthSupport.requireAdmin(httpSession);
+        return ApiResponse.ok(this.settings.get());
     }
 
-    @GetMapping("/logs")
-    public Map<String, Object> logs(HttpSession session) {
-        AuthSupport.requireAdmin(session);
-        return ApiResponse.ok(logs.latest());
+    @PatchMapping(value={"/settings"})
+    public Map<String, Object> updateSettings(@Valid @RequestBody SettingsRequest settingsRequest, HttpSession httpSession) {
+        String string = AuthSupport.requireAdmin(httpSession);
+        this.settings.update(settingsRequest.siteName().strip(), settingsRequest.siteDescription().strip(), settingsRequest.announcement().strip(), settingsRequest.rules().strip(), settingsRequest.registrationOpen(), settingsRequest.requestsOpen(), settingsRequest.votesOpen());
+        this.logs.add(string, "\u66f4\u65b0\u7f51\u7ad9\u4e0e\u5f00\u653e\u8bbe\u7f6e / Updated site settings", "System settings / \u7cfb\u7edf\u8bbe\u7f6e");
+        return ApiResponse.ok(this.settings.get());
     }
 
-    @GetMapping("/summary")
-    public Map<String, Object> summary(HttpSession session) {
-        AuthSupport.requireAdmin(session);
-        return ApiResponse.ok(Map.of(
-                "reviewCount", songs.countByReviewStatus("PENDING"),
-                "pendingCount", songs.countApproved(false),
-                "playedCount", songs.countApproved(true),
-                "studentCount", students.count()));
+    @GetMapping(value={"/logs"})
+    public Map<String, Object> logs(HttpSession httpSession) {
+        AuthSupport.requireAdmin(httpSession);
+        return ApiResponse.ok(this.logs.latest());
     }
 
-    private static String decodeUtf8(MultipartFile file) {
+    @GetMapping(value={"/summary"})
+    public Map<String, Object> summary(HttpSession httpSession) {
+        AuthSupport.requireAdmin(httpSession);
+        return ApiResponse.ok(Map.of("reviewCount", this.songs.countByReviewStatus("PENDING"), "pendingCount", this.songs.countApproved(false), "playedCount", this.songs.countApproved(true), "studentCount", this.students.count()));
+    }
+
+    private static String decodeUtf8(MultipartFile multipartFile) {
         try {
-            return StandardCharsets.UTF_8.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(file.getBytes()))
-                    .toString();
-        } catch (CharacterCodingException ex) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST,
-                    "The TXT file must use UTF-8 encoding / TXT 文件必须使用 UTF-8 编码");
-        } catch (IOException ex) {
-            throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Could not read the uploaded file / 无法读取上传文件，请稍后重试");
+            return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(multipartFile.getBytes())).toString();
+        }
+        catch (CharacterCodingException characterCodingException) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "The TXT file must use UTF-8 encoding / TXT \u6587\u4ef6\u5fc5\u987b\u4f7f\u7528 UTF-8 \u7f16\u7801");
+        }
+        catch (IOException iOException) {
+            throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "Could not read the uploaded file / \u65e0\u6cd5\u8bfb\u53d6\u4e0a\u4f20\u6587\u4ef6\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5");
         }
     }
 
@@ -230,30 +236,15 @@ public class AdminController {
     public record PlayedRequest(@NotNull Boolean played) {
     }
 
-    public record StudentRequest(
-            @NotBlank(message = "Student name is required / 请输入学生姓名")
-            @Size(max = 80, message = "Student names are limited to 80 characters / 学生姓名最多 80 个字符")
-            String name) {
+    public record StudentRequest(@NotBlank(message="Student name is required / \u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="Student names are limited to 80 characters / \u5b66\u751f\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") @NotBlank(message="Student name is required / \u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="Student names are limited to 80 characters / \u5b66\u751f\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") String name) {
     }
 
-    public record ModeratorRequest(
-            @NotBlank(message = "Student name is required / 请输入学生姓名")
-            @Size(max = 80, message = "Student names are limited to 80 characters / 学生姓名最多 80 个字符")
-            String name,
-            @NotNull(message = "Moderator permission is required / 请指定审核员权限") Boolean enabled) {
+    public record ModeratorRequest(@NotBlank(message="Student name is required / \u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="Student names are limited to 80 characters / \u5b66\u751f\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") @NotBlank(message="Student name is required / \u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="Student names are limited to 80 characters / \u5b66\u751f\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") String name, @NotNull(message="Moderator permission is required / \u8bf7\u6307\u5b9a\u5ba1\u6838\u5458\u6743\u9650") @NotNull(message="Moderator permission is required / \u8bf7\u6307\u5b9a\u5ba1\u6838\u5458\u6743\u9650") Boolean enabled) {
     }
 
-    public record SettingsRequest(
-            @NotBlank(message = "Site name is required / 网站名称不能为空")
-            @Size(max = 120, message = "Site name is limited to 120 characters / 网站名称最多 120 个字符") String siteName,
-            @NotBlank(message = "Site description is required / 网站简介不能为空")
-            @Size(max = 2000, message = "Site description is limited to 2000 characters / 网站简介最多 2000 个字符") String siteDescription,
-            @NotBlank(message = "Announcement is required / 公告不能为空")
-            @Size(max = 5000, message = "Announcement is limited to 5000 characters / 公告最多 5000 个字符") String announcement,
-            @NotBlank(message = "Rules are required / 规则不能为空")
-            @Size(max = 10000, message = "Rules are limited to 10000 characters / 规则最多 10000 个字符") String rules,
-            @NotNull Boolean registrationOpen,
-            @NotNull Boolean requestsOpen,
-            @NotNull Boolean votesOpen) {
+    public record VideoUploaderRequest(@NotBlank(message="Student name is required / \u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="Student names are limited to 80 characters / \u5b66\u751f\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") @NotBlank(message="Student name is required / \u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="Student names are limited to 80 characters / \u5b66\u751f\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") String name, @NotNull(message="Video permission is required / \u8bf7\u6307\u5b9a\u89c6\u9891\u53d1\u5e03\u6743\u9650") @NotNull(message="Video permission is required / \u8bf7\u6307\u5b9a\u89c6\u9891\u53d1\u5e03\u6743\u9650") Boolean enabled) {
+    }
+
+    public record SettingsRequest(@NotBlank(message="Site name is required / \u7f51\u7ad9\u540d\u79f0\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=120, message="Site name is limited to 120 characters / \u7f51\u7ad9\u540d\u79f0\u6700\u591a 120 \u4e2a\u5b57\u7b26") @NotBlank(message="Site name is required / \u7f51\u7ad9\u540d\u79f0\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=120, message="Site name is limited to 120 characters / \u7f51\u7ad9\u540d\u79f0\u6700\u591a 120 \u4e2a\u5b57\u7b26") String siteName, @NotBlank(message="Site description is required / \u7f51\u7ad9\u7b80\u4ecb\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=2000, message="Site description is limited to 2000 characters / \u7f51\u7ad9\u7b80\u4ecb\u6700\u591a 2000 \u4e2a\u5b57\u7b26") @NotBlank(message="Site description is required / \u7f51\u7ad9\u7b80\u4ecb\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=2000, message="Site description is limited to 2000 characters / \u7f51\u7ad9\u7b80\u4ecb\u6700\u591a 2000 \u4e2a\u5b57\u7b26") String siteDescription, @NotBlank(message="Announcement is required / \u516c\u544a\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=5000, message="Announcement is limited to 5000 characters / \u516c\u544a\u6700\u591a 5000 \u4e2a\u5b57\u7b26") @NotBlank(message="Announcement is required / \u516c\u544a\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=5000, message="Announcement is limited to 5000 characters / \u516c\u544a\u6700\u591a 5000 \u4e2a\u5b57\u7b26") String announcement, @NotBlank(message="Rules are required / \u89c4\u5219\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=10000, message="Rules are limited to 10000 characters / \u89c4\u5219\u6700\u591a 10000 \u4e2a\u5b57\u7b26") @NotBlank(message="Rules are required / \u89c4\u5219\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=10000, message="Rules are limited to 10000 characters / \u89c4\u5219\u6700\u591a 10000 \u4e2a\u5b57\u7b26") String rules, @NotNull Boolean registrationOpen, @NotNull Boolean requestsOpen, @NotNull Boolean votesOpen) {
     }
 }

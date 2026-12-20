@@ -1,10 +1,17 @@
+/*
+ * Decompiled with CFR 0.152.
+ *
+ * Could not load the following classes:
+ *  jakarta.servlet.http.HttpSession
+ *  org.springframework.http.HttpStatus
+ */
 package campus.melody.web;
 
+import campus.melody.web.BusinessException;
 import jakarta.servlet.http.HttpSession;
-import org.springframework.http.HttpStatus;
-
 import java.security.SecureRandom;
 import java.util.Base64;
+import org.springframework.http.HttpStatus;
 
 public final class AuthSupport {
     public static final String STUDENT_HASH = "STUDENT_HASH";
@@ -17,24 +24,24 @@ public final class AuthSupport {
     }
 
     public static StudentIdentity requireStudent(HttpSession session) {
-        String hash = (String) session.getAttribute(STUDENT_HASH);
-        String name = (String) session.getAttribute(STUDENT_NAME);
+        String hash = (String)session.getAttribute(STUDENT_HASH);
+        String name = (String)session.getAttribute(STUDENT_NAME);
         if (hash == null || name == null) {
-            throw new BusinessException(HttpStatus.UNAUTHORIZED, "请先使用学生姓名登录");
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "\u8bf7\u5148\u4f7f\u7528\u5b66\u751f\u59d3\u540d\u767b\u5f55");
         }
         return new StudentIdentity(hash, name);
     }
 
     public static StudentIdentity optionalStudent(HttpSession session) {
-        String hash = (String) session.getAttribute(STUDENT_HASH);
-        String name = (String) session.getAttribute(STUDENT_NAME);
+        String hash = (String)session.getAttribute(STUDENT_HASH);
+        String name = (String)session.getAttribute(STUDENT_NAME);
         return hash == null || name == null ? null : new StudentIdentity(hash, name);
     }
 
     public static String requireAdmin(HttpSession session) {
-        String admin = (String) session.getAttribute(ADMIN_NAME);
+        String admin = (String)session.getAttribute(ADMIN_NAME);
         if (admin == null) {
-            throw new BusinessException(HttpStatus.UNAUTHORIZED, "请先登录管理员后台");
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "\u8bf7\u5148\u767b\u5f55\u7ba1\u7406\u5458\u540e\u53f0");
         }
         return admin;
     }

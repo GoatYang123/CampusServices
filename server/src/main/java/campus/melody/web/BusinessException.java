@@ -1,8 +1,15 @@
+/*
+ * Decompiled with CFR 0.152.
+ *
+ * Could not load the following classes:
+ *  org.springframework.http.HttpStatus
+ */
 package campus.melody.web;
 
 import org.springframework.http.HttpStatus;
 
-public class BusinessException extends RuntimeException {
+public class BusinessException
+extends RuntimeException {
     private final HttpStatus status;
 
     public BusinessException(HttpStatus status, String message) {
@@ -11,6 +18,6 @@ public class BusinessException extends RuntimeException {
     }
 
     public HttpStatus status() {
-        return status;
+        return this.status;
     }
 }

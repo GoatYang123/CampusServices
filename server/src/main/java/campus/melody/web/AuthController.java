@@ -1,3 +1,21 @@
+/*
+ * Decompiled with CFR 0.152.
+ *
+ * Could not load the following classes:
+ *  jakarta.servlet.http.HttpServletRequest
+ *  jakarta.servlet.http.HttpServletResponse
+ *  jakarta.servlet.http.HttpSession
+ *  jakarta.validation.Valid
+ *  jakarta.validation.constraints.NotBlank
+ *  jakarta.validation.constraints.NotNull
+ *  jakarta.validation.constraints.Size
+ *  org.springframework.http.HttpStatus
+ *  org.springframework.web.bind.annotation.GetMapping
+ *  org.springframework.web.bind.annotation.PostMapping
+ *  org.springframework.web.bind.annotation.RequestBody
+ *  org.springframework.web.bind.annotation.RequestMapping
+ *  org.springframework.web.bind.annotation.RestController
+ */
 package campus.melody.web;
 
 import campus.melody.repository.SettingsRepository;
@@ -5,17 +23,26 @@ import campus.melody.service.AdminAuthService;
 import campus.melody.service.ForumModeratorService;
 import campus.melody.service.HashService;
 import campus.melody.service.LoginSessionService;
+import campus.melody.service.MediaStorageService;
 import campus.melody.service.NameNormalizer;
+import campus.melody.service.PersistentLoginService;
 import campus.melody.service.SongService;
 import campus.melody.service.StudentRegistrationService;
 import campus.melody.service.StudentService;
 import campus.melody.service.TurnstileService;
+import campus.melody.web.ApiResponse;
+import campus.melody.web.AuthSupport;
+import campus.melody.web.BusinessException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,12 +50,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDate;
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping(value={"/api/auth"})
 public class AuthController {
     private final StudentService students;
     private final AdminAuthService admins;
@@ -39,132 +62,124 @@ public class AuthController {
     private final SettingsRepository settings;
     private final ForumModeratorService moderators;
     private final TurnstileService turnstile;
+    private final MediaStorageService media;
+    private final PersistentLoginService persistentLogins;
 
-    public AuthController(StudentService students, AdminAuthService admins, SongService songs,
-                          HashService hashes, LoginSessionService loginSessions,
-                          StudentRegistrationService registrations, SettingsRepository settings,
-                          ForumModeratorService moderators, TurnstileService turnstile) {
-        this.students = students;
-        this.admins = admins;
-        this.songs = songs;
-        this.hashes = hashes;
-        this.loginSessions = loginSessions;
-        this.registrations = registrations;
-        this.settings = settings;
-        this.moderators = moderators;
-        this.turnstile = turnstile;
+    public AuthController(StudentService studentService, AdminAuthService adminAuthService, SongService songService, HashService hashService, LoginSessionService loginSessionService, StudentRegistrationService studentRegistrationService, SettingsRepository settingsRepository, ForumModeratorService forumModeratorService, TurnstileService turnstileService, MediaStorageService mediaStorageService, PersistentLoginService persistentLoginService) {
+        this.students = studentService;
+        this.admins = adminAuthService;
+        this.songs = songService;
+        this.hashes = hashService;
+        this.loginSessions = loginSessionService;
+        this.registrations = studentRegistrationService;
+        this.settings = settingsRepository;
+        this.moderators = forumModeratorService;
+        this.turnstile = turnstileService;
+        this.media = mediaStorageService;
+        this.persistentLogins = persistentLoginService;
     }
 
-    @PostMapping("/student/login")
-    public Map<String, Object> studentLogin(@Valid @RequestBody StudentLoginRequest body,
-                                            HttpServletRequest request) {
-        requireTurnstile(body.turnstileToken(), "student-login", request);
-        String name = students.authenticate(body.name())
-                .orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, "姓名不在学生名单中，请检查后重试"));
-        return ApiResponse.ok(startStudentSession(name, request));
+    @PostMapping(value={"/student/login"})
+    public Map<String, Object> studentLogin(@Valid @RequestBody StudentLoginRequest studentLoginRequest, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
+        this.requireTurnstile(studentLoginRequest.turnstileToken(), "student-login", httpServletRequest);
+        String string = this.students.authenticate(studentLoginRequest.name()).orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, "\u59d3\u540d\u4e0d\u5728\u5b66\u751f\u540d\u5355\u4e2d\uff0c\u8bf7\u68c0\u67e5\u540e\u91cd\u8bd5"));
+        return ApiResponse.ok(this.startStudentSession(string, httpServletRequest, httpServletResponse));
     }
 
-    @PostMapping("/student/register")
-    public Map<String, Object> studentRegister(@Valid @RequestBody StudentRegistrationRequest body,
-                                               HttpServletRequest request) {
-        if (!settings.get().registrationOpen()) {
-            throw new BusinessException(HttpStatus.FORBIDDEN,
-                    "Registration is currently closed. Please contact the station administrator. / 当前暂未开放注册，请联系广播站管理员");
+    @PostMapping(value={"/student/register"})
+    public Map<String, Object> studentRegister(@Valid @RequestBody StudentRegistrationRequest studentRegistrationRequest, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
+        if (!this.settings.get().registrationOpen()) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Registration is currently closed. Please contact the station administrator. / \u5f53\u524d\u6682\u672a\u5f00\u653e\u6ce8\u518c\uff0c\u8bf7\u8054\u7cfb\u5e7f\u64ad\u7ad9\u7ba1\u7406\u5458");
         }
-        requireTurnstile(body.turnstileToken(), "student-register", request);
-        String name = registrations.register(body.name(), body.birthDate());
-        return ApiResponse.ok(startStudentSession(name, request));
+        this.requireTurnstile(studentRegistrationRequest.turnstileToken(), "student-register", httpServletRequest);
+        String string = this.registrations.register(studentRegistrationRequest.name(), studentRegistrationRequest.birthDate());
+        return ApiResponse.ok(this.startStudentSession(string, httpServletRequest, httpServletResponse));
     }
 
-    private Map<String, Object> startStudentSession(String name, HttpServletRequest request) {
-        HttpSession session = replaceSession(request);
-        String studentHash = hashes.studentHash(name);
-        session.setAttribute(AuthSupport.STUDENT_HASH, studentHash);
-        session.setAttribute(AuthSupport.STUDENT_NAME, name);
-        Map<String, Object> data = sessionData(session);
-        loginSessions.replace("student:" + studentHash, session);
-        return data;
+    private Map<String, Object> startStudentSession(String string, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
+        HttpSession httpSession = this.replaceSession(httpServletRequest);
+        String string2 = this.hashes.studentHash(string);
+        httpSession.setAttribute("STUDENT_HASH", (Object)string2);
+        httpSession.setAttribute("STUDENT_NAME", (Object)string);
+        this.persistentLogins.issue(string2, string, httpServletResponse);
+        Map<String, Object> map = this.sessionData(httpSession);
+        this.loginSessions.replace("student:" + string2, httpSession);
+        return map;
     }
 
-    @PostMapping("/admin/login")
-    public Map<String, Object> adminLogin(@Valid @RequestBody AdminLoginRequest body,
-                                          HttpServletRequest request) {
-        if (!admins.authenticate(body.username(), body.password())) {
-            throw new BusinessException(HttpStatus.UNAUTHORIZED, "管理员账号或密码错误");
+    @PostMapping(value={"/admin/login"})
+    public Map<String, Object> adminLogin(@Valid @RequestBody AdminLoginRequest adminLoginRequest, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
+        if (!this.admins.authenticate(adminLoginRequest.username(), adminLoginRequest.password())) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "\u7ba1\u7406\u5458\u8d26\u53f7\u6216\u5bc6\u7801\u9519\u8bef");
         }
-        HttpSession session = replaceSession(request);
-        String username = body.username().strip();
-        session.setAttribute(AuthSupport.ADMIN_NAME, username);
-        Map<String, Object> data = sessionData(session);
-        loginSessions.replace("admin:" + NameNormalizer.normalize(username), session);
-        return ApiResponse.ok(data);
+        this.persistentLogins.revoke(httpServletRequest, httpServletResponse);
+        HttpSession httpSession = this.replaceSession(httpServletRequest);
+        String string = adminLoginRequest.username().strip();
+        httpSession.setAttribute("ADMIN_NAME", (Object)string);
+        Map<String, Object> map = this.sessionData(httpSession);
+        this.loginSessions.replace("admin:" + NameNormalizer.normalize(string), httpSession);
+        return ApiResponse.ok(map);
     }
 
-    @PostMapping("/logout")
-    public Map<String, Object> logout(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        if (session != null) {
-            session.invalidate();
+    @PostMapping(value={"/logout"})
+    public Map<String, Object> logout(HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
+        this.persistentLogins.revoke(httpServletRequest, httpServletResponse);
+        HttpSession httpSession = httpServletRequest.getSession(false);
+        if (httpSession != null) {
+            httpSession.invalidate();
         }
         return ApiResponse.ok(Map.of("loggedOut", true));
     }
 
-    @GetMapping("/session")
-    public Map<String, Object> session(HttpSession session) {
-        if (session.getAttribute(AuthSupport.CSRF_TOKEN) == null) {
-            session.setAttribute(AuthSupport.CSRF_TOKEN, AuthSupport.newCsrfToken());
+    @GetMapping(value={"/session"})
+    public Map<String, Object> session(HttpSession httpSession) {
+        if (httpSession.getAttribute("CSRF_TOKEN") == null) {
+            httpSession.setAttribute("CSRF_TOKEN", (Object)AuthSupport.newCsrfToken());
         }
-        return ApiResponse.ok(sessionData(session));
+        return ApiResponse.ok(this.sessionData(httpSession));
     }
 
-    private Map<String, Object> sessionData(HttpSession session) {
-        Map<String, Object> result = new LinkedHashMap<>();
-        String studentName = (String) session.getAttribute(AuthSupport.STUDENT_NAME);
-        String studentHash = (String) session.getAttribute(AuthSupport.STUDENT_HASH);
-        String adminName = (String) session.getAttribute(AuthSupport.ADMIN_NAME);
-        result.put("authenticated", studentName != null || adminName != null);
-        result.put("role", adminName != null ? "admin" : studentName != null ? "student" : "guest");
-        result.put("name", adminName != null ? adminName : studentName);
-        result.put("hasSubmitted", studentHash != null && songs.hasSubmitted(studentHash));
-        result.put("forumModerator", studentHash != null && moderators.isModerator(studentHash));
-        result.put("csrfToken", session.getAttribute(AuthSupport.CSRF_TOKEN));
-        return result;
+    private Map<String, Object> sessionData(HttpSession httpSession) {
+        LinkedHashMap<String, Object> linkedHashMap = new LinkedHashMap<String, Object>();
+        String string = (String)httpSession.getAttribute("STUDENT_NAME");
+        String string2 = (String)httpSession.getAttribute("STUDENT_HASH");
+        String string3 = (String)httpSession.getAttribute("ADMIN_NAME");
+        linkedHashMap.put("authenticated", string != null || string3 != null);
+        linkedHashMap.put("role", string3 != null ? "admin" : (string != null ? "student" : "guest"));
+        linkedHashMap.put("name", string3 != null ? string3 : string);
+        linkedHashMap.put("hasSubmitted", string2 != null && this.songs.hasSubmitted(string2));
+        linkedHashMap.put("forumModerator", string2 != null && this.moderators.isModerator(string2));
+        linkedHashMap.put("videoUploader", string2 != null && this.moderators.isVideoUploader(string2));
+        linkedHashMap.put("avatarUrl", string2 == null ? null : this.media.avatarUrl(string2));
+        linkedHashMap.put("csrfToken", httpSession.getAttribute("CSRF_TOKEN"));
+        return linkedHashMap;
     }
 
-    private void requireTurnstile(String token, String action, HttpServletRequest request) {
-        if (!turnstile.isEnabled()) return;
-        if (token == null || token.isBlank() || !turnstile.verify(token, action, request.getRemoteAddr())) {
-            throw new BusinessException(HttpStatus.UNAUTHORIZED,
-                    "Human verification failed or expired. Please try again. / 人机验证失败或已过期，请重新验证");
+    private void requireTurnstile(String string, String string2, HttpServletRequest httpServletRequest) {
+        if (!this.turnstile.isEnabled()) {
+            return;
+        }
+        if (string == null || string.isBlank() || !this.turnstile.verify(string, string2, httpServletRequest.getRemoteAddr())) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "Human verification failed or expired. Please try again. / \u4eba\u673a\u9a8c\u8bc1\u5931\u8d25\u6216\u5df2\u8fc7\u671f\uff0c\u8bf7\u91cd\u65b0\u9a8c\u8bc1");
         }
     }
 
-    private HttpSession replaceSession(HttpServletRequest request) {
-        HttpSession old = request.getSession(false);
-        if (old != null) {
-            old.invalidate();
+    private HttpSession replaceSession(HttpServletRequest httpServletRequest) {
+        HttpSession httpSession = httpServletRequest.getSession(false);
+        if (httpSession != null) {
+            httpSession.invalidate();
         }
-        HttpSession session = request.getSession(true);
-        session.setAttribute(AuthSupport.CSRF_TOKEN, AuthSupport.newCsrfToken());
-        return session;
+        HttpSession httpSession2 = httpServletRequest.getSession(true);
+        httpSession2.setAttribute("CSRF_TOKEN", (Object)AuthSupport.newCsrfToken());
+        return httpSession2;
     }
 
-    public record StudentLoginRequest(
-            @NotBlank(message = "请输入学生姓名") @Size(max = 80, message = "姓名最多 80 个字符") String name,
-            @Size(max = 2048, message = "Invalid verification token / 验证令牌无效") String turnstileToken) {
+    public record StudentLoginRequest(@NotBlank(message="\u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") @NotBlank(message="\u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") String name, @Size(max=2048, message="Invalid verification token / \u9a8c\u8bc1\u4ee4\u724c\u65e0\u6548") @Size(max=2048, message="Invalid verification token / \u9a8c\u8bc1\u4ee4\u724c\u65e0\u6548") String turnstileToken) {
     }
 
-    public record StudentRegistrationRequest(
-            @NotBlank(message = "Student name is required / 请输入学生姓名")
-            @Size(max = 80, message = "Student names are limited to 80 characters / 学生姓名最多 80 个字符")
-            String name,
-            @NotNull(message = "Birth date is required / 请选择生日") LocalDate birthDate,
-            @Size(max = 2048, message = "Invalid verification token / 验证令牌无效") String turnstileToken) {
+    public record StudentRegistrationRequest(@NotBlank(message="Student name is required / \u5b66\u751f\u59d3\u540d\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=80, message="Student names are limited to 80 characters / \u5b66\u751f\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") @NotBlank(message="Student name is required / \u5b66\u751f\u59d3\u540d\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=80, message="Student names are limited to 80 characters / \u5b66\u751f\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") String name, @NotNull(message="Birth date is required / \u8bf7\u9009\u62e9\u751f\u65e5") @NotNull(message="Birth date is required / \u8bf7\u9009\u62e9\u751f\u65e5") LocalDate birthDate, @Size(max=2048, message="Invalid verification token / \u9a8c\u8bc1\u4ee4\u724c\u65e0\u6548") @Size(max=2048, message="Invalid verification token / \u9a8c\u8bc1\u4ee4\u724c\u65e0\u6548") String turnstileToken) {
     }
 
-    public record AdminLoginRequest(
-            @NotBlank(message = "请输入管理员账号") @Size(max = 80) String username,
-            @NotBlank(message = "请输入管理员密码") @Size(max = 200) String password) {
+    public record AdminLoginRequest(@NotBlank(message="\u8bf7\u8f93\u5165\u7ba1\u7406\u5458\u8d26\u53f7") @Size(max=80) @NotBlank(message="\u8bf7\u8f93\u5165\u7ba1\u7406\u5458\u8d26\u53f7") @Size(max=80) String username, @NotBlank(message="\u8bf7\u8f93\u5165\u7ba1\u7406\u5458\u5bc6\u7801") @Size(max=200) @NotBlank(message="\u8bf7\u8f93\u5165\u7ba1\u7406\u5458\u5bc6\u7801") @Size(max=200) String password) {
     }
-
 }

@@ -6,21 +6,21 @@
     <meta name="theme-color" content="#f5f5f7">
     <meta name="description" content="HBIC Campus Services station console. HBIC校园服务广播站管理后台。">
     <title>Station Console · HBIC校园服务</title>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css?v=1.3.1.1217">
-    <script src="/admin.js?v=1.3.1.1217" defer></script>
-    <script src="/background.js?v=1.3.1.1217" defer></script>
+    <link rel="icon" href="/favicon.svg?v=1.3.3.1220" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=1.3.3.1220&amp;r=20261220-pill">
+    <script src="/admin.js?v=1.3.3.1220&amp;r=20261220" defer></script>
+    <script src="/background.js?v=1.3.3.1220" defer></script>
 </head>
-<body class="admin-page">
+<body class="admin-page notranslate" translate="no">
 <canvas class="ambient-background" aria-hidden="true"></canvas>
 <header class="site-header admin-header">
     <div class="header-inner">
-        <a class="brand" href="/" aria-label="HBIC校园服务首页 / HBIC Campus Services home"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 8l11-2M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span><strong>HBIC校园服务</strong><small>HBIC Campus Services</small></span></a>
+        <a class="brand" href="/" aria-label="HBIC校园服务首页 / HBIC Campus Services home"><img class="brand-mark brand-logo" src="/favicon.svg?v=1.3.3.1220" alt="" aria-hidden="true"><span><strong>HBIC校园服务</strong><small>HBIC Campus Services</small></span></a>
         <nav class="header-actions" aria-label="Quick navigation / 快捷导航">
             <a class="text-button" href="/?view=forum">Forum <span class="nav-zh">HBIC论坛</span></a>
             <a class="text-button" href="/?view=melody">Melody <span class="nav-zh">校园点歌台</span></a>
-            <a class="text-button" href="/gpa.html">GPA <span class="nav-zh">成绩计算器</span></a>
-            <a class="text-button" href="/?view=guidelines">Guidelines <span class="nav-zh">服务指南</span></a>
+            <a class="text-button" href="/?view=gpa">GPA <span class="nav-zh">成绩计算器</span></a>
+            <a class="text-button" href="/?view=guidelines">Song guide <span class="nav-zh">点歌须知</span></a>
             <a class="text-button admin-entry" href="/admin.html" aria-current="page">Station <span class="nav-zh">管理后台</span></a>
             <a class="text-button" href="/?view=updates">Updates <span class="nav-zh">更新日志</span></a>
         </nav>
@@ -41,9 +41,9 @@
     </section>
 
     <section id="admin-app-view" class="hidden">
-        <div class="admin-title-row"><div><p class="eyebrow">STATION OVERVIEW</p><h1>Good day, Station.</h1><p class="section-zh">点歌台管理</p><p class="muted">Review every request before it reaches the playlist. / 审核每一份心意，再安排每一次播放。</p></div><button id="admin-logout" class="secondary-button" type="button">Sign out <span class="button-zh">退出登录</span></button></div>
+        <div class="admin-title-row"><div><p class="eyebrow">STATION OVERVIEW</p><h1>Station console</h1><p class="section-zh">校园广播站管理</p><p class="muted">Manage songs, students, site settings and release history in one place. / 统一管理歌曲、学生、网站设置与更新记录。</p></div><button id="admin-logout" class="secondary-button" type="button">Sign out <span class="button-zh">退出登录</span></button></div>
         <section class="stats-row admin-stats"><article><strong id="admin-review-count">0</strong><div><span>Awaiting review</span><small>待审核</small></div></article><article><strong id="admin-pending-count">0</strong><div><span>Up Next</span><small>待播歌曲</small></div></article><article><strong id="admin-played-count">0</strong><div><span>Played</span><small>已播歌曲</small></div></article><article><strong id="admin-student-count">0</strong><div><span>Students</span><small>名单学生</small></div></article></section>
-        <div class="content-tabs admin-tabs" role="tablist" aria-label="Console sections / 后台功能"><button class="tab active" data-admin-panel="songs" type="button">Requests <span class="tab-zh">审核与歌曲</span></button><button class="tab" data-admin-panel="students" type="button">Students <span class="tab-zh">学生管理</span></button><button class="tab" data-admin-panel="settings" type="button">Settings <span class="tab-zh">网站与开放设置</span></button><button class="tab" data-admin-panel="logs" type="button">Activity <span class="tab-zh">操作日志</span></button></div>
+        <div class="content-tabs admin-tabs" role="tablist" aria-label="Console sections / 后台功能"><button class="tab active" data-admin-panel="songs" type="button">Requests <span class="tab-zh">审核与歌曲</span></button><button class="tab" data-admin-panel="students" type="button">Students <span class="tab-zh">学生管理</span></button><button class="tab" data-admin-panel="settings" type="button">Settings <span class="tab-zh">网站与开放设置</span></button><button class="tab" data-admin-panel="logs" type="button">Activity <span class="tab-zh">操作日志</span></button><button class="tab" data-admin-panel="updates" type="button">Updates <span class="tab-zh">更新记录</span></button></div>
 
         <section id="admin-panel-songs" class="admin-panel">
             <div class="list-heading compact"><div><p class="eyebrow">MODERATION & PLAYLIST</p><h2>Song requests</h2><p class="section-zh">歌曲审核与管理</p></div></div>
@@ -60,7 +60,7 @@
                 <p id="student-upload-result" class="form-success" role="status" aria-live="polite"></p>
             </form>
             <div class="roster-toolbar"><strong><span id="roster-count">0</span> students <span class="label-zh">名学生</span></strong><input id="student-search" type="search" placeholder="Filter students / 搜索学生" aria-label="Filter students / 搜索学生"></div>
-            <div class="table-wrap"><table class="song-table student-table"><thead><tr><th>Name <span class="label-zh">姓名</span></th><th>Forum role <span class="label-zh">论坛权限</span></th><th>Actions <span class="label-zh">操作</span></th></tr></thead><tbody id="admin-student-list"></tbody></table></div>
+            <div class="table-wrap"><table class="song-table student-table"><thead><tr><th>Name <span class="label-zh">姓名</span></th><th>Forum role <span class="label-zh">论坛权限</span></th><th>Video upload <span class="label-zh">视频权限</span></th><th>Actions <span class="label-zh">操作</span></th></tr></thead><tbody id="admin-student-list"></tbody></table></div>
         </section>
 
         <section id="admin-panel-settings" class="admin-panel hidden">
@@ -79,6 +79,28 @@
         <section id="admin-panel-logs" class="admin-panel hidden">
             <div class="list-heading"><div><p class="eyebrow">AUDIT TRAIL</p><h2>Recent activity</h2><p class="section-zh">最近操作</p></div><button id="refresh-logs" class="secondary-button" type="button">Refresh <span class="button-zh">刷新日志</span></button></div>
             <div id="admin-log-list" class="log-list"></div>
+        </section>
+
+        <section id="admin-panel-updates" class="admin-panel hidden">
+            <div class="list-heading"><div><p class="eyebrow">RELEASE ARCHIVE</p><h2>Update history</h2><p class="section-zh">历史更新记录</p><p class="muted">用户端只显示最近版本的用户说明；专业技术日志与全部历史记录仅在这里显示。</p></div><button id="refresh-updates" class="secondary-button" type="button">Refresh <span class="button-zh">刷新记录</span></button></div>
+            <form id="update-release-form" class="card settings-card stack-form update-release-form">
+                <div class="section-heading"><div><h2>Publish a release</h2><p class="section-zh">发布新更新记录</p></div><button class="primary-button" type="submit">Publish <span class="button-zh">发布更新</span></button></div>
+                <div class="form-two-columns"><div><label for="update-release-version">Version <span class="label-zh">版本号</span></label><input id="update-release-version" maxlength="40" placeholder="1.3.3.1220" required></div><div><label for="update-release-date">Release date <span class="label-zh">发布日期</span></label><input id="update-release-date" type="date" required></div></div>
+                <section class="update-editor-group" aria-labelledby="public-update-editor-title">
+                    <h3 id="public-update-editor-title">User-facing notes <span class="section-zh">用户更新说明</span></h3>
+                    <p class="field-hint">只写用户能看见、能使用的变化，避免实现细节和专业术语。</p>
+                    <div id="update-items-editor"></div>
+                    <button id="add-update-item" class="secondary-button update-add-item" type="button">+ Add user note <span class="button-zh">添加用户说明</span></button>
+                </section>
+                <section class="update-editor-group technical" aria-labelledby="technical-update-editor-title">
+                    <h3 id="technical-update-editor-title">Technical release log <span class="section-zh">专业技术日志</span></h3>
+                    <p class="field-hint">记录新增功能、接口、数据库、权限、安全与实现细节，仅供管理员查阅，不会返回到公开更新接口。</p>
+                    <div id="technical-update-items-editor"></div>
+                    <button id="add-technical-update-item" class="secondary-button update-add-item" type="button">+ Add technical entry <span class="button-zh">添加技术日志</span></button>
+                </section>
+                <p id="update-release-message" class="form-success" role="status"></p>
+            </form>
+            <div id="admin-update-list" class="admin-update-list"></div>
         </section>
     </section>
 </main>

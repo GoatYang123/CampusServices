@@ -6,32 +6,44 @@
     <meta name="theme-color" content="#f5f5f7">
     <meta name="description" content="HBIC Campus Services — campus tools and song requests in one place. HBIC校园服务，校园工具与点歌服务一站可达。">
     <title>HBIC校园服务 · HBIC Campus Services</title>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css?v=1.3.1.1217">
-    <script src="/turnstile.js?v=1.3.1.1217" defer></script>
-    <script src="/app.js?v=1.3.1.1217" defer></script>
-    <script src="/background.js?v=1.3.1.1217" defer></script>
+    <link rel="icon" href="/favicon.svg?v=1.3.3.1220" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=1.3.3.1220&amp;r=20261220-lyrics">
+    <link rel="stylesheet" href="/gpa.css?v=1.3.3.1220">
+    <script src="/turnstile.js?v=1.3.3.1220" defer></script>
+    <script src="/gpa.js?v=1.3.3.1220" defer></script>
+    <script src="/app.js?v=1.3.3.1220&amp;r=20261220-lyrics" defer></script>
+    <script src="/background.js?v=1.3.3.1220" defer></script>
 </head>
 <body class="student-page">
 <canvas class="ambient-background" aria-hidden="true"></canvas>
 <header class="site-header">
     <div class="header-inner">
         <a class="brand" href="/" aria-label="HBIC校园服务首页 / HBIC Campus Services home">
-            <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 8l11-2M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+            <img class="brand-mark brand-logo" src="/favicon.svg?v=1.3.3.1220" alt="" aria-hidden="true">
             <span><strong data-site-name>HBIC校园服务</strong><small>HBIC Campus Services</small></span>
         </a>
         <nav class="header-actions" aria-label="Quick navigation / 快捷导航">
             <button class="text-button service-nav-button hidden active" id="forum-nav" type="button" aria-current="page">Forum <span class="nav-zh">HBIC论坛</span></button>
             <button class="text-button service-nav-button hidden" id="melody-nav" type="button">Melody <span class="nav-zh">校园点歌台</span></button>
-            <a class="text-button" href="/gpa.html">GPA <span class="nav-zh">成绩计算器</span></a>
-            <button class="text-button" id="rules-button" type="button">Guidelines <span class="nav-zh">服务指南</span></button>
-            <a class="text-button admin-entry" href="/admin.html">Station <span class="nav-zh">管理后台</span></a>
+            <button class="text-button service-nav-button hidden" id="gpa-nav" type="button">GPA <span class="nav-zh">成绩计算器</span></button>
             <button class="text-button" id="updates-button" type="button">Updates <span class="nav-zh">更新日志</span></button>
         </nav>
+        <div class="header-account">
+            <button class="header-login-button" id="header-login-button" type="button">Sign in <span class="button-zh">登录</span></button>
+            <button class="header-profile hidden" id="header-profile-button" type="button" title="Account menu / 用户菜单" aria-label="Account menu / 用户菜单" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu">
+                <span class="avatar" id="header-avatar">S</span><span id="header-user"></span>
+            </button>
+            <div class="account-menu hidden" id="account-menu" role="menu" aria-label="Account actions / 用户操作">
+                <button id="account-avatar-button" type="button" role="menuitem">Change avatar <span class="button-zh">更换头像</span></button>
+                <button id="logout-button" type="button" role="menuitem">Sign out <span class="button-zh">退出登录</span></button>
+            </div>
+        </div>
     </div>
 </header>
 
 <main class="page-shell">
+    <dialog id="auth-dialog" class="rules-dialog auth-dialog" aria-labelledby="login-title">
+        <button id="close-auth" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
     <section id="login-view" class="login-layout" aria-labelledby="login-title">
         <div class="login-intro">
             <p class="eyebrow">CAMPUS SERVICES</p>
@@ -83,37 +95,62 @@
             <div class="privacy-note">Your name is protected with HMAC-SHA-256 for duplicate prevention.<br><span>姓名将经 HMAC-SHA-256 哈希后用于防重复校验。</span></div>
         </div>
     </section>
+    </dialog>
 
-    <section id="app-view" class="app-layout hidden" aria-label="HBIC校园服务学生端 / HBIC student app">
+    <section id="app-view" class="app-layout" aria-label="HBIC校园服务 / HBIC campus services">
         <div class="welcome-row">
             <div>
                 <p class="eyebrow" id="service-eyebrow">HBIC FORUM · HBIC论坛</p>
                 <h1 id="service-title">Every voice, connected.</h1>
                 <p class="hero-zh" id="service-description">分享校园里的此刻，听见彼此的声音。</p>
             </div>
-            <div class="user-chip">
-                <span class="avatar" id="user-avatar">S</span>
-                <span><small>Signed in / 当前学生</small><strong id="current-user"></strong></span>
-                <button id="logout-button" class="icon-button" type="button" title="Sign out / 退出登录" aria-label="Sign out / 退出登录">↗</button>
+            <div class="welcome-actions">
+                <div class="guest-chip" id="guest-chip"><small>Browsing as guest</small><strong>游客浏览 · 登录后参与互动</strong></div>
+                <button class="welcome-guide-button hidden" id="rules-button" type="button" aria-haspopup="dialog" aria-controls="rules-dialog"><span>Song request guide</span><strong>点歌须知</strong><span aria-hidden="true">→</span></button>
             </div>
         </div>
 
         <section id="forum-view" class="forum-view" aria-labelledby="forum-title">
             <div class="forum-layout">
                 <div class="forum-main">
-                    <form id="post-form" class="card forum-composer">
+                    <div id="guest-post-prompt" class="card guest-action-prompt">
+                        <div><strong>Join the conversation</strong><p>登录后即可发帖、点赞、评论和转发。</p></div>
+                        <button class="secondary-button login-required" type="button">Sign in to post <span class="button-zh">登录后发帖</span></button>
+                    </div>
+                    <form id="post-form" class="card forum-composer hidden">
                         <div class="forum-composer-heading">
                             <span class="avatar" id="post-avatar">S</span>
                             <div><h2 id="forum-title">Share your campus moment</h2><p class="section-zh">发布校园动态</p></div>
                         </div>
                         <label class="sr-only" for="post-content">Post content / 帖子内容</label>
-                        <textarea id="post-content" maxlength="2000" rows="4" placeholder="What’s happening at HBIC? / 分享校园里的新鲜事……" required></textarea>
+                        <textarea id="post-content" maxlength="2000" rows="4" placeholder="What’s happening at HBIC? / 分享校园里的新鲜事……"></textarea>
+                        <div id="post-image-preview" class="upload-preview hidden">
+                            <img id="post-image-preview-image" alt="Selected post image preview / 帖子图片预览">
+                            <button id="remove-post-image" class="icon-button" type="button" aria-label="Remove image / 移除图片">×</button>
+                        </div>
+                        <div id="post-video-preview" class="upload-preview hidden">
+                            <video id="post-video-preview-video" controls preload="metadata" playsinline aria-label="Selected post video preview / 帖子视频预览"></video>
+                            <button id="remove-post-video" class="icon-button" type="button" aria-label="Remove video / 移除视频">×</button>
+                        </div>
+                        <p id="post-media-name" class="field-hint"></p>
+                        <div id="post-video-upload-progress" class="upload-progress hidden" role="progressbar" aria-label="Video upload progress / 视频上传进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                            <div class="upload-progress-track"><span id="post-video-upload-progress-bar"></span></div>
+                            <div class="upload-progress-meta"><span id="post-video-upload-status"></span><strong id="post-video-upload-percent">0%</strong></div>
+                        </div>
+                        <p id="post-image-name" class="field-hint hidden"></p>
                         <div class="forum-composer-footer">
-                            <small><span id="post-length">0</span>/2000</small>
+                            <div class="composer-tools">
+                                <input id="post-image" class="sr-only" type="file" accept="image/jpeg,image/png,image/gif,image/webp">
+                                <button id="post-image-button" class="secondary-button" type="button">Add image <span class="button-zh">添加图片</span></button>
+                                <input id="post-video" class="sr-only" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mp4,.mov,.webm,.mkv">
+                                <button id="post-video-button" class="secondary-button" type="button">Add video <span class="button-zh">上传视频</span></button>
+                                <small>图片 ≤ 2M · 视频 ≤ 100M / 10 分钟 · 原画直传</small>
+                                <small><span id="post-length">0</span>/2000</small>
+                            </div>
                             <button id="submit-post" class="primary-button" type="submit">Post <span class="button-zh">发布帖子</span><span aria-hidden="true">→</span></button>
                         </div>
                         <p id="post-error" class="form-error" role="alert"></p>
-                        <p class="field-hint">AI reviews every new post before publication. Uncertain posts are sent to student moderators.<br><span>新帖子将先由 AI 审核，无法确定时转交学生审核员，审核通过后公开。</span></p>
+                        <p class="field-hint">Text posts may use AI review. Images require human review; videos always go directly to student moderators without AI review.<br><span>文字帖子可能由 AI 审核；图片需人工审核；视频不经 AI 审核，直接送交学生审核员，审核通过后公开。</span></p>
                     </form>
 
                     <div class="forum-feed-heading">
@@ -163,10 +200,29 @@
                         <div><p class="eyebrow">YOUR MELODY</p><h2>Request a song</h2><p class="section-zh">点一首歌</p></div>
                         <span id="request-status" class="status-pill">Open / 开放中</span>
                     </div>
-                    <form id="song-form" class="stack-form">
-                        <div class="form-two-columns">
-                            <div><label for="song-name">Song title <span class="label-zh">歌曲名称 *</span></label><input id="song-name" maxlength="120" placeholder="What would you like to hear? / 歌曲名称" required></div>
-                            <div><label for="artist">Artist <span class="label-zh">歌手 *</span></label><input id="artist" maxlength="120" placeholder="Artist name / 歌手姓名" required></div>
+                    <div id="guest-song-prompt" class="guest-action-prompt">
+                        <div><strong>Sign in to request a song</strong><p>游客可查看待播清单与播放历史，登录后可搜歌、点歌、投票和站内播放。</p></div>
+                        <button class="secondary-button login-required" type="button">Sign in to request <span class="button-zh">登录后点歌</span></button>
+                    </div>
+                    <form id="song-form" class="stack-form hidden">
+                        <div class="netease-search-block">
+                            <label for="netease-search-input">Search NetEase Cloud Music <span class="label-zh">搜索网易云音乐 *</span></label>
+                            <div class="netease-search-row">
+                                <input id="netease-search-input" maxlength="80" autocomplete="off" placeholder="Song or artist / 输入歌曲或歌手">
+                                <button id="netease-search-button" class="secondary-button" type="button">Search <span class="button-zh">搜索</span></button>
+                            </div>
+                            <p class="field-hint">Select a result to attach its NetEase song ID. VIP songs play as full tracks or previews according to NetEase authorization; previews are labeled.<br><span>请选择搜索结果，提交时会绑定网易云歌曲编号；VIP 歌曲按网易云授权播放完整或试听内容，试听会明确标注。</span></p>
+                            <p id="netease-search-status" class="field-hint" role="status"></p>
+                            <div id="netease-search-results" class="netease-search-results" aria-live="polite"></div>
+                        </div>
+                        <div id="selected-netease-track" class="selected-netease-track hidden">
+                            <img id="selected-netease-cover" alt="">
+                            <div><small>Selected on NetEase / 已选网易云歌曲</small><strong id="selected-netease-name"></strong><span id="selected-netease-artist"></span></div>
+                            <button id="change-netease-track" class="text-button" type="button">Change / 重选</button>
+                        </div>
+                        <div class="form-two-columns hidden" aria-hidden="true">
+                            <div><label for="song-name">Song title <span class="label-zh">歌曲名称 *</span></label><input id="song-name" maxlength="120" placeholder="Select from search results / 请先搜索并选择歌曲" readonly required></div>
+                            <div><label for="artist">Artist <span class="label-zh">歌手 *</span></label><input id="artist" maxlength="120" placeholder="Filled automatically / 选择后自动填写" readonly required></div>
                         </div>
                         <div>
                             <div class="label-row"><label for="message">Message <span class="label-zh">留言 / 祝福</span></label><small><span id="message-length">0</span>/500</small></div>
@@ -208,17 +264,155 @@
             <div id="played-list" class="song-list"></div>
         </section>
         </div>
+
+        <div id="gpa-view" class="gpa-shell hidden" aria-label="OSSD GPA Calculator / 成绩计算器">
+            <section class="gpa-hero" aria-labelledby="gpa-title">
+                <div>
+                    <p class="eyebrow">OSSD GRADE PLANNER</p>
+                    <h1 id="gpa-title">Every mark.<br><span>Every weight.</span></h1>
+                    <p class="hero-zh">每一项成绩，都有它自己的分量。</p>
+                </div>
+                <p>Start with the assessments you know. Your current grade uses completed work only, and the forecast guides your next step.<span>先填写已知项目即可。当前成绩只计算已完成部分，目标预测会告诉你后续需要努力达到的水平。</span></p>
+            </section>
+
+            <section class="card gpa-account" aria-labelledby="storage-title">
+                <div class="gpa-account-intro">
+                    <p class="eyebrow">PRIVATE GRADE STORAGE</p>
+                    <h2 id="storage-title">Your grades, ready next time.</h2>
+                    <p class="section-zh">登录后按课程保存，下次继续录入。</p>
+                </div>
+                <form id="gpa-login-form" class="gpa-login-form" novalidate>
+                    <div><label for="gpa-student-name-input">Student name <span class="label-zh">学生姓名</span></label><input id="gpa-student-name-input" name="name" maxlength="80" autocomplete="name" placeholder="Name on the roster / 名单内姓名" required></div>
+                    <div class="turnstile-field"><div id="gpa-turnstile" class="turnstile-widget"></div></div>
+                    <button id="gpa-login-button" class="secondary-button" type="submit">Sign in to save <span class="button-zh">登录并保存成绩</span></button>
+                </form>
+                <div id="gpa-student-panel" class="gpa-student-panel hidden">
+                    <div class="gpa-signed-in"><small>Signed in / 当前学生</small><strong id="gpa-student-name"></strong></div>
+                    <div class="gpa-course-picker">
+                        <label for="saved-courses">Saved courses / 已保存课程</label>
+                        <div class="gpa-course-picker-row">
+                            <select id="saved-courses"><option value="">+ New course / 新建课程</option></select>
+                            <button id="delete-course-button" class="delete-course-button" type="button" disabled>Delete <span class="button-zh">删除</span></button>
+                        </div>
+                    </div>
+                    <button id="gpa-logout-button" class="text-button" type="button">Sign out / 退出</button>
+                </div>
+                <p id="gpa-account-error" class="form-error" role="alert"></p>
+            </section>
+
+            <div class="gpa-layout">
+                <section class="card gpa-form-card" aria-labelledby="planner-title">
+                    <div class="section-heading">
+                        <div><p class="eyebrow">COURSE DETAILS</p><h2 id="planner-title">Assessment planner</h2><p class="section-zh">课程成绩计算</p></div>
+                        <span id="weight-status" class="weight-status">0% planned · 100% unassigned</span>
+                    </div>
+                    <form id="gpa-form" novalidate>
+                        <div class="form-two-columns gpa-course-fields">
+                            <div><label for="subject">Subject <span class="label-zh">课程名称</span></label><input id="subject" maxlength="80" value="ICS3U" autocomplete="off" required></div>
+                            <div><label for="target">Target grade <span class="label-zh">目标成绩（%）</span></label><input id="target" type="number" min="0" max="100" step="0.01" value="80" required></div>
+                        </div>
+
+                        <div class="assessment-head" aria-hidden="true"><span>Item / 项目</span><span>Category / 类别</span><span>Weight % / 权重</span><span>Score % / 分数</span><span></span></div>
+                        <div id="assessment-list" class="assessment-list"></div>
+
+                        <div class="assessment-actions">
+                            <button id="add-assessment" class="secondary-button" type="button">+ Add assessment <span class="button-zh">添加项目</span></button>
+                            <p>Enter only the assessments you know. Total weight cannot exceed 100%.<br><span>只填写已知的考核项目即可，权重合计不能超过 100%，其余可稍后补充。</span></p>
+                        </div>
+                        <p id="gpa-error" class="form-error" role="alert"></p>
+                        <div class="gpa-submit-actions">
+                            <button id="save-grades-button" class="secondary-button" type="button" disabled>Save to server <span class="button-zh">保存到服务器</span></button>
+                            <button id="calculate-button" class="primary-button" type="submit"><span>Calculate my grade <span class="button-zh">计算当前成绩</span></span><span aria-hidden="true">→</span></button>
+                        </div>
+                        <p id="save-status" class="save-status" role="status">Sign in to save this course on the server. / 登录后可保存这门课程。</p>
+                    </form>
+                </section>
+
+                <aside class="gpa-results" aria-live="polite">
+                    <section class="gpa-result-main">
+                        <p class="eyebrow">CURRENT WEIGHTED GRADE</p>
+                        <div class="grade-line"><strong id="current-grade">—</strong><span>%</span><b id="grade-level">Level —</b></div>
+                        <p id="result-subject">Complete the planner to see your result.</p>
+                        <div class="weight-progress" aria-label="Completed course weight"><span id="weight-progress-bar"></span></div>
+                        <div class="result-weight"><span><b id="completed-weight">—</b>% completed</span><span><b id="remaining-weight">—</b>% upcoming</span></div>
+                    </section>
+                    <section class="card target-card">
+                        <p class="eyebrow">TARGET FORECAST</p>
+                        <h2 id="target-heading">Plan your next step.</h2>
+                        <p id="target-message" class="section-zh">输入成绩后，这里会显示目标预测。</p>
+                        <div class="required-grade"><strong id="required-grade">—</strong><span>%</span></div>
+                        <p id="required-label">Required average on remaining work</p>
+                        <dl class="result-details">
+                            <div><dt>Maximum possible final</dt><dd><span id="maximum-grade">—</span>%</dd></div>
+                            <div><dt>Planned assessment weight</dt><dd><span id="planned-weight">—</span>%</dd></div>
+                            <div><dt>Weight not yet planned</dt><dd><span id="unassigned-weight">—</span>%</dd></div>
+                            <div><dt>Completed assessments</dt><dd id="completed-count">—</dd></div>
+                            <div><dt>Calculation basis</dt><dd>Completed weight only</dd></div>
+                        </dl>
+                    </section>
+                    <p class="gpa-note">Current grade is normalized across completed work. Upcoming items are not treated as zero. Grades are stored only for the signed-in student when you select “Save to server”; other students cannot read them.<br>当前成绩按已完成项目的权重归一化，未考及尚未填写的权重均不会按 0 分计算。登录学生点击“保存到服务器”后，成绩才会按学生与课程保存，其他学生无法读取。</p>
+                </aside>
+            </div>
+        </div>
     </section>
 </main>
 
 <footer class="site-footer">
     <div class="footer-main"><span data-site-name>HBIC校园服务</span><span>One campus. Every service. · 校园服务，一站可达</span></div>
-    <div class="footer-meta"><a class="footer-contact" href="mailto:feifayang@qq.com">Contact us <span class="label-zh">联系我们</span> · feifayang@qq.com</a><span class="icp-placeholder">京ICP备2026088999号</span></div>
+    <div class="footer-meta"><a class="footer-contact" href="mailto:feifayang@qq.com">Contact us <span class="label-zh">联系我们</span> · feifayang@qq.com</a><button id="cookie-settings-button" class="footer-cookie-settings" type="button">Cookie settings <span class="label-zh">Cookie 设置</span></button><span class="icp-placeholder">京ICP备2026088999号</span></div>
 </footer>
+
+<div class="music-player-dock">
+    <section id="music-lyrics-panel" class="music-lyrics-panel hidden" aria-labelledby="music-lyrics-heading">
+        <div class="music-lyrics-header">
+            <div><h2 id="music-lyrics-heading">Lyrics <span class="button-zh">歌词</span></h2><span id="music-lyrics-subtitle">Follow the current line / 跟随播放进度</span></div>
+            <div class="music-lyrics-header-actions">
+                <a id="music-player-official" class="music-player-official" href="https://music.163.com/" target="_blank" rel="noopener noreferrer">NetEase <span class="button-zh">官方页</span> ↗</a>
+                <button id="music-lyrics-close" class="music-player-close" type="button" aria-label="Close lyrics / 关闭歌词">×</button>
+            </div>
+        </div>
+        <div id="music-lyrics" class="music-lyrics" role="status">Choose a song to see its lyrics. / 播放歌曲后显示歌词</div>
+    </section>
+    <section id="music-player" class="music-player hidden" aria-label="NetEase music player / 网易云音乐播放器">
+        <audio id="netease-audio" preload="none"></audio>
+        <img id="music-player-cover" class="music-player-cover" alt="">
+        <div class="music-player-info"><strong id="music-player-title"></strong><span id="music-player-artist"></span></div>
+        <div class="music-player-actions">
+            <button id="music-player-toggle" class="music-player-toggle" type="button" aria-label="Pause / 暂停">Pause <span class="button-zh">暂停</span></button>
+            <button id="music-lyrics-toggle" class="music-player-toggle" type="button" aria-label="Show lyrics / 显示歌词" aria-expanded="false" aria-controls="music-lyrics-panel">Lyrics <span class="button-zh">歌词</span></button>
+        </div>
+        <div class="music-player-timeline">
+            <input id="music-player-seek" type="range" min="0" max="1000" value="0" aria-label="Playback position / 播放进度">
+            <div><span id="music-player-current">0:00</span><span id="music-player-duration">0:00</span></div>
+        </div>
+        <button id="music-netease-account" class="music-netease-account" type="button" aria-label="Connect NetEase account / 登录网易云账号">NetEase <span class="button-zh">网易云登录</span></button>
+        <button id="music-player-close" class="music-player-close" type="button" aria-label="Close player / 关闭播放器">×</button>
+    </section>
+</div>
+
+<dialog id="netease-account-dialog" class="rules-dialog netease-account-dialog" aria-labelledby="netease-account-title">
+    <button id="close-netease-account" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
+    <p class="eyebrow">NETEASE ACCOUNT</p>
+    <h2 id="netease-account-title">Listen with your account</h2>
+    <p class="section-zh">使用网易云账号收听</p>
+    <div id="netease-qr-view">
+        <p class="muted">Scan with the NetEase Cloud Music app. Your password is never entered here.<br><span>请使用网易云音乐 App 扫码，本网站不会收集你的网易云密码。</span></p>
+        <div class="netease-qr-frame"><img id="netease-qr-image" alt="NetEase login QR code / 网易云登录二维码" hidden></div>
+        <p id="netease-qr-status" class="netease-account-status" role="status">Create a secure QR code to connect your account. / 创建二维码以连接你的网易云账号</p>
+        <button id="refresh-netease-qr" class="secondary-button full-width" type="button">Create QR code <span class="button-zh">创建二维码</span></button>
+    </div>
+    <div id="netease-connected-view" class="hidden">
+        <p class="netease-connected-message">NetEase account connected.<br><span>网易云账号已连接。</span></p>
+        <p id="netease-account-name" class="netease-account-name"></p>
+        <p class="muted">Playback now follows your own NetEase entitlements. VIP access requires an eligible subscription.<br><span>播放将使用你的网易云账号权限，VIP 完整歌曲仍需有效会员。</span></p>
+        <button id="netease-account-logout" class="secondary-button full-width" type="button">Disconnect NetEase <span class="button-zh">断开网易云账号</span></button>
+    </div>
+    <p class="privacy-note">Authorization is kept only in this server-side site session and is never sent to the browser. <span>授权仅保存在本次服务端站点会话中，不会下发到浏览器。</span></p>
+</dialog>
 
 <dialog id="rules-dialog" class="rules-dialog" aria-labelledby="rules-title">
     <button id="close-rules" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
-    <p class="eyebrow">CAMPUS SERVICE GUIDELINES</p><h2 id="rules-title">Using campus services</h2><p class="section-zh">校园服务指南</p>
+    <p class="eyebrow">SONG REQUEST GUIDELINES</p><h2 id="rules-title">Before you request a song</h2><p class="section-zh">点歌须知</p>
     <div id="rules-content" class="rules-content"></div>
 </dialog>
 <dialog id="updates-dialog" class="rules-dialog updates-dialog" aria-labelledby="updates-title">
@@ -227,18 +421,28 @@
     <h2 id="updates-title">Campus services, improved.</h2>
     <p class="section-zh">校园服务更新</p>
     <div class="update-release-meta">
-        <strong>Version <span id="update-version">1.3.1.1217</span></strong>
-        <time datetime="2026-12-17">December 17, 2026 · 2026年12月17日</time>
+        <strong>Version <span id="update-version">1.3.3.1220</span></strong>
+        <time id="update-date" datetime="2026-12-20">December 20, 2026 · 2026年12月20日</time>
     </div>
-    <ul class="update-list">
-        <li><strong>Human verification, built in</strong><p>Cloudflare Turnstile now protects student sign-in, registration and GPA sign-in. Every token is verified on the server before access is granted.</p><small>学生登录、注册和 GPA 登录现已接入 Cloudflare Turnstile 人机验证，所有令牌均经服务端校验后才会放行。</small></li>
-        <li><strong>AI-reviewed campus conversations</strong><p>New posts and reposts are checked by DeepSeek V4.1 Flash before publication. Uncertain or unavailable AI results go directly to human review.</p><small>新帖子和转发先经 DeepSeek V4.1 Flash 审核，AI 无法确定或暂时不可用时自动转交人工审核。</small></li>
-        <li><strong>Student moderators</strong><p>Administrators can grant forum moderation permission to students. Moderators can review pending posts and remove published content.</p><small>管理员可向学生授予论坛审核权限，获权学生可处理待审帖子并删除已发布内容。</small></li>
-        <li><strong>Welcome to HBIC Forum</strong><p>The student home is now a shared campus forum. Every signed-in student can publish posts and join the conversation.</p><small>登录后的首页全新升级为 HBIC 论坛，每位学生都可以发布帖子、参与校园交流。</small></li>
-        <li><strong>Like, comment and repost</strong><p>Appreciate a post, leave a comment, or share it with your own message. Activity is saved for every student to see.</p><small>支持点赞、评论和带留言转发，所有互动持久保存并跨用户同步。</small></li>
-        <li><strong>Melody, one tap away</strong><p>The complete song-request experience now has its own place in the top navigation.</p><small>点歌台移至顶部菜单，原有点歌、审核、投票与播放记录功能完整保留。</small></li>
-        <li><strong>Consistent navigation, everywhere</strong><p>Forum and Melody now stay available on GPA and Station, with the ICP filing shown across every campus service page.</p><small>GPA 与管理后台现已补齐论坛和点歌台入口，备案号也在所有校园服务页面统一显示。</small></li>
+    <ul id="update-list" class="update-list">
+        <li><strong>Search NetEase Cloud Music</strong><p>Search by song or artist and choose a result before submitting your request. The selected song, artist and cover are attached automatically.</p><small>可按歌曲或歌手搜索网易云音乐，选择结果后自动带入歌曲、歌手和封面，再提交点歌。</small></li>
+        <li><strong>A player that stays with you</strong><p>The player stays at the bottom across Forum, Melody and GPA. Open synchronized lyrics, select a line to seek, or scan the official NetEase QR code to listen with your own account entitlements.</p><small>播放器在论坛、点歌台和 GPA 页面都固定于底部，支持同步歌词和点击歌词跳转；也可扫描网易云官方二维码，使用自己的账号权限收听。</small></li>
+        <li><strong>Clear sign-in requirements</strong><p>Guests can still browse playlists and history. Searching, requesting and in-site playback are available after student sign-in. VIP songs play as full tracks or previews according to NetEase authorization.</p><small>游客仍可浏览清单和历史，搜索、点歌和站内播放需学生登录；VIP 歌曲按网易云授权播放完整或试听内容，试听会明确标注。</small></li>
     </ul>
+</dialog>
+<dialog id="avatar-dialog" class="rules-dialog avatar-dialog" aria-labelledby="avatar-title">
+    <button id="close-avatar" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
+    <p class="eyebrow">YOUR PROFILE · 个人资料</p>
+    <h2 id="avatar-title">Choose your avatar.</h2>
+    <p class="section-zh">更换头像</p>
+    <form id="avatar-form" class="stack-form">
+        <div class="avatar-upload-preview"><span class="avatar" id="avatar-dialog-preview">S</span></div>
+        <label for="avatar-file">Avatar image <span class="label-zh">头像图片</span></label>
+        <input id="avatar-file" name="file" type="file" accept="image/jpeg,image/png,image/gif,image/webp" required>
+        <p class="field-hint">JPG, PNG, GIF or WebP. Maximum size: 1M. / 支持 JPG、PNG、GIF、WebP，大小不能超过 1M。</p>
+        <button id="save-avatar" class="primary-button full-width" type="submit"><span>Save avatar <span class="button-zh">保存头像</span></span><span aria-hidden="true">→</span></button>
+        <p id="avatar-error" class="form-error" role="alert"></p>
+    </form>
 </dialog>
 <dialog id="moderation-dialog" class="rules-dialog moderation-dialog" aria-labelledby="moderation-title">
     <button id="close-moderation" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
@@ -251,6 +455,22 @@
     </div>
     <div id="moderation-list" class="moderation-list" aria-live="polite"></div>
 </dialog>
+<dialog id="image-viewer-dialog" class="image-viewer-dialog" aria-labelledby="image-viewer-title">
+    <button id="close-image-viewer" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
+    <h2 id="image-viewer-title" class="sr-only">Image preview / 图片大图预览</h2>
+    <img id="image-viewer-image" alt="Expanded forum image / 放大的论坛图片">
+</dialog>
+<section id="cookie-banner" class="cookie-banner hidden" aria-labelledby="cookie-title" role="region">
+    <div class="cookie-copy">
+        <strong id="cookie-title">Your privacy, your choice. <span>Cookie 使用选择</span></strong>
+        <p>必要 Cookie 用于 14 天登录态与安全会话；临时页面数据仅保存在本机 localStorage。全部同意会预留跟踪／广告 Cookie 权限，但未接入前不会启用广告跟踪。</p>
+        <small>必要：Persistent Cookie、Session Cookie　｜　全部：必要 Cookie + Tracking / Advertising Cookie 等预留分类</small>
+    </div>
+    <div class="cookie-actions">
+        <button id="cookie-necessary" class="secondary-button" type="button">Only necessary <span class="button-zh">仅保留必要 Cookie</span></button>
+        <button id="cookie-all" class="primary-button" type="button">Accept all <span class="button-zh">同意所有 Cookie</span></button>
+    </div>
+</section>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

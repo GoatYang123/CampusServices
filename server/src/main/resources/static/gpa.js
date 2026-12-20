@@ -1,5 +1,6 @@
 "use strict";
 
+window.CampusGpa = (() => {
 const list = document.querySelector("#assessment-list");
 const form = document.querySelector("#gpa-form");
 const addButton = document.querySelector("#add-assessment");
@@ -198,10 +199,11 @@ function updateAccount() {
     updateDeleteButton();
 }
 
-function applySession(session) {
+function applySession(session, notify = true) {
     csrfToken = session.csrfToken || "";
     studentName = session.role === "student" ? session.name : "";
     updateAccount();
+    if (notify) document.dispatchEvent(new CustomEvent("campus:gpa-session", { detail: session }));
 }
 
 async function ensureSession() {
@@ -458,20 +460,41 @@ addButton.addEventListener("click", () => {
     markDirty();
 });
 
-(async function initialize() {
-    defaults.forEach(addAssessment);
-    formDirty = false;
-    try {
-        const [session, settings] = await Promise.all([
-            api("/api/auth/session"),
-            api("/api/settings/public")
-        ]);
-        turnstileEnabled = Boolean(settings.turnstileEnabled);
-        CampusTurnstile.configure(settings);
-        await prepareGpaTurnstile();
-        applySession(session);
-        if (studentName) await restoreSavedCourse();
-    } catch (error) {
-        accountError.textContent = error.message;
+let initializationPromise = null;
+
+function initialize() {
+    if (initializationPromise) return initializationPromise;
+    initializationPromise = (async () => {
+        defaults.forEach(addAssessment);
+        formDirty = false;
+        try {
+            const [session, settings] = await Promise.all([
+                api("/api/auth/session"),
+                api("/api/settings/public")
+            ]);
+            turnstileEnabled = Boolean(settings.turnstileEnabled);
+            CampusTurnstile.configure(settings);
+            await prepareGpaTurnstile();
+            applySession(session);
+            if (studentName) await restoreSavedCourse();
+        } catch (error) {
+            accountError.textContent = error.message;
+        }
+    })();
+    return initializationPromise;
+}
+
+function setSession(session) {
+    const wasSignedIn = Boolean(studentName);
+    applySession(session, false);
+    if (initializationPromise && studentName && !wasSignedIn) {
+        restoreSavedCourse().catch(error => { accountError.textContent = error.message; });
     }
+}
+
+return { initialize, setSession };
 })();
+
+if (document.body.classList.contains("gpa-page")) {
+    window.CampusGpa.initialize();
+}

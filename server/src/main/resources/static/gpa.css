@@ -1,5 +1,6 @@
 .gpa-current { color: var(--color-accent); }
 .gpa-shell { padding-top: 32px; }
+#gpa-view.gpa-shell { padding-top: 0; }
 .gpa-hero { min-height: 250px; display: flex; align-items: flex-end; justify-content: space-between; gap: 48px; padding: 34px 12px 38px; }
 .gpa-hero h1 { margin: 0; font-size: clamp(46px, 6vw, 72px); line-height: 1.04; letter-spacing: -.055em; }
 .gpa-hero h1 span { color: var(--color-accent); }

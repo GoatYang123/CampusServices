@@ -1,7 +1,8 @@
 "use strict";
 
-const state = { csrf: "", user: null, settings: null, activePanel: "request", activeService: "forum", forumLoaded: false };
+const state = { csrf: "", user: null, settings: null, activePanel: "request", activeService: "forum", forumLoaded: false, latestUpdate: null, postImage: null, postVideo: null, avatarImage: null, selectedTrack: null, currentTrack: null, currentPlaybackExpiresAt: 0, currentLyrics: [], currentLyricIndex: -1, neteaseAccount: { connected: false, nickname: "" } };
 const UPDATE_STORAGE_KEY = "hbic-campus-services:seen-updates";
+const COOKIE_CONSENT_STORAGE_KEY = "hbic-campus-services:cookie-consent";
 let sessionMonitor = null;
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -9,7 +10,7 @@ const $$ = (selector) => [...document.querySelectorAll(selector)];
 async function api(path, options = {}) {
     const method = (options.method || "GET").toUpperCase();
     const headers = { "Accept": "application/json", ...(options.headers || {}) };
-    if (options.body) headers["Content-Type"] = "application/json";
+    if (options.body && !(options.body instanceof FormData)) headers["Content-Type"] = "application/json";
     if (method !== "GET" && state.csrf) headers["X-CSRF-Token"] = state.csrf;
     const response = await fetch(path, { ...options, method, headers, credentials: "same-origin" });
     const body = await response.json().catch(() => ({ success: false, message: "Unrecognized server response / 服务器返回了无法识别的内容" }));
@@ -19,6 +20,42 @@ async function api(path, options = {}) {
         throw error;
     }
     return body.data;
+}
+
+function uploadWithProgress(path, options = {}) {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open(options.method || "POST", path);
+        xhr.withCredentials = true;
+        xhr.setRequestHeader("Accept", "application/json");
+        Object.entries(options.headers || {}).forEach(([name, value]) => xhr.setRequestHeader(name, value));
+        if (state.csrf) xhr.setRequestHeader("X-CSRF-Token", state.csrf);
+        xhr.upload.addEventListener("progress", (event) => {
+            if (event.lengthComputable) options.onProgress?.(event.loaded, event.total);
+        });
+        xhr.upload.addEventListener("load", () => options.onUploadComplete?.());
+        xhr.addEventListener("load", () => {
+            let body;
+            try {
+                body = JSON.parse(xhr.responseText);
+            } catch {
+                body = { success: false, message: "Unrecognized server response / 服务器返回了无法识别的内容" };
+            }
+            if (xhr.status < 200 || xhr.status >= 300 || !body.success) {
+                const error = new Error(body.message || "Request failed. Please try again. / 请求失败，请稍后重试");
+                error.status = xhr.status;
+                reject(error);
+                return;
+            }
+            resolve(body.data);
+        });
+        xhr.addEventListener("error", () => {
+            const error = new Error("Network interrupted. Please try again. / 网络连接中断，请重试");
+            error.status = 0;
+            reject(error);
+        });
+        xhr.send(options.body);
+    });
 }
 
 function toast(message, isError = false) {
@@ -89,59 +126,122 @@ function resetTurnstile(panel) {
     if (state.settings?.turnstileEnabled) CampusTurnstile.reset(`${panel}-turnstile`);
 }
 
-function showLogin(message = "") {
-    clearInterval(sessionMonitor);
-    sessionMonitor = null;
-    $("#app-view").classList.add("hidden");
-    $("#login-view").classList.remove("hidden");
+function applyAvatar(element, url, name) {
+    if (!element) return;
+    const initial = [...(name || "S")][0] || "S";
+    element.textContent = url ? "" : initial;
+    element.classList.toggle("has-image", Boolean(url));
+    element.style.backgroundImage = url ? `url("${String(url).replace(/["\\]/g, "")}")` : "";
+}
+
+function avatarElement(url, name) {
+    const avatar = document.createElement("span");
+    avatar.className = "avatar";
+    applyAvatar(avatar, url, name);
+    return avatar;
+}
+
+function updateAuthUI() {
+    const signedIn = Boolean(state.user);
+    $("#header-login-button").classList.toggle("hidden", signedIn);
+    $("#header-profile-button").classList.toggle("hidden", !signedIn);
+    $("#guest-chip").classList.toggle("hidden", signedIn);
+    $("#guest-post-prompt").classList.toggle("hidden", signedIn);
+    $("#post-form").classList.toggle("hidden", !signedIn);
+    $("#guest-song-prompt").classList.toggle("hidden", signedIn);
+    if (signedIn) {
+        const name = state.user.name;
+        $("#header-user").textContent = name;
+        [$("#header-avatar"), $("#post-avatar"), $("#avatar-dialog-preview")]
+            .forEach((element) => applyAvatar(element, state.user.avatarUrl, name));
+    } else {
+        $("#header-user").textContent = "";
+        closeAccountMenu();
+    }
+    updateModeratorAccess();
+    updateRequestState();
+}
+
+function openAuthDialog(message = "") {
     switchAuthPanel("login");
     $("#login-error").textContent = message;
+    if (!$("#auth-dialog").open) $("#auth-dialog").showModal();
+}
+
+async function showGuest() {
+    clearInterval(sessionMonitor);
+    sessionMonitor = null;
     state.user = null;
     state.forumLoaded = false;
-    updateModeratorAccess();
-    $$(".service-nav-button").forEach((button) => button.classList.add("hidden"));
+    stopNeteasePlayback();
+    resetNeteaseAccountState();
+    clearSelectedNeteaseTrack();
+    clearPostImage();
+    clearPostVideo();
+    if ($("#auth-dialog").open) $("#auth-dialog").close();
+    $("#app-view").classList.remove("hidden");
+    $$(".service-nav-button").forEach((button) => button.classList.remove("hidden"));
+    updateAuthUI();
+    window.CampusGpa?.setSession({ role: "guest", csrfToken: "" });
+    await Promise.all([loadSettings(), loadForum()]);
+    const requestedView = new URLSearchParams(window.location.search).get("view");
+    switchService(["melody", "gpa"].includes(requestedView) ? requestedView : state.activeService || "forum");
+}
+
+function showLogin(message = "") {
+    showGuest().catch((error) => toast(error.message, true)).finally(() => openAuthDialog(message));
 }
 
 async function showApp(session) {
     state.user = session;
-    updateModeratorAccess();
-    $("#current-user").textContent = session.name;
-    const initial = [...session.name][0] || "S";
-    $("#user-avatar").textContent = initial;
-    $("#post-avatar").textContent = initial;
-    $("#login-view").classList.add("hidden");
+    if ($("#auth-dialog").open) $("#auth-dialog").close();
     $("#app-view").classList.remove("hidden");
     $$(".service-nav-button").forEach((button) => button.classList.remove("hidden"));
-    updateRequestState();
-    await Promise.all([loadSettings(), loadForum()]);
+    updateAuthUI();
+    window.CampusGpa?.setSession(session);
+    await Promise.all([loadSettings(), loadForum(), loadNeteaseAccount()]);
     const requestedView = new URLSearchParams(window.location.search).get("view");
-    switchService(requestedView === "melody" ? "melody" : "forum");
+    switchService(["melody", "gpa"].includes(requestedView) ? requestedView : state.activeService || "forum");
     startSessionMonitor();
 }
 
 function switchService(service) {
-    const forum = service !== "melody";
-    state.activeService = forum ? "forum" : "melody";
+    const active = ["forum", "melody", "gpa"].includes(service) ? service : "forum";
+    const forum = active === "forum";
+    const melody = active === "melody";
+    const gpa = active === "gpa";
+    state.activeService = active;
     $("#forum-view").classList.toggle("hidden", !forum);
-    $("#melody-view").classList.toggle("hidden", forum);
-    $("#forum-nav").classList.toggle("active", forum);
-    $("#melody-nav").classList.toggle("active", !forum);
-    if (forum) {
-        $("#forum-nav").setAttribute("aria-current", "page");
-        $("#melody-nav").removeAttribute("aria-current");
-    } else {
-        $("#melody-nav").setAttribute("aria-current", "page");
-        $("#forum-nav").removeAttribute("aria-current");
-    }
-    $("#service-eyebrow").textContent = forum ? "HBIC FORUM · HBIC论坛" : "HBIC CAMPUS SERVICES · HBIC校园服务";
-    $("#service-title").textContent = forum ? "Every voice, connected." : "Your campus, connected.";
+    $("#melody-view").classList.toggle("hidden", !melody);
+    $("#gpa-view").classList.toggle("hidden", !gpa);
+    $(".welcome-row").classList.toggle("hidden", gpa);
+    $("#rules-button").classList.toggle("hidden", !melody);
+    if (!melody && $("#rules-dialog").open) $("#rules-dialog").close();
+    [
+        [$("#forum-nav"), "forum"],
+        [$("#melody-nav"), "melody"],
+        [$("#gpa-nav"), "gpa"]
+    ].forEach(([button, name]) => {
+        const selected = active === name;
+        button.classList.toggle("active", selected);
+        if (selected) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+    });
+    $("#service-eyebrow").textContent = forum
+        ? "HBIC FORUM · HBIC论坛"
+        : melody ? "HBIC CAMPUS RADIO · 让校园听见你的声音" : "OSSD GRADE PLANNER · 成绩计算器";
+    $("#service-title").textContent = forum
+        ? "Every voice, connected."
+        : melody ? "Your song, your story！" : "Every mark. Every weight.";
     $("#service-description").textContent = forum
         ? "分享校园里的此刻，听见彼此的声音。"
-        : (state.settings?.siteDescription || "校园服务，一站可达。");
+        : melody ? "你的歌，你的故事！" : "每一项成绩，都有它自己的分量。";
     if (forum) {
         if (!state.forumLoaded) loadForum();
-    } else {
+    } else if (melody) {
         Promise.all([loadSettings(), loadSongs("pending"), loadSongs("played")]).catch(handleError);
+    } else {
+        window.CampusGpa?.initialize();
     }
 }
 
@@ -158,6 +258,7 @@ function startSessionMonitor() {
             } else {
                 const permissionChanged = Boolean(state.user?.forumModerator) !== Boolean(session.forumModerator);
                 state.user.forumModerator = Boolean(session.forumModerator);
+                state.user.videoUploader = Boolean(session.videoUploader);
                 updateModeratorAccess();
                 if (permissionChanged) await loadForum();
             }
@@ -170,15 +271,17 @@ function startSessionMonitor() {
 function updateRequestState() {
     const submitted = Boolean(state.user?.hasSubmitted);
     const open = state.settings?.requestsOpen !== false;
-    $("#song-form").classList.toggle("hidden", submitted);
-    $("#submitted-state").classList.toggle("hidden", !submitted);
+    $("#song-form").classList.toggle("hidden", submitted || !state.user);
+    $("#submitted-state").classList.toggle("hidden", !submitted || !state.user);
     const status = $("#request-status");
     status.textContent = open ? "Open / 开放中" : "Closed / 暂未开放";
     status.classList.toggle("closed", !open);
-    $("#submit-song").disabled = !open || submitted;
+    $("#submit-song").disabled = !open || submitted || !state.selectedTrack;
     $("#song-name").disabled = !open || submitted;
     $("#artist").disabled = !open || submitted;
     $("#message").disabled = !open || submitted;
+    $("#netease-search-input").disabled = !open || submitted;
+    $("#netease-search-button").disabled = !open || submitted;
 }
 
 function applySiteIdentity(settings) {
@@ -206,6 +309,29 @@ async function loadSettings() {
     updateRegistrationState();
 }
 
+function saveCookieConsent(choice) {
+    if (!["necessary", "all"].includes(choice)) return;
+    const consent = {
+        choice,
+        categories: choice === "all"
+            ? ["Persistent Cookie", "Session Cookie", "Tracking Cookie", "Advertising Cookie"]
+            : ["Persistent Cookie", "Session Cookie"],
+        savedAt: new Date().toISOString()
+    };
+    try { localStorage.setItem(COOKIE_CONSENT_STORAGE_KEY, JSON.stringify(consent)); } catch { /* 浏览器禁用存储时仅在当前页面生效。 */ }
+    document.documentElement.dataset.cookieConsent = choice;
+    // 广告分类仅作接入预留；当前没有也不加载任何第三方跟踪或广告脚本。
+    window.HBICAdvertisingCookieSlot = Object.freeze({ reserved: choice === "all", enabled: false });
+    $("#cookie-banner").classList.add("hidden");
+}
+
+function initializeCookieConsent() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(COOKIE_CONSENT_STORAGE_KEY) || "null"); } catch { saved = null; }
+    if (saved && ["necessary", "all"].includes(saved.choice)) saveCookieConsent(saved.choice);
+    else $("#cookie-banner").classList.remove("hidden");
+}
+
 function readSeenUpdates() {
     try {
         const value = JSON.parse(localStorage.getItem(UPDATE_STORAGE_KEY) || "[]");
@@ -216,7 +342,7 @@ function readSeenUpdates() {
 }
 
 function currentSiteVersion() {
-    return state.settings?.siteVersion || "1.3.1.1217";
+    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.3.1220";
 }
 
 function markCurrentUpdateSeen() {
@@ -225,6 +351,36 @@ function markCurrentUpdateSeen() {
         localStorage.setItem(UPDATE_STORAGE_KEY, JSON.stringify(versions));
     } catch {
         // 浏览器禁用存储时仍允许查看更新日志。
+    }
+}
+
+function renderLatestUpdate(release) {
+    if (!release || !Array.isArray(release.items) || !release.items.length) return;
+    state.latestUpdate = release;
+    $("#update-version").textContent = release.version;
+    const date = $("#update-date");
+    date.dateTime = release.releaseDate;
+    const parsed = new Date(`${release.releaseDate}T00:00:00`);
+    date.textContent = `${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(parsed)} · ${release.releaseDate}`;
+    const items = release.items.map((item) => {
+        const li = document.createElement("li");
+        const title = document.createElement("strong");
+        title.textContent = item.titleEn;
+        const description = document.createElement("p");
+        description.textContent = item.descriptionEn;
+        const chinese = document.createElement("small");
+        chinese.textContent = `${item.titleZh}：${item.descriptionZh}`;
+        li.append(title, description, chinese);
+        return li;
+    });
+    $("#update-list").replaceChildren(...items);
+}
+
+async function loadLatestUpdate() {
+    try {
+        renderLatestUpdate(await api("/api/updates/latest"));
+    } catch {
+        // 静态页面保留最近一次更新，接口暂时不可用时仍可查看。
     }
 }
 
@@ -260,6 +416,408 @@ function svgIcon(pathData, className = "") {
     return svg;
 }
 
+function formatDuration(milliseconds) {
+    const seconds = Math.max(0, Math.floor((Number(milliseconds) || 0) / 1000));
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function clearSelectedNeteaseTrack() {
+    state.selectedTrack = null;
+    const selected = $("#selected-netease-track");
+    if (!selected) return;
+    selected.classList.add("hidden");
+    $("#netease-search-results").replaceChildren();
+    $("#netease-search-status").textContent = "";
+    $("#song-name").value = "";
+    $("#artist").value = "";
+    $("#selected-netease-cover").removeAttribute("src");
+    updateRequestState();
+}
+
+function selectNeteaseTrack(track) {
+    state.selectedTrack = track;
+    $("#song-name").value = track.name;
+    $("#artist").value = track.artist;
+    $("#selected-netease-name").textContent = track.name;
+    $("#selected-netease-artist").textContent = `${track.artist}${track.album ? ` · ${track.album}` : ""}`;
+    const cover = $("#selected-netease-cover");
+    if (track.coverUrl) cover.src = track.coverUrl;
+    else cover.removeAttribute("src");
+    cover.style.visibility = track.coverUrl ? "visible" : "hidden";
+    $("#selected-netease-track").classList.remove("hidden");
+    $("#netease-search-results").replaceChildren();
+    $("#netease-search-status").textContent = "Song selected. Add a message and submit when ready. / 已选择歌曲，可填写留言后提交";
+    updateRequestState();
+}
+
+function renderNeteaseSearchResults(tracks) {
+    const results = $("#netease-search-results");
+    results.replaceChildren();
+    $("#netease-search-status").textContent = tracks.length
+        ? `${tracks.length} results. Select one to continue. / 找到 ${tracks.length} 首歌曲，请选择一首`
+        : "No matching songs found. Try another keyword. / 没有找到匹配歌曲，请更换关键词";
+    tracks.forEach((track) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "netease-result";
+        if (track.coverUrl) {
+            const cover = document.createElement("img");
+            cover.src = track.coverUrl;
+            cover.alt = "";
+            cover.loading = "lazy";
+            button.append(cover);
+        } else {
+            const placeholder = document.createElement("span");
+            placeholder.className = "netease-result-placeholder";
+            placeholder.textContent = "N";
+            button.append(placeholder);
+        }
+        const info = document.createElement("span");
+        info.className = "netease-result-info";
+        const title = document.createElement("strong");
+        title.textContent = track.name;
+        const artist = document.createElement("span");
+        artist.textContent = `${track.artist}${track.album ? ` · ${track.album}` : ""}`;
+        info.append(title, artist);
+        const meta = document.createElement("span");
+        meta.className = "netease-result-meta";
+        meta.textContent = track.fee === 1 ? `VIP · ${formatDuration(track.durationMs)}` : formatDuration(track.durationMs);
+        button.append(info, meta);
+        button.addEventListener("click", () => selectNeteaseTrack(track));
+        results.append(button);
+    });
+}
+
+async function searchNeteaseTracks() {
+    if (!state.user) {
+        openAuthDialog("Sign in to search and play songs. / 登录后即可搜索和播放歌曲");
+        return;
+    }
+    const input = $("#netease-search-input");
+    const query = input.value.trim();
+    if (!query) {
+        $("#netease-search-status").textContent = "Enter a song or artist first. / 请先输入歌曲或歌手";
+        input.focus();
+        return;
+    }
+    const button = $("#netease-search-button");
+    button.disabled = true;
+    $("#netease-search-status").textContent = "Searching NetEase Cloud Music… / 正在搜索网易云音乐……";
+    $("#netease-search-results").replaceChildren();
+    try {
+        renderNeteaseSearchResults(await api(`/api/music/netease/search?query=${encodeURIComponent(query)}`));
+    } catch (error) {
+        $("#netease-search-status").textContent = error.message;
+        if (error.status === 401) handleError(error);
+    } finally {
+        button.disabled = state.settings?.requestsOpen === false || state.user?.hasSubmitted;
+    }
+}
+
+function setMusicLyricsOpen(open) {
+    $("#music-lyrics-panel").classList.toggle("hidden", !open);
+    $("#music-lyrics-toggle").setAttribute("aria-expanded", String(open));
+    $("#music-lyrics-toggle").setAttribute("aria-label", open ? "Hide lyrics / 隐藏歌词" : "Show lyrics / 显示歌词");
+    if (open) updateMusicLyrics(true);
+}
+
+function resetMusicLyrics(message = "Choose a song to see its lyrics. / 播放歌曲后显示歌词") {
+    state.currentLyrics = [];
+    state.currentLyricIndex = -1;
+    $("#music-lyrics").textContent = message;
+}
+
+function renderMusicLyrics(lines) {
+    state.currentLyrics = lines;
+    state.currentLyricIndex = -1;
+    const container = $("#music-lyrics");
+    container.replaceChildren();
+    if (!lines.length) {
+        container.textContent = "No lyrics are available for this song. / 这首歌曲暂无歌词";
+        return;
+    }
+    const fragment = document.createDocumentFragment();
+    lines.forEach((line, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "music-lyric-line";
+        button.dataset.index = String(index);
+        button.setAttribute("aria-label", `Seek to ${formatDuration(line.timeMs)} / 跳转到 ${formatDuration(line.timeMs)}`);
+        const original = document.createElement("span");
+        original.textContent = line.text;
+        button.append(original);
+        if (line.translation) {
+            const translation = document.createElement("small");
+            translation.textContent = line.translation;
+            button.append(translation);
+        }
+        button.addEventListener("click", () => {
+            const audio = $("#netease-audio");
+            if (!audio.src) return;
+            audio.currentTime = line.timeMs / 1000;
+            updateMusicLyrics(true);
+        });
+        fragment.append(button);
+    });
+    container.append(fragment);
+    updateMusicLyrics(true);
+}
+
+async function loadMusicLyrics(id, serial) {
+    resetMusicLyrics("Loading lyrics… / 正在加载歌词……");
+    try {
+        const result = await api(`/api/music/netease/lyrics?id=${encodeURIComponent(id)}`);
+        if (serial === playNeteaseTrack.serial) renderMusicLyrics(result.lines || []);
+    } catch (error) {
+        if (serial !== playNeteaseTrack.serial) return;
+        resetMusicLyrics("Lyrics could not be loaded. Playback is unaffected. / 歌词暂时无法加载，不影响播放");
+        if (error.status === 401) handleError(error);
+    }
+}
+
+function updateMusicLyrics(forceScroll = false) {
+    const lines = state.currentLyrics;
+    if (!lines.length) return;
+    const timeMs = $("#netease-audio").currentTime * 1000;
+    let low = 0;
+    let high = lines.length - 1;
+    let index = -1;
+    while (low <= high) {
+        const middle = (low + high) >> 1;
+        if (lines[middle].timeMs <= timeMs) {
+            index = middle;
+            low = middle + 1;
+        } else high = middle - 1;
+    }
+    if (index === state.currentLyricIndex && !forceScroll) return;
+    state.currentLyricIndex = index;
+    const container = $("#music-lyrics");
+    container.querySelectorAll(".music-lyric-line").forEach((line, lineIndex) => {
+        line.classList.toggle("active", lineIndex === index);
+        if (lineIndex === index) line.setAttribute("aria-current", "true");
+        else line.removeAttribute("aria-current");
+    });
+    if (index < 0 || $("#music-lyrics-panel").classList.contains("hidden")) return;
+    const active = container.querySelector(`[data-index="${index}"]`);
+    if (active) container.scrollTo({
+        top: active.offsetTop - container.clientHeight / 2 + active.clientHeight / 2,
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+    });
+}
+
+function updateMusicPlayerToggle() {
+    const audio = $("#netease-audio");
+    const paused = audio.paused;
+    $("#music-player-toggle").innerHTML = paused
+        ? 'Play <span class="button-zh">播放</span>'
+        : 'Pause <span class="button-zh">暂停</span>';
+    $("#music-player-toggle").setAttribute("aria-label", paused ? "Play / 播放" : "Pause / 暂停");
+}
+
+function stopNeteasePlayback() {
+    playNeteaseTrack.serial = (playNeteaseTrack.serial || 0) + 1;
+    const audio = $("#netease-audio");
+    if (!audio) return;
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+    state.currentTrack = null;
+    state.currentPlaybackExpiresAt = 0;
+    $("#music-player").classList.add("hidden");
+    setMusicLyricsOpen(false);
+    resetMusicLyrics();
+    $("#music-player-seek").value = "0";
+    $("#music-player-current").textContent = "0:00";
+    $("#music-player-duration").textContent = "0:00";
+}
+
+async function playNeteaseTrack(track, trigger) {
+    if (!state.user) {
+        openAuthDialog("Sign in to play songs here. / 登录后即可在站内播放歌曲");
+        return;
+    }
+    const audio = $("#netease-audio");
+    const playbackExpired = state.currentPlaybackExpiresAt > 0 && state.currentPlaybackExpiresAt <= Date.now();
+    if (state.currentTrack?.neteaseSongId === track.neteaseSongId && audio.src && !playbackExpired) {
+        if (audio.paused) await audio.play();
+        else audio.pause();
+        return;
+    }
+    const serial = (playNeteaseTrack.serial || 0) + 1;
+    playNeteaseTrack.serial = serial;
+    if (trigger) trigger.disabled = true;
+    state.currentTrack = track;
+    state.currentPlaybackExpiresAt = 0;
+    loadMusicLyrics(track.neteaseSongId, serial);
+    $("#music-player-title").textContent = track.songName;
+    $("#music-player-artist").textContent = track.artist;
+    const cover = $("#music-player-cover");
+    if (track.coverUrl) cover.src = track.coverUrl;
+    else cover.removeAttribute("src");
+    cover.style.visibility = track.coverUrl ? "visible" : "hidden";
+    $("#music-player-official").href = `https://music.163.com/song?id=${encodeURIComponent(track.neteaseSongId)}`;
+    $("#music-player").classList.remove("hidden");
+    $("#music-player-toggle").disabled = true;
+    $("#music-player-current").textContent = "0:00";
+    $("#music-player-duration").textContent = formatDuration(track.durationMs);
+    try {
+    let lastError = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+            const playback = await api(`/api/music/netease/play-url?id=${encodeURIComponent(track.neteaseSongId)}`);
+            if (serial !== playNeteaseTrack.serial) return;
+            $("#music-player-artist").textContent = track.artist + (playback.trial ? " · NetEase preview / 网易云试听" : "");
+            $("#music-player-duration").textContent = formatDuration(playback.durationMs || track.durationMs);
+            state.currentPlaybackExpiresAt = playback.expiresInSeconds > 0 ? Date.now() + playback.expiresInSeconds * 1000 : 0;
+            audio.src = playback.url;
+            await audio.play();
+            lastError = null;
+            break;
+        } catch (error) {
+            lastError = error;
+            if (serial !== playNeteaseTrack.serial) return;
+            const retryable = (!error.status || error.status >= 500) && error.name !== "NotAllowedError";
+            if (attempt === 0 && retryable) {
+                await new Promise((resolve) => setTimeout(resolve, 600));
+                continue;
+            }
+            break;
+        }
+    }
+    if (lastError) {
+        if (serial !== playNeteaseTrack.serial) return;
+        stopNeteasePlayback();
+        toast(lastError.message || "Playback failed. Please try another song. / 播放失败，请尝试其他歌曲", true);
+        if (lastError.status === 401) handleError(lastError);
+    }
+    } finally {
+        if (trigger) trigger.disabled = false;
+        $("#music-player-toggle").disabled = false;
+    }
+}
+
+function updateNeteaseAccountUI() {
+    const account = state.neteaseAccount;
+    const button = $("#music-netease-account");
+    button.classList.toggle("connected", account.connected);
+    button.replaceChildren(document.createTextNode(account.connected ? (account.nickname || "Connected") : "NetEase"));
+    const suffix = document.createElement("span");
+    suffix.className = "button-zh";
+    suffix.textContent = account.connected ? "已连接" : "网易云登录";
+    button.append(suffix);
+    button.setAttribute("aria-label", account.connected
+        ? `NetEase account ${account.nickname || "connected"} / 网易云账号已连接`
+        : "Connect NetEase account / 登录网易云账号");
+    $("#netease-qr-view").classList.toggle("hidden", account.connected);
+    $("#netease-connected-view").classList.toggle("hidden", !account.connected);
+    $("#netease-account-name").textContent = account.nickname;
+}
+
+function resetNeteaseAccountState() {
+    startNeteaseQrLogin.serial = (startNeteaseQrLogin.serial || 0) + 1;
+    clearTimeout(startNeteaseQrLogin.timer);
+    state.neteaseAccount = { connected: false, nickname: "" };
+    updateNeteaseAccountUI();
+    if ($("#netease-account-dialog").open) $("#netease-account-dialog").close();
+}
+
+async function loadNeteaseAccount() {
+    try {
+        state.neteaseAccount = await api("/api/music/netease/account");
+    } catch (error) {
+        state.neteaseAccount = { connected: false, nickname: "" };
+        if (error.status === 401) throw error;
+    }
+    updateNeteaseAccountUI();
+}
+
+async function openNeteaseAccountDialog() {
+    if (!state.user) {
+        openAuthDialog("Sign in as a student before connecting NetEase. / 请先登录学生账号，再连接网易云账号");
+        return;
+    }
+    updateNeteaseAccountUI();
+    if (!$("#netease-account-dialog").open) $("#netease-account-dialog").showModal();
+    if (!state.neteaseAccount.connected) await startNeteaseQrLogin();
+}
+
+async function startNeteaseQrLogin() {
+    const serial = (startNeteaseQrLogin.serial || 0) + 1;
+    startNeteaseQrLogin.serial = serial;
+    clearTimeout(startNeteaseQrLogin.timer);
+    const image = $("#netease-qr-image");
+    image.hidden = true;
+    image.removeAttribute("src");
+    $("#refresh-netease-qr").disabled = true;
+    $("#netease-qr-status").textContent = "Creating a secure QR code… / 正在创建安全二维码……";
+    try {
+        const result = await api("/api/music/netease/account/qr", { method: "POST" });
+        if (serial !== startNeteaseQrLogin.serial || !$("#netease-account-dialog").open) return;
+        image.src = result.qrImage;
+        image.hidden = false;
+        $("#netease-qr-status").textContent = "Scan with the NetEase app / 请使用网易云音乐 App 扫码";
+        startNeteaseQrLogin.timer = setTimeout(() => pollNeteaseQrLogin(serial), 1800);
+    } catch (error) {
+        if (serial !== startNeteaseQrLogin.serial) return;
+        $("#netease-qr-status").textContent = error.message;
+    } finally {
+        if (serial === startNeteaseQrLogin.serial) $("#refresh-netease-qr").disabled = false;
+    }
+}
+
+async function pollNeteaseQrLogin(serial) {
+    if (serial !== startNeteaseQrLogin.serial || !$("#netease-account-dialog").open) return;
+    try {
+        const result = await api("/api/music/netease/account/qr/status", { method: "POST" });
+        if (serial !== startNeteaseQrLogin.serial) return;
+        if (result.code === 803 && result.connected) {
+            state.neteaseAccount = { connected: true, nickname: result.nickname || "" };
+            updateNeteaseAccountUI();
+            $("#netease-account-dialog").close();
+            toast("NetEase account connected / 网易云账号已连接");
+            const track = state.currentTrack;
+            if (track) {
+                stopNeteasePlayback();
+                await playNeteaseTrack(track, null);
+            }
+            return;
+        }
+        if (result.code === 800) {
+            $("#netease-qr-status").textContent = "QR code expired. Create a new one. / 二维码已过期，请重新创建";
+            return;
+        }
+        $("#netease-qr-status").textContent = result.code === 802
+            ? "Scanned. Confirm sign-in in the NetEase app. / 扫码成功，请在网易云音乐 App 中确认登录"
+            : "Waiting for a scan… / 等待扫码……";
+        startNeteaseQrLogin.timer = setTimeout(() => pollNeteaseQrLogin(serial), 2500);
+    } catch (error) {
+        if (serial !== startNeteaseQrLogin.serial) return;
+        $("#netease-qr-status").textContent = `${error.message} · Retrying… / 正在重试`;
+        startNeteaseQrLogin.timer = setTimeout(() => pollNeteaseQrLogin(serial), 4000);
+    }
+}
+
+function closeNeteaseAccountDialog() {
+    startNeteaseQrLogin.serial = (startNeteaseQrLogin.serial || 0) + 1;
+    clearTimeout(startNeteaseQrLogin.timer);
+    if ($("#netease-account-dialog").open) $("#netease-account-dialog").close();
+}
+
+async function disconnectNeteaseAccount() {
+    const button = $("#netease-account-logout");
+    button.disabled = true;
+    try {
+        await api("/api/music/netease/account/logout", { method: "POST" });
+        resetNeteaseAccountState();
+        stopNeteasePlayback();
+        toast("NetEase account disconnected / 已断开网易云账号");
+    } catch (error) {
+        toast(error.message, true);
+    } finally {
+        button.disabled = false;
+    }
+}
+
 function emptySongs(played) {
     const container = document.createElement("div");
     container.className = "empty-state";
@@ -279,6 +837,19 @@ function songElement(song, played, index) {
     rank.className = "song-rank";
     if (played) rank.append(svgIcon("m5 12 4 4L19 6"));
     else rank.textContent = String(index + 1).padStart(2, "0");
+    if (song.coverUrl) {
+        const cover = document.createElement("img");
+        cover.className = "song-cover";
+        cover.src = song.coverUrl;
+        cover.alt = "";
+        cover.loading = "lazy";
+        article.append(rank, cover);
+    } else {
+        const placeholder = document.createElement("div");
+        placeholder.className = "song-cover song-cover-placeholder";
+        placeholder.textContent = "N";
+        article.append(rank, placeholder);
+    }
     const main = document.createElement("div");
     main.className = "song-main";
     const titleRow = document.createElement("div");
@@ -298,7 +869,20 @@ function songElement(song, played, index) {
         message.textContent = song.message;
         main.append(message);
     }
-    article.append(rank, main);
+    article.append(main);
+    const actions = document.createElement("div");
+    actions.className = "song-actions";
+    if (song.neteaseSongId) {
+        const play = document.createElement("button");
+        play.type = "button";
+        play.className = "song-play-button";
+        play.innerHTML = state.user
+            ? 'Play <span class="button-zh">播放</span>'
+            : 'Sign in to play <span class="button-zh">登录后播放</span>';
+        play.setAttribute("aria-label", `${state.user ? "Play" : "Sign in to play"} ${song.songName} / ${state.user ? "播放" : "登录后播放"}${song.songName}`);
+        play.addEventListener("click", () => playNeteaseTrack(song, play));
+        actions.append(play);
+    }
     if (!played) {
         const vote = document.createElement("button");
         vote.type = "button";
@@ -311,6 +895,10 @@ function songElement(song, played, index) {
         count.textContent = song.votes;
         vote.append(heart, count);
         vote.addEventListener("click", async () => {
+            if (!state.user) {
+                openAuthDialog("Sign in to vote for songs. / 登录后即可为歌曲投票");
+                return;
+            }
             vote.disabled = true;
             try {
                 const result = await api(`/api/songs/${song.id}/vote`, { method: "POST" });
@@ -327,13 +915,14 @@ function songElement(song, played, index) {
                 vote.disabled = state.settings?.votesOpen === false;
             }
         });
-        article.append(vote);
+        actions.append(vote);
     } else {
         const votes = document.createElement("span");
         votes.className = "song-meta";
         votes.textContent = `${song.votes} votes / 票`;
-        article.append(votes);
+        actions.append(votes);
     }
+    article.append(actions);
     return article;
 }
 
@@ -415,6 +1004,45 @@ async function loadForumComments(postId, list, empty) {
     }
 }
 
+function openImageViewer(url, authorName) {
+    const viewer = $("#image-viewer-dialog");
+    const image = $("#image-viewer-image");
+    image.src = url;
+    image.alt = `Image shared by ${authorName} / ${authorName} 分享的图片`;
+    if (!viewer.open) viewer.showModal();
+}
+
+function postImageElement(url, authorName) {
+    if (!url) return null;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "forum-image-preview";
+    button.setAttribute("aria-label", `Expand image shared by ${authorName} / 放大 ${authorName} 分享的图片`);
+    const image = document.createElement("img");
+    image.className = "forum-post-image";
+    image.src = url;
+    image.alt = `Image shared by ${authorName}; select to expand / ${authorName} 分享的图片，点击放大`;
+    image.loading = "lazy";
+    image.decoding = "async";
+    button.append(image);
+    button.addEventListener("click", () => openImageViewer(url, authorName));
+    return button;
+}
+
+function postVideoElement(url, authorName) {
+    if (!url) return null;
+    const wrapper = document.createElement("div");
+    wrapper.className = "forum-video-preview";
+    const video = document.createElement("video");
+    video.src = url;
+    video.controls = true;
+    video.preload = "metadata";
+    video.playsInline = true;
+    video.setAttribute("aria-label", `Video shared by ${authorName} / ${authorName} 分享的视频`);
+    wrapper.append(video);
+    return wrapper;
+}
+
 function forumPostElement(post) {
     const article = document.createElement("article");
     article.className = "card forum-post";
@@ -422,9 +1050,7 @@ function forumPostElement(post) {
 
     const header = document.createElement("header");
     header.className = "forum-post-header";
-    const avatar = document.createElement("span");
-    avatar.className = "avatar";
-    avatar.textContent = [...post.authorName][0] || "S";
+    const avatar = avatarElement(post.authorAvatarUrl, post.authorName);
     const authorBlock = document.createElement("div");
     authorBlock.className = "forum-post-author";
     const author = document.createElement("strong");
@@ -442,6 +1068,10 @@ function forumPostElement(post) {
         content.textContent = post.content;
         article.append(content);
     }
+    const image = postImageElement(post.imageUrl, post.authorName);
+    if (image) article.append(image);
+    const video = postVideoElement(post.videoUrl, post.authorName);
+    if (video) article.append(video);
     if (post.originalPost) {
         const label = document.createElement("p");
         label.className = "forum-repost-label";
@@ -456,6 +1086,10 @@ function forumPostElement(post) {
         const originalContent = document.createElement("p");
         originalContent.textContent = post.originalPost.content;
         original.append(originalAuthor, originalTime, originalContent);
+        const originalImage = postImageElement(post.originalPost.imageUrl, post.originalPost.authorName);
+        if (originalImage) original.append(originalImage);
+        const originalVideo = postVideoElement(post.originalPost.videoUrl, post.originalPost.authorName);
+        if (originalVideo) original.append(originalVideo);
         article.append(label, original);
     }
 
@@ -500,6 +1134,12 @@ function forumPostElement(post) {
     emptyComments.className = "forum-empty-comments";
     const commentForm = document.createElement("form");
     commentForm.className = "forum-inline-form";
+    commentForm.classList.toggle("hidden", !state.user);
+    const commentLogin = document.createElement("button");
+    commentLogin.type = "button";
+    commentLogin.className = "secondary-button login-required";
+    commentLogin.textContent = "Sign in to comment / 登录后评论";
+    commentLogin.classList.toggle("hidden", Boolean(state.user));
     const commentInput = document.createElement("textarea");
     commentInput.maxLength = 500;
     commentInput.required = true;
@@ -513,7 +1153,7 @@ function forumPostElement(post) {
     commentError.className = "form-error";
     commentError.setAttribute("role", "alert");
     commentForm.append(commentInput, commentSubmit);
-    commentPanel.append(commentList, emptyComments, commentForm, commentError);
+    commentPanel.append(commentList, emptyComments, commentLogin, commentForm, commentError);
 
     const repostPanel = document.createElement("div");
     repostPanel.className = "forum-interaction-panel hidden";
@@ -575,6 +1215,10 @@ function forumPostElement(post) {
     });
 
     likeButton.addEventListener("click", async () => {
+        if (!state.user) {
+            openAuthDialog("Sign in to like posts. / 登录后即可点赞");
+            return;
+        }
         likeButton.disabled = true;
         try {
             const result = await api(`/api/forum/posts/${post.id}/like`, { method: "POST" });
@@ -593,6 +1237,10 @@ function forumPostElement(post) {
     });
 
     repostButton.addEventListener("click", () => {
+        if (!state.user) {
+            openAuthDialog("Sign in to repost. / 登录后即可转发");
+            return;
+        }
         const opening = repostPanel.classList.contains("hidden");
         repostPanel.classList.toggle("hidden", !opening);
         commentPanel.classList.add("hidden");
@@ -641,7 +1289,6 @@ function emptyForum(message = "") {
 }
 
 async function loadForum() {
-    if (!state.user) return;
     const feed = $("#forum-feed");
     feed.setAttribute("aria-busy", "true");
     try {
@@ -674,6 +1321,10 @@ function moderationItem(post) {
     content.className = "moderation-content";
     content.textContent = post.content || "Repost without an added message / 无附加留言的转发";
     item.append(heading, content);
+    const moderationImage = postImageElement(post.imageUrl, post.authorName);
+    if (moderationImage) item.append(moderationImage);
+    const moderationVideo = postVideoElement(post.videoUrl, post.authorName);
+    if (moderationVideo) item.append(moderationVideo);
     if (post.originalPost) {
         const original = document.createElement("blockquote");
         original.className = "moderation-original";
@@ -755,6 +1406,243 @@ function handleError(error) {
     toast(error.message || "Something went wrong. Please try again. / 操作失败，请稍后重试", true);
 }
 
+const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
+const VIDEO_LIMIT = 100 * 1024 * 1024;
+let avatarPreviewUrl = "";
+
+function validateImage(file, maximumBytes, label) {
+    if (!file) throw new Error(`Choose an image first. / 请先选择${label}图片`);
+    if (!IMAGE_TYPES.has(file.type)) throw new Error("Use JPG, PNG, GIF or WebP. / 仅支持 JPG、PNG、GIF、WebP 图片");
+    if (file.size > maximumBytes) {
+        const limit = maximumBytes === 1024 * 1024 ? "1M" : "2M";
+        throw new Error(`${label} images are limited to ${limit}. / ${label}图片不能超过 ${limit}`);
+    }
+    return file;
+}
+
+async function compressImage(file, maximumDimension, maximumBytes) {
+    if (!window.createImageBitmap || !document.createElement("canvas").getContext) return file;
+    try {
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(1, maximumDimension / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext("2d", { alpha: true });
+        if (!context) { bitmap.close(); return file; }
+        const outputType = file.type === "image/jpeg" ? "image/jpeg" : "image/png";
+        if (outputType === "image/jpeg") {
+            context.fillStyle = "#ffffff";
+            context.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, outputType, 0.84));
+        if (!blob || blob.size > maximumBytes) return file;
+        const baseName = file.name.replace(/\.[^.]+$/, "") || "image";
+        return new File([blob], `${baseName}.${outputType === "image/jpeg" ? "jpg" : "png"}`, { type: outputType });
+    } catch {
+        return file;
+    }
+}
+
+function validateVideo(file) {
+    if (!file) throw new Error("Choose a video first. / 请先选择视频");
+    if (!file.type.startsWith("video/")) throw new Error("Choose a valid video file. / 请选择有效的视频文件");
+    if (file.size > VIDEO_LIMIT) throw new Error("Videos are limited to 100M. / 视频不能超过 100M");
+    if (!file.size) throw new Error("The selected video is empty. / 所选视频为空");
+    return file;
+}
+
+function resetPostVideoProgress() {
+    const container = $("#post-video-upload-progress");
+    container.classList.add("hidden");
+    container.classList.remove("is-processing");
+    container.setAttribute("aria-valuenow", "0");
+    container.removeAttribute("aria-valuetext");
+    $("#post-video-upload-progress-bar").style.width = "0%";
+    $("#post-video-upload-status").textContent = "";
+    $("#post-video-upload-percent").textContent = "0%";
+}
+
+function setPostVideoUploadProgress(loaded, total) {
+    const percent = total > 0 ? Math.min(100, Math.floor(loaded / total * 100)) : 0;
+    const container = $("#post-video-upload-progress");
+    container.classList.remove("hidden", "is-processing");
+    container.setAttribute("aria-valuenow", String(percent));
+    container.setAttribute("aria-valuetext", `视频上传 ${percent}%`);
+    $("#post-video-upload-progress-bar").style.width = `${percent}%`;
+    $("#post-video-upload-status").textContent = `上传中 · ${(loaded / 1024 / 1024).toFixed(2)} / ${(total / 1024 / 1024).toFixed(2)} MB`;
+    $("#post-video-upload-percent").textContent = `${percent}%`;
+    $("#post-media-name").textContent = "正在上传视频，请不要关闭页面……";
+}
+
+function setPostVideoProcessing() {
+    const container = $("#post-video-upload-progress");
+    container.classList.remove("hidden");
+    container.classList.add("is-processing");
+    container.setAttribute("aria-valuenow", "100");
+    container.setAttribute("aria-valuetext", "视频上传完成，正在校验并提交学生审核");
+    $("#post-video-upload-progress-bar").style.width = "100%";
+    $("#post-video-upload-status").textContent = "上传完成，正在校验并提交审核……";
+    $("#post-video-upload-percent").textContent = "100%";
+    $("#post-media-name").textContent = "视频无需转码，正在送交学生审核员，请稍候……";
+}
+
+function clearPostImage() {
+    if (state.postImage?.previewUrl) URL.revokeObjectURL(state.postImage.previewUrl);
+    state.postImage = null;
+    $("#post-image").value = "";
+    $("#post-image-preview").classList.add("hidden");
+    $("#post-image-preview-image").removeAttribute("src");
+    if (!state.postVideo) $("#post-media-name").textContent = "";
+}
+
+function clearPostVideo() {
+    resetPostVideoProgress();
+    if (state.postVideo?.previewUrl) URL.revokeObjectURL(state.postVideo.previewUrl);
+    state.postVideo = null;
+    $("#post-video").value = "";
+    const preview = $("#post-video-preview-video");
+    preview.pause();
+    preview.removeAttribute("src");
+    preview.load();
+    $("#post-video-preview").classList.add("hidden");
+    if (!state.postImage) $("#post-media-name").textContent = "";
+}
+
+function closeAccountMenu() {
+    $("#account-menu").classList.add("hidden");
+    $("#header-profile-button").setAttribute("aria-expanded", "false");
+}
+
+function openAvatarDialog() {
+    if (!state.user) {
+        openAuthDialog();
+        return;
+    }
+    closeAccountMenu();
+    $("#avatar-form").reset();
+    state.avatarImage = null;
+    $("#avatar-error").textContent = "";
+    if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+    avatarPreviewUrl = "";
+    applyAvatar($("#avatar-dialog-preview"), state.user.avatarUrl, state.user.name);
+    if (!$("#avatar-dialog").open) $("#avatar-dialog").showModal();
+}
+
+$("#header-login-button").addEventListener("click", () => openAuthDialog());
+$("#close-auth").addEventListener("click", () => $("#auth-dialog").close());
+$("#auth-dialog").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+});
+document.addEventListener("click", (event) => {
+    if (event.target.closest(".login-required")) openAuthDialog("Sign in to join the conversation. / 登录后即可参与互动");
+    if (!event.target.closest(".header-account")) closeAccountMenu();
+});
+document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || $("#account-menu").classList.contains("hidden")) return;
+    closeAccountMenu();
+    $("#header-profile-button").focus();
+});
+$("#post-image-button").addEventListener("click", () => $("#post-image").click());
+$("#post-video-button").addEventListener("click", () => {
+    if (!state.user?.videoUploader) {
+        window.alert("您没有权限发布视频，请联系管理员");
+        return;
+    }
+    $("#post-video").click();
+});
+$("#remove-post-image").addEventListener("click", clearPostImage);
+$("#remove-post-video").addEventListener("click", clearPostVideo);
+$("#post-image").addEventListener("change", async (event) => {
+    try {
+        const selected = validateImage(event.target.files[0], 2 * 1024 * 1024, "Post");
+        $("#post-media-name").textContent = "Compressing image… / 正在压缩图片……";
+        const file = await compressImage(selected, 1600, 2 * 1024 * 1024);
+        clearPostVideo();
+        clearPostImage();
+        const previewUrl = URL.createObjectURL(file);
+        state.postImage = { file, previewUrl };
+        $("#post-image-preview-image").src = previewUrl;
+        $("#post-image-preview").classList.remove("hidden");
+        $("#post-media-name").textContent = `${file.name} · ${(file.size / 1024).toFixed(0)} KB · 已压缩，服务端将再次优化`;
+        $("#post-error").textContent = "";
+    } catch (error) {
+        clearPostImage();
+        $("#post-error").textContent = error.message;
+    }
+});
+$("#post-video").addEventListener("change", (event) => {
+    try {
+        const file = validateVideo(event.target.files[0]);
+        clearPostImage();
+        clearPostVideo();
+        const previewUrl = URL.createObjectURL(file);
+        state.postVideo = { file, previewUrl };
+        $("#post-video-preview-video").src = previewUrl;
+        $("#post-video-preview").classList.remove("hidden");
+        $("#post-media-name").textContent = `${file.name} · ${(file.size / 1024 / 1024).toFixed(2)}M · 原画直传，不压缩`;
+        $("#post-error").textContent = "";
+    } catch (error) {
+        clearPostVideo();
+        $("#post-error").textContent = error.message;
+    }
+});
+$("#close-image-viewer").addEventListener("click", () => $("#image-viewer-dialog").close());
+$("#image-viewer-dialog").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+});
+$("#image-viewer-dialog").addEventListener("close", () => $("#image-viewer-image").removeAttribute("src"));
+$("#account-avatar-button").addEventListener("click", openAvatarDialog);
+$("#header-profile-button").addEventListener("click", () => {
+    const opening = $("#account-menu").classList.contains("hidden");
+    $("#account-menu").classList.toggle("hidden", !opening);
+    $("#header-profile-button").setAttribute("aria-expanded", String(opening));
+});
+$("#close-avatar").addEventListener("click", () => $("#avatar-dialog").close());
+$("#avatar-dialog").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+});
+$("#avatar-file").addEventListener("change", async (event) => {
+    try {
+        const selected = validateImage(event.target.files[0], 1024 * 1024, "Avatar");
+        const file = await compressImage(selected, 256, 1024 * 1024);
+        state.avatarImage = file;
+        if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+        avatarPreviewUrl = URL.createObjectURL(file);
+        applyAvatar($("#avatar-dialog-preview"), avatarPreviewUrl, state.user?.name);
+        $("#avatar-error").textContent = "";
+    } catch (error) {
+        event.target.value = "";
+        state.avatarImage = null;
+        applyAvatar($("#avatar-dialog-preview"), state.user?.avatarUrl, state.user?.name);
+        $("#avatar-error").textContent = error.message;
+    }
+});
+$("#avatar-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = $("#save-avatar");
+    button.disabled = true;
+    $("#avatar-error").textContent = "";
+    try {
+        const file = state.avatarImage || validateImage($("#avatar-file").files[0], 1024 * 1024, "Avatar");
+        const body = new FormData();
+        body.append("file", file);
+        const result = await api("/api/profile/avatar", { method: "POST", body });
+        state.user.avatarUrl = result.avatarUrl;
+        updateAuthUI();
+        $("#avatar-dialog").close();
+        await loadForum();
+        toast("Avatar updated / 头像已更换");
+    } catch (error) {
+        $("#avatar-error").textContent = error.message;
+        if (error.status === 401) handleError(error);
+    } finally {
+        button.disabled = false;
+    }
+});
+
 $("#login-tab").addEventListener("click", () => switchAuthPanel("login"));
 $("#register-tab").addEventListener("click", () => switchAuthPanel("register"));
 const localToday = new Date();
@@ -815,12 +1703,13 @@ $("#register-form").addEventListener("submit", async (event) => {
 });
 
 $("#logout-button").addEventListener("click", async () => {
+    closeAccountMenu();
     try {
         await api("/api/auth/logout", { method: "POST" });
         state.csrf = "";
         $("#login-form").reset();
-        showLogin();
-        $("#student-name").focus();
+        await showGuest();
+        toast("Signed out. You can keep browsing as a guest. / 已退出登录，可继续以游客身份浏览");
     } catch (error) {
         handleError(error);
     }
@@ -828,6 +1717,21 @@ $("#logout-button").addEventListener("click", async () => {
 
 $("#forum-nav").addEventListener("click", () => switchService("forum"));
 $("#melody-nav").addEventListener("click", () => switchService("melody"));
+$("#gpa-nav").addEventListener("click", () => switchService("gpa"));
+document.addEventListener("campus:gpa-session", (event) => {
+    const session = event.detail || { role: "guest", csrfToken: "" };
+    state.csrf = session.csrfToken || "";
+    if (session.role === "student") {
+        state.user = { ...(state.user || {}), ...session };
+        startSessionMonitor();
+    } else {
+        clearInterval(sessionMonitor);
+        sessionMonitor = null;
+        state.user = null;
+        state.forumLoaded = false;
+    }
+    updateAuthUI();
+});
 $("#forum-melody-link").addEventListener("click", () => switchService("melody"));
 $("#forum-moderation-link").addEventListener("click", openModerationDialog);
 $("#close-moderation").addEventListener("click", () => $("#moderation-dialog").close());
@@ -843,14 +1747,30 @@ $("#forum-refresh").addEventListener("click", async () => {
 $("#post-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const button = $("#submit-post");
-    button.disabled = true;
+    const controls = [...form.querySelectorAll("button")];
+    controls.forEach((control) => { control.disabled = true; });
+    const videoFile = state.postVideo?.file || null;
     $("#post-error").textContent = "";
     try {
-        const post = await api("/api/forum/posts", {
-            method: "POST", body: JSON.stringify({ content: $("#post-content").value.trim() })
-        });
+        const content = $("#post-content").value.trim();
+        if (!content && !state.postImage && !state.postVideo) throw new Error("Write something or add media. / 请填写帖子内容或添加图片、视频");
+        if (state.postImage && state.postVideo) throw new Error("Choose either one image or one video. / 请只选择一张图片或一个视频");
+        const body = new FormData();
+        body.append("content", content);
+        if (state.postImage) body.append("image", validateImage(state.postImage.file, 2 * 1024 * 1024, "Post"));
+        if (videoFile) {
+            body.append("video", validateVideo(videoFile));
+            setPostVideoUploadProgress(0, videoFile.size);
+        }
+        const post = videoFile ? await uploadWithProgress("/api/forum/posts", {
+            method: "POST",
+            body,
+            onProgress: setPostVideoUploadProgress,
+            onUploadComplete: setPostVideoProcessing
+        }) : await api("/api/forum/posts", { method: "POST", body });
         form.reset();
+        clearPostImage();
+        clearPostVideo();
         $("#post-length").textContent = "0";
         await loadForum();
         if (post.moderationStatus === "APPROVED") {
@@ -861,11 +1781,76 @@ $("#post-form").addEventListener("submit", async (event) => {
             toast("Sent to student moderators. It will publish after approval. / 已转学生审核员，审核通过后发布");
         }
     } catch (error) {
+        if (videoFile) {
+            resetPostVideoProgress();
+            $("#post-media-name").textContent = `${videoFile.name} · 上传未完成，请重试`;
+        }
         $("#post-error").textContent = error.message;
         if (error.status === 401) handleError(error);
     } finally {
-        button.disabled = false;
+        controls.forEach((control) => { control.disabled = false; });
     }
+});
+
+$("#netease-search-button").addEventListener("click", searchNeteaseTracks);
+$("#netease-search-input").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        searchNeteaseTracks();
+    }
+});
+$("#change-netease-track").addEventListener("click", () => {
+    $("#netease-search-input").focus();
+    $("#netease-search-status").textContent = "Search again, then choose a replacement. / 重新搜索后选择其他歌曲";
+});
+$("#netease-audio").addEventListener("play", updateMusicPlayerToggle);
+$("#netease-audio").addEventListener("pause", updateMusicPlayerToggle);
+$("#netease-audio").addEventListener("ended", updateMusicPlayerToggle);
+$("#netease-audio").addEventListener("timeupdate", () => {
+    const audio = $("#netease-audio");
+    const duration = Number.isFinite(audio.duration) ? audio.duration : (state.currentTrack?.durationMs || 0) / 1000;
+    $("#music-player-current").textContent = formatDuration(audio.currentTime * 1000);
+    $("#music-player-duration").textContent = formatDuration(duration * 1000);
+    $("#music-player-seek").value = duration > 0 ? String(Math.min(1000, Math.round(audio.currentTime / duration * 1000))) : "0";
+    updateMusicLyrics();
+});
+$("#music-player-toggle").addEventListener("click", async () => {
+    const audio = $("#netease-audio");
+    if (!audio.src && state.currentTrack) {
+        await playNeteaseTrack(state.currentTrack, null);
+        return;
+    }
+    try {
+        if (audio.paused) await audio.play();
+        else audio.pause();
+    } catch {
+        toast("Playback could not start. Please try again. / 播放无法开始，请重试", true);
+    }
+});
+$("#music-player-seek").addEventListener("input", (event) => {
+    const audio = $("#netease-audio");
+    if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        audio.currentTime = Number(event.target.value) / 1000 * audio.duration;
+    }
+});
+$("#music-player-close").addEventListener("click", stopNeteasePlayback);
+$("#music-lyrics-toggle").addEventListener("click", () => {
+    setMusicLyricsOpen($("#music-lyrics-panel").classList.contains("hidden"));
+});
+$("#music-lyrics-close").addEventListener("click", () => setMusicLyricsOpen(false));
+$("#music-netease-account").addEventListener("click", openNeteaseAccountDialog);
+$("#refresh-netease-qr").addEventListener("click", startNeteaseQrLogin);
+$("#close-netease-account").addEventListener("click", closeNeteaseAccountDialog);
+$("#netease-account-logout").addEventListener("click", disconnectNeteaseAccount);
+$("#netease-account-dialog").addEventListener("close", () => {
+    startNeteaseQrLogin.serial = (startNeteaseQrLogin.serial || 0) + 1;
+    clearTimeout(startNeteaseQrLogin.timer);
+});
+$("#netease-account-dialog").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) closeNeteaseAccountDialog();
+});
+$("#netease-audio").addEventListener("error", () => {
+    if ($("#netease-audio").getAttribute("src")) toast("Audio failed to load. The NetEase link may have expired; please try again. / 音频加载失败，网易云链接可能已过期，请重试", true);
 });
 
 $("#song-form").addEventListener("submit", async (event) => {
@@ -875,16 +1860,19 @@ $("#song-form").addEventListener("submit", async (event) => {
     button.disabled = true;
     $("#song-error").textContent = "";
     try {
+        if (!state.selectedTrack) throw new Error("Search and select a NetEase song first. / 请先搜索并选择网易云歌曲");
         const result = await api("/api/songs", {
             method: "POST",
             body: JSON.stringify({
                 songName: $("#song-name").value.trim(),
                 artist: $("#artist").value.trim(),
-                message: $("#message").value.trim()
+                message: $("#message").value.trim(),
+                neteaseSongId: state.selectedTrack.id
             })
         });
         state.user.hasSubmitted = true;
         form.reset();
+        clearSelectedNeteaseTrack();
         $("#message-length").textContent = "0";
         updateRequestState();
         await Promise.all([loadSettings(), loadSongs("pending")]);
@@ -921,22 +1909,28 @@ $("#updates-dialog").addEventListener("click", (event) => {
     if (event.target === event.currentTarget) closeUpdateDialog();
 });
 
+$("#cookie-necessary").addEventListener("click", () => saveCookieConsent("necessary"));
+$("#cookie-all").addEventListener("click", () => saveCookieConsent("all"));
+$("#cookie-settings-button").addEventListener("click", () => $("#cookie-banner").classList.remove("hidden"));
+
 (async function initialize() {
+    initializeCookieConsent();
     try {
         const settings = await api("/api/settings/public");
         state.settings = settings;
         applySiteIdentity(settings);
         $("#rules-content").textContent = settings.rules;
+        await loadLatestUpdate();
         const session = await api("/api/auth/session");
         state.csrf = session.csrfToken;
         if (session.role === "student") await showApp(session);
-        else showLogin();
+        else await showGuest();
         const view = new URLSearchParams(window.location.search).get("view");
         if (view === "guidelines") {
             $("#rules-dialog").showModal();
         } else if (view === "updates") {
             openUpdateDialog();
-        } else if (!$("#login-view").classList.contains("hidden")) {
+        } else {
             maybeShowUpdateDialog();
         }
     } catch (error) {

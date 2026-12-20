@@ -1,12 +1,20 @@
+/*
+ * Decompiled with CFR 0.152.
+ *
+ * Could not load the following classes:
+ *  org.springframework.http.HttpStatus
+ *  org.springframework.stereotype.Service
+ */
 package campus.melody.service;
 
 import campus.melody.repository.ForumModeratorRepository;
+import campus.melody.service.HashService;
+import campus.melody.service.StudentService;
 import campus.melody.web.BusinessException;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-
 import java.util.List;
 import java.util.Set;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
 
 @Service
 public class ForumModeratorService {
@@ -14,47 +22,73 @@ public class ForumModeratorService {
     private final StudentService students;
     private final HashService hashes;
 
-    public ForumModeratorService(ForumModeratorRepository moderators, StudentService students, HashService hashes) {
-        this.moderators = moderators;
-        this.students = students;
-        this.hashes = hashes;
+    public ForumModeratorService(ForumModeratorRepository forumModeratorRepository, StudentService studentService, HashService hashService) {
+        this.moderators = forumModeratorRepository;
+        this.students = studentService;
+        this.hashes = hashService;
     }
 
-    public boolean isModerator(String studentHash) {
-        return studentHash != null && moderators.isModerator(studentHash);
+    public boolean isModerator(String string) {
+        return string != null && this.moderators.isModerator(string);
     }
 
-    public void requireModerator(String studentHash) {
-        if (!isModerator(studentHash)) {
-            throw new BusinessException(HttpStatus.FORBIDDEN,
-                    "Student moderator permission is required / 需要学生审核员权限");
+    public boolean isVideoUploader(String string) {
+        return string != null && this.moderators.isVideoUploader(string);
+    }
+
+    public void requireModerator(String string) {
+        if (!this.isModerator(string)) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Student moderator permission is required / \u9700\u8981\u5b66\u751f\u5ba1\u6838\u5458\u6743\u9650");
+        }
+    }
+
+    public void requireVideoUploader(String string) {
+        if (!this.isVideoUploader(string)) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "\u60a8\u6ca1\u6709\u6743\u9650\u53d1\u5e03\u89c6\u9891\uff0c\u8bf7\u8054\u7cfb\u7ba1\u7406\u5458");
         }
     }
 
     public List<StudentForumAccess> studentAccessList() {
-        Set<String> moderatorHashes = moderators.findAllHashes();
-        return students.list().stream()
-                .map(name -> new StudentForumAccess(name, moderatorHashes.contains(hashes.studentHash(name))))
-                .toList();
+        Set<String> set = this.moderators.findAllHashes();
+        Set<String> set2 = this.moderators.findAllVideoUploaderHashes();
+        return this.students.list().stream().map(string -> {
+            String string2 = this.hashes.studentHash((String)string);
+            return new StudentForumAccess((String)string, set.contains(string2), set2.contains(string2));
+        }).toList();
     }
 
-    public StudentForumAccess setModerator(String rawName, boolean enabled, String grantedBy) {
-        String name = students.authenticate(rawName)
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
-                        "Student not found on the roster / 学生名单中不存在该学生"));
-        String hash = hashes.studentHash(name);
-        if (enabled) {
-            moderators.grant(hash, name, grantedBy);
+    public StudentForumAccess setModerator(String string, boolean bl, String string2) {
+        String string3 = this.students.authenticate(string).orElseThrow(this::studentNotFound);
+        String string4 = this.hashes.studentHash(string3);
+        if (bl) {
+            this.moderators.grant(string4, string3, string2);
         } else {
-            moderators.revoke(hash);
+            this.moderators.revoke(string4);
         }
-        return new StudentForumAccess(name, enabled);
+        return new StudentForumAccess(string3, bl, this.isVideoUploader(string4));
     }
 
-    public void revoke(String rawName) {
-        moderators.revoke(hashes.studentHash(rawName));
+    public StudentForumAccess setVideoUploader(String string, boolean bl, String string2) {
+        String string3 = this.students.authenticate(string).orElseThrow(this::studentNotFound);
+        String string4 = this.hashes.studentHash(string3);
+        if (bl) {
+            this.moderators.grantVideoUploader(string4, string3, string2);
+        } else {
+            this.moderators.revokeVideoUploader(string4);
+        }
+        return new StudentForumAccess(string3, this.isModerator(string4), bl);
     }
 
-    public record StudentForumAccess(String name, boolean forumModerator) {
+    public void revoke(String string) {
+        String string2 = this.hashes.studentHash(string);
+        this.moderators.revoke(string2);
+        this.moderators.revokeVideoUploader(string2);
+    }
+
+    private BusinessException studentNotFound() {
+        return new BusinessException(HttpStatus.NOT_FOUND, "Student not found on the roster / \u5b66\u751f\u540d\u5355\u4e2d\u4e0d\u5b58\u5728\u8be5\u5b66\u751f");
+    }
+
+    public record StudentForumAccess(String name, boolean forumModerator, boolean videoUploader) {
     }
 }

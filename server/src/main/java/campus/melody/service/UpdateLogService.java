@@ -1,0 +1,162 @@
+/*
+ * Decompiled with CFR 0.152.
+ *
+ * Could not load the following classes:
+ *  com.fasterxml.jackson.databind.ObjectMapper
+ *  jakarta.annotation.PostConstruct
+ *  org.springframework.dao.DuplicateKeyException
+ *  org.springframework.http.HttpStatus
+ *  org.springframework.jdbc.core.JdbcTemplate
+ *  org.springframework.stereotype.Service
+ */
+package campus.melody.service;
+
+import campus.melody.repository.OperationLogRepository;
+import campus.melody.web.BusinessException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
+import java.sql.Date;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+@Service
+public class UpdateLogService {
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper mapper;
+    private final OperationLogRepository logs;
+
+    public UpdateLogService(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper, OperationLogRepository operationLogRepository) {
+        this.jdbc = jdbcTemplate;
+        this.mapper = objectMapper;
+        this.logs = operationLogRepository;
+    }
+
+    @PostConstruct
+    public void seed() {
+        this.insertOrUpgradeSeed(this.previousRelease());
+        this.insertOrUpgradeSeed(this.currentRelease());
+        this.insertOrUpgradeSeed(this.newRelease());
+        this.insertOrUpgradeSeed(this.latestRelease());
+    }
+
+    public PublicRelease latest() {
+        return this.query("SELECT payload FROM update_logs ORDER BY release_date DESC, id DESC LIMIT 1").get(0).publicView();
+    }
+
+    public List<Release> history() {
+        return this.query("SELECT payload FROM update_logs ORDER BY release_date DESC, id DESC LIMIT 100");
+    }
+
+    public Release publish(Release release, String string) {
+        Release release2 = this.validate(release);
+        try {
+            this.insert(release2);
+        }
+        catch (DuplicateKeyException duplicateKeyException) {
+            throw new BusinessException(HttpStatus.CONFLICT, "This version already exists / \u8be5\u7248\u672c\u53f7\u5df2\u5b58\u5728");
+        }
+        this.logs.add(string, "\u53d1\u5e03\u7f51\u7ad9\u66f4\u65b0\u8bb0\u5f55", release2.version());
+        return release2;
+    }
+
+    private List<Release> query(String string) {
+        return this.jdbc.query(string, (resultSet, n) -> this.read(resultSet.getString(1)));
+    }
+
+    private Release read(String string) {
+        try {
+            return (Release)this.mapper.readValue(string, Release.class);
+        }
+        catch (Exception exception) {
+            throw new IllegalStateException("Invalid update history payload", exception);
+        }
+    }
+
+    private void insertOrUpgradeSeed(Release release) {
+        List list = this.jdbc.queryForList("SELECT payload FROM update_logs WHERE version = ?", String.class, new Object[]{release.version()});
+        if (list.isEmpty()) {
+            this.insert(release);
+            return;
+        }
+        Release release2 = this.read((String)list.get(0));
+        if (release2.technicalItems() == null || release2.technicalItems().isEmpty() || "1.3.3.1220".equals(release.version())) {
+            try {
+                this.jdbc.update("UPDATE update_logs SET payload = ? WHERE version = ?", new Object[]{this.mapper.writeValueAsString((Object)release), release.version()});
+            }
+            catch (Exception exception) {
+                throw new IllegalStateException("Could not upgrade update history", exception);
+            }
+        }
+    }
+
+    private void insert(Release release) {
+        try {
+            this.jdbc.update("INSERT INTO update_logs (version, release_date, payload, created_at) VALUES (?, ?, ?, ?)", new Object[]{release.version(), Date.valueOf(release.releaseDate()), this.mapper.writeValueAsString((Object)release), Timestamp.from(Instant.now())});
+        }
+        catch (DuplicateKeyException duplicateKeyException) {
+            throw duplicateKeyException;
+        }
+        catch (Exception exception) {
+            throw new IllegalStateException("Could not save update history", exception);
+        }
+    }
+
+    private Release validate(Release release) {
+        if (release == null || release.version() == null || !release.version().matches("[0-9A-Za-z.-]{1,40}") || release.releaseDate() == null) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Enter a valid version and release date / \u8bf7\u8f93\u5165\u6709\u6548\u7684\u7248\u672c\u53f7\u548c\u53d1\u5e03\u65e5\u671f");
+        }
+        List<Item> list = this.validateItems(release.items(), "User-facing", "\u7528\u6237\u8bf4\u660e");
+        List<Item> list2 = this.validateItems(release.technicalItems(), "Technical", "\u6280\u672f\u65e5\u5fd7");
+        return new Release(release.version().strip(), release.releaseDate(), list, list2);
+    }
+
+    private List<Item> validateItems(List<Item> list, String string, String string2) {
+        if (list == null || list.isEmpty() || list.size() > 30) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, string + " releases need 1\u201330 update items / \u6bcf\u6b21\u66f4\u65b0\u7684" + string2 + "\u9700\u586b\u5199 1\u201330 \u6761\u5185\u5bb9");
+        }
+        return list.stream().map(item -> {
+            if (item == null || this.blank(item.titleEn(), 120) || this.blank(item.descriptionEn(), 2000) || this.blank(item.titleZh(), 120) || this.blank(item.descriptionZh(), 2000)) {
+                throw new BusinessException(HttpStatus.BAD_REQUEST, "Every " + string.toLowerCase() + " item needs bilingual titles and descriptions within the length limits / \u6bcf\u6761" + string2 + "\u90fd\u9700\u586b\u5199\u957f\u5ea6\u5408\u89c4\u7684\u4e2d\u82f1\u6587\u6807\u9898\u548c\u8bf4\u660e");
+            }
+            return new Item(item.titleEn().strip(), item.descriptionEn().strip(), item.titleZh().strip(), item.descriptionZh().strip());
+        }).toList();
+    }
+
+    private boolean blank(String string, int n) {
+        return string == null || string.isBlank() || string.length() > n;
+    }
+
+    private Release previousRelease() {
+        return new Release("1.3.1.1217", LocalDate.of(2026, 12, 17), List.of(new Item("A safer way to sign in", "Student sign-in, registration and GPA access now include a quick human-verification step.", "\u66f4\u5b89\u5168\u7684\u767b\u5f55\u65b9\u5f0f", "\u5b66\u751f\u767b\u5f55\u3001\u6ce8\u518c\u548c GPA \u767b\u5f55\u65b0\u589e\u4eba\u673a\u9a8c\u8bc1\uff0c\u4f7f\u7528\u66f4\u5b89\u5fc3\u3002"), new Item("More welcoming campus conversations", "New posts and reposts are reviewed before publication, with uncertain content passed to a human reviewer.", "\u66f4\u53cb\u597d\u7684\u6821\u56ed\u4ea4\u6d41", "\u65b0\u5e16\u5b50\u548c\u8f6c\u53d1\u4f1a\u5148\u7ecf\u8fc7\u5ba1\u6838\uff0c\u65e0\u6cd5\u786e\u5b9a\u7684\u5185\u5bb9\u5c06\u4ea4\u7531\u4eba\u5de5\u590d\u6838\u3002"), new Item("Student moderators", "Administrators can invite students to help review pending posts and maintain a friendly forum.", "\u5b66\u751f\u5ba1\u6838\u5458", "\u7ba1\u7406\u5458\u53ef\u9080\u8bf7\u5b66\u751f\u534f\u52a9\u5904\u7406\u5f85\u5ba1\u5e16\u5b50\uff0c\u5171\u540c\u7ef4\u62a4\u53cb\u597d\u7684\u8bba\u575b\u73af\u5883\u3002"), new Item("Welcome to HBIC Forum", "The student home is now a shared campus forum where students can publish posts and join conversations.", "\u6b22\u8fce\u6765\u5230 HBIC \u8bba\u575b", "\u5b66\u751f\u9996\u9875\u5347\u7ea7\u4e3a\u6821\u56ed\u8bba\u575b\uff0c\u767b\u5f55\u540e\u5373\u53ef\u53d1\u5e03\u5e16\u5b50\u3001\u53c2\u4e0e\u4ea4\u6d41\u3002"), new Item("Like, comment and repost", "Appreciate a post, leave a comment, or share it with your own message. Activity is saved for everyone to see.", "\u70b9\u8d5e\u3001\u8bc4\u8bba\u548c\u8f6c\u53d1", "\u652f\u6301\u70b9\u8d5e\u3001\u8bc4\u8bba\u548c\u5e26\u7559\u8a00\u8f6c\u53d1\uff0c\u4e92\u52a8\u5185\u5bb9\u4f1a\u4fdd\u5b58\u5e76\u540c\u6b65\u5c55\u793a\u3002"), new Item("Melody, one tap away", "The complete song-request experience now has its own place in the top navigation.", "\u70b9\u6b4c\u53f0\u4e00\u952e\u76f4\u8fbe", "\u70b9\u6b4c\u53f0\u79fb\u81f3\u9876\u90e8\u83dc\u5355\uff0c\u70b9\u6b4c\u3001\u6295\u7968\u4e0e\u64ad\u653e\u8bb0\u5f55\u90fd\u53ef\u76f4\u63a5\u524d\u5f80\u3002"), new Item("Consistent navigation, everywhere", "Forum and Melody are easier to reach across campus services, with the ICP filing shown on every page.", "\u5168\u7ad9\u7edf\u4e00\u5bfc\u822a", "\u5404\u6821\u56ed\u670d\u52a1\u5747\u53ef\u65b9\u4fbf\u524d\u5f80\u8bba\u575b\u548c\u70b9\u6b4c\u53f0\uff0c\u5907\u6848\u53f7\u4e5f\u5728\u6240\u6709\u9875\u9762\u7edf\u4e00\u663e\u793a\u3002")), List.of(new Item("Server-verified Turnstile", "Cloudflare Turnstile protects student sign-in, registration and GPA sign-in. Tokens are verified server-side before access is granted.", "\u670d\u52a1\u7aef\u6821\u9a8c Turnstile", "\u5b66\u751f\u767b\u5f55\u3001\u6ce8\u518c\u548c GPA \u767b\u5f55\u63a5\u5165 Cloudflare Turnstile\uff0c\u6240\u6709\u4ee4\u724c\u5747\u7531\u670d\u52a1\u7aef\u6821\u9a8c\u540e\u653e\u884c\u3002"), new Item("AI moderation with human fallback", "DeepSeek V4.1 Flash reviews new posts and reposts. Uncertain or unavailable AI results are routed to human moderation.", "AI \u5ba1\u6838\u4e0e\u4eba\u5de5\u515c\u5e95", "\u65b0\u5e16\u5b50\u548c\u8f6c\u53d1\u7531 DeepSeek V4.1 Flash \u5ba1\u6838\uff0c\u4e0d\u786e\u5b9a\u6216 AI \u4e0d\u53ef\u7528\u65f6\u81ea\u52a8\u8f6c\u4ea4\u4eba\u5de5\u5ba1\u6838\u3002"), new Item("Forum moderator authorization", "Administrators can grant per-student forum moderation permission for pending-post review and published-content removal.", "\u8bba\u575b\u5ba1\u6838\u6743\u9650\u63a7\u5236", "\u652f\u6301\u6309\u5b66\u751f\u6388\u4e88\u8bba\u575b\u5ba1\u6838\u6743\u9650\uff0c\u83b7\u6743\u5b66\u751f\u53ef\u5904\u7406\u5f85\u5ba1\u5e16\u5b50\u5e76\u5220\u9664\u5df2\u53d1\u5e03\u5185\u5bb9\u3002"), new Item("Persistent forum interactions", "Posts, likes, comments and reposts are persisted and synchronized across users.", "\u8bba\u575b\u4e92\u52a8\u6301\u4e45\u5316", "\u5e16\u5b50\u3001\u70b9\u8d5e\u3001\u8bc4\u8bba\u548c\u8f6c\u53d1\u5747\u6301\u4e45\u4fdd\u5b58\u5e76\u8de8\u7528\u6237\u540c\u6b65\u3002")));
+    }
+
+    private Release currentRelease() {
+        return new Release("1.3.1.1218", LocalDate.of(2026, 12, 18), List.of(new Item("Browse without signing in", "Guests can browse forum posts, upcoming songs and broadcast history. Sign-in is only needed to participate.", "\u6e38\u5ba2\u6d4f\u89c8", "\u672a\u767b\u5f55\u7528\u6237\u4e5f\u53ef\u4ee5\u6d4f\u89c8\u8bba\u575b\u3001\u5f85\u64ad\u6e05\u5355\u548c\u64ad\u653e\u5386\u53f2\uff0c\u53c2\u4e0e\u4e92\u52a8\u65f6\u518d\u767b\u5f55\u5373\u53ef\u3002"), new Item("Sign in from the top right", "Student access now opens from a compact dialog in the upper-right navigation.", "\u53f3\u4e0a\u89d2\u767b\u5f55", "\u5b66\u751f\u767b\u5f55\u5165\u53e3\u79fb\u81f3\u9875\u9762\u53f3\u4e0a\u89d2\uff0c\u767b\u5f55\u7a97\u53e3\u4e0d\u518d\u963b\u6321\u5185\u5bb9\u6d4f\u89c8\u3002"), new Item("Forum images", "Signed-in students can attach one image up to 2M to a new post. Image posts require human review.", "\u8bba\u575b\u56fe\u7247", "\u767b\u5f55\u5b66\u751f\u53d1\u5e16\u65f6\u53ef\u6dfb\u52a0\u4e00\u5f20\u4e0d\u8d85\u8fc7 2M \u7684\u56fe\u7247\uff0c\u56fe\u7247\u5e16\u5b50\u5c06\u7531\u5ba1\u6838\u5458\u4eba\u5de5\u5ba1\u6838\u3002"), new Item("Custom avatars", "Students can change their avatar from the account area. Avatar images are limited to 1M.", "\u81ea\u5b9a\u4e49\u5934\u50cf", "\u5b66\u751f\u53ef\u5728\u8d26\u6237\u533a\u57df\u66f4\u6362\u5934\u50cf\uff0c\u5934\u50cf\u56fe\u7247\u4e0d\u5f97\u8d85\u8fc7 1M\u3002"), new Item("Focused update notes", "The public dialog shows only the latest release. Previous releases remain available in the station console.", "\u7cbe\u7b80\u66f4\u65b0\u65e5\u5fd7", "\u7528\u6237\u7aef\u4ec5\u663e\u793a\u6700\u8fd1\u4e00\u6b21\u66f4\u65b0\uff0c\u5386\u53f2\u7248\u672c\u66f4\u65b0\u8bb0\u5f55\u4fdd\u7559\u5728\u7ba1\u7406\u540e\u53f0\u3002"), new Item("Dedicated station access", "The administration entry has been removed from student navigation and remains available only through its independent URL.", "\u72ec\u7acb\u540e\u53f0\u5165\u53e3", "\u7528\u6237\u4f7f\u7528\u533a\u4e0d\u518d\u663e\u793a\u7ba1\u7406\u540e\u53f0\u5165\u53e3\uff0c\u7ba1\u7406\u5458\u901a\u8fc7\u72ec\u7acb\u7f51\u5740\u767b\u5f55\u3002")), List.of(new Item("Guest read access", "Forum posts, pending songs and played-song history support anonymous reads; posting, voting and other mutations still require authentication.", "\u6e38\u5ba2\u53ea\u8bfb\u8bbf\u95ee\u63a7\u5236", "\u8bba\u575b\u5e16\u5b50\u3001\u5f85\u64ad\u6b4c\u66f2\u548c\u64ad\u653e\u5386\u53f2\u652f\u6301\u533f\u540d\u8bfb\u53d6\uff0c\u53d1\u5e16\u3001\u6295\u7968\u7b49\u5199\u64cd\u4f5c\u4ecd\u9700\u8ba4\u8bc1\u3002"), new Item("Media validation and moderation", "Forum attachments accept JPG, PNG, GIF and WebP up to 2M; avatars are limited to 1M. Image posts require human moderation.", "\u5a92\u4f53\u6821\u9a8c\u4e0e\u4eba\u5de5\u5ba1\u6838", "\u8bba\u575b\u9644\u4ef6\u652f\u6301\u6700\u5927 2M \u7684 JPG\u3001PNG\u3001GIF\u3001WebP\uff0c\u5934\u50cf\u6700\u5927 1M\uff0c\u56fe\u7247\u5e16\u5b50\u8fdb\u5165\u4eba\u5de5\u5ba1\u6838\u6d41\u7a0b\u3002"), new Item("Latest-only public projection", "The public release endpoint exposes only the newest release while the authenticated admin endpoint retains the release archive.", "\u516c\u5f00\u6700\u65b0\u7248\u672c\u4e0e\u540e\u53f0\u5f52\u6863", "\u516c\u5f00\u66f4\u65b0\u63a5\u53e3\u4ec5\u8fd4\u56de\u6700\u65b0\u7248\u672c\uff0c\u7ba1\u7406\u540e\u53f0\u901a\u8fc7\u8ba4\u8bc1\u63a5\u53e3\u8bfb\u53d6\u5b8c\u6574\u5386\u53f2\u5f52\u6863\u3002"), new Item("Separated admin entry", "The student navigation no longer exposes the administration route; administrators continue through the independent console URL.", "\u540e\u53f0\u5165\u53e3\u9694\u79bb", "\u5b66\u751f\u5bfc\u822a\u79fb\u9664\u7ba1\u7406\u5165\u53e3\uff0c\u7ba1\u7406\u5458\u7ee7\u7eed\u4f7f\u7528\u72ec\u7acb\u540e\u53f0\u7f51\u5740\u767b\u5f55\u3002")));
+    }
+
+    private Release newRelease() {
+        return new Release("1.3.2.1219", LocalDate.of(2026, 12, 19), List.of(new Item("Stay signed in for 14 days", "Sign in once and keep using campus services for up to 14 days. You can sign out at any time from the account menu.", "14 \u5929\u5185\u4fdd\u6301\u767b\u5f55", "\u767b\u5f55\u4e00\u6b21\u5373\u53ef\u5728\u6700\u957f 14 \u5929\u5185\u7ee7\u7eed\u4f7f\u7528\u6821\u56ed\u670d\u52a1\uff0c\u4e5f\u53ef\u4ee5\u968f\u65f6\u4ece\u7528\u6237\u83dc\u5355\u9000\u51fa\u3002"), new Item("Choose how cookies are used", "Pick necessary-only or accept all. Your choice is remembered on this device, and no advertising tracker currently runs.", "\u81ea\u4e3b\u9009\u62e9 Cookie", "\u53ef\u4ec5\u4fdd\u7559\u5fc5\u8981 Cookie \u6216\u540c\u610f\u5168\u90e8\uff0c\u9009\u62e9\u4f1a\u4fdd\u5b58\u5728\u5f53\u524d\u8bbe\u5907\u4e2d\uff0c\u76ee\u524d\u4e0d\u4f1a\u8fd0\u884c\u5e7f\u544a\u8ddf\u8e2a\u3002"), new Item("Faster images and easy previews", "Avatars and forum images are automatically optimized during upload. Select any forum image to open a larger preview.", "\u56fe\u7247\u66f4\u8f7b\uff0c\u67e5\u770b\u66f4\u65b9\u4fbf", "\u5934\u50cf\u548c\u8bba\u575b\u56fe\u7247\u4e0a\u4f20\u65f6\u4f1a\u81ea\u52a8\u4f18\u5316\u5927\u5c0f\uff0c\u70b9\u51fb\u5e16\u5b50\u56fe\u7247\u5373\u53ef\u67e5\u770b\u5927\u56fe\u3002"), new Item("Share authorized videos", "Students with video permission can add a video to a post. Videos are optimized for smoother playback, and other students see a clear permission prompt.", "\u83b7\u6743\u5b66\u751f\u53ef\u5206\u4eab\u89c6\u9891", "\u83b7\u5f97\u89c6\u9891\u6743\u9650\u7684\u5b66\u751f\u53ef\u4ee5\u5728\u5e16\u5b50\u4e2d\u6dfb\u52a0\u89c6\u9891\uff0c\u89c6\u9891\u4f1a\u4f18\u5316\u4ee5\u4fbf\u6d41\u7545\u64ad\u653e\uff0c\u672a\u6388\u6743\u5b66\u751f\u5c06\u770b\u5230\u660e\u786e\u7684\u6743\u9650\u63d0\u793a\u3002"), new Item("A school-centered identity", "An original school-building and book emblem replaces the music-note mark in the brand area and browser icon.", "\u6821\u56ed\u98ce\u683c\u6807\u8bc6", "\u54c1\u724c\u533a\u57df\u4e0e\u6d4f\u89c8\u5668\u56fe\u6807\u5df2\u66f4\u6362\u4e3a\u539f\u521b\u7684\u5b66\u6821\u5efa\u7b51\u4e0e\u4e66\u672c\u6807\u8bc6\uff0c\u4e0d\u518d\u4f7f\u7528\u97f3\u7b26\u3002"), new Item("Your song, your story", "The Melody welcome message now reads \u201cYour song, your story\uff01\u201d and \u201c\u4f60\u7684\u6b4c\uff0c\u4f60\u7684\u6545\u4e8b\uff01\u201d.", "\u4f60\u7684\u6b4c\uff0c\u4f60\u7684\u6545\u4e8b", "\u70b9\u6b4c\u53f0\u6807\u8bed\u5df2\u66f4\u65b0\u4e3a\u201cYour song, your story\uff01\u201d\u4e0e\u201c\u4f60\u7684\u6b4c\uff0c\u4f60\u7684\u6545\u4e8b\uff01\u201d\u3002"), new Item("Clearer update notes", "Release notes now focus on changes you can see and use. Technical implementation details are kept separately for administrators.", "\u66f4\u6613\u8bfb\u7684\u66f4\u65b0\u65e5\u5fd7", "\u7528\u6237\u66f4\u65b0\u65e5\u5fd7\u73b0\u5728\u53ea\u4ecb\u7ecd\u80fd\u770b\u89c1\u3001\u80fd\u4f7f\u7528\u7684\u53d8\u5316\uff0c\u6280\u672f\u5b9e\u73b0\u7ec6\u8282\u5355\u72ec\u4fdd\u5b58\u5728\u7ba1\u7406\u540e\u53f0\u3002")), List.of(new Item("Persistent token authentication", "HBIC_AUTH is a host-only persistent cookie with a 14-day absolute lifetime. Production uses Secure, HttpOnly, SameSite=Lax and Path=/; only SHA-256 token hashes are stored. Logout and replacement logins revoke prior tokens.", "\u6301\u4e45\u4ee4\u724c\u8ba4\u8bc1", "HBIC_AUTH \u4f7f\u7528 host-only \u6301\u4e45 Cookie\uff0c\u7edd\u5bf9\u6709\u6548\u671f 14 \u5929\uff1b\u751f\u4ea7\u73af\u5883\u542f\u7528 Secure\u3001HttpOnly\u3001SameSite=Lax \u4e0e Path=/\uff0c\u6570\u636e\u5e93\u4ec5\u4fdd\u5b58 SHA-256 \u4ee4\u724c\u54c8\u5e0c\uff0c\u9000\u51fa\u53ca\u91cd\u65b0\u767b\u5f55\u4f1a\u64a4\u9500\u65e7\u4ee4\u724c\u3002"), new Item("Cookie consent and browser storage", "Necessary-only and accept-all consent states are stored in localStorage alongside temporary frontend data. Tracking and advertising categories are reserved without loading third-party advertising scripts.", "Cookie \u540c\u610f\u4e0e\u6d4f\u89c8\u5668\u5b58\u50a8", "\u5fc5\u8981 Cookie\uff0f\u5168\u90e8\u540c\u610f\u7684\u9009\u62e9\u53ca\u524d\u7aef\u4e34\u65f6\u6570\u636e\u4f7f\u7528 localStorage\uff1b\u8ddf\u8e2a\u4e0e\u5e7f\u544a\u7c7b\u522b\u4ec5\u9884\u7559\uff0c\u4e0d\u52a0\u8f7d\u7b2c\u4e09\u65b9\u5e7f\u544a\u811a\u672c\u3002"), new Item("Server-side image pipeline", "Forum images are capped at 2M and avatars at 1M. Uploaded media is decoded and re-encoded server-side, with maximum dimensions of 1600\u00d71600 for forum images and 256\u00d7256 for avatars. Public posts use compact previews and a click-to-expand viewer.", "\u670d\u52a1\u7aef\u56fe\u7247\u5904\u7406\u7ba1\u7ebf", "\u8bba\u575b\u56fe\u7247\u9650\u5236 2M\u3001\u5934\u50cf\u9650\u5236 1M\uff1b\u670d\u52a1\u7aef\u89e3\u7801\u5e76\u91cd\u65b0\u7f16\u7801\uff0c\u8bba\u575b\u56fe\u6700\u5927 1600\u00d71600\u3001\u5934\u50cf\u6700\u5927 256\u00d7256\uff0c\u516c\u5f00\u5e16\u5b50\u91c7\u7528\u9884\u89c8\u56fe\u548c\u70b9\u51fb\u653e\u5927\u67e5\u770b\u5668\u3002"), new Item("Authorized video transcoding", "Per-student video-uploader authorization gates attachments at 200M and 10 minutes. FFmpeg produces H.264/AAC MP4 at height 780 with even width; image and video attachments are mutually exclusive and media posts require moderation.", "\u6388\u6743\u89c6\u9891\u8f6c\u7801", "\u6309\u5b66\u751f\u63a7\u5236\u89c6\u9891\u53d1\u5e03\u6743\u9650\uff0c\u9644\u4ef6\u9650\u5236 200M\u300110 \u5206\u949f\uff1bFFmpeg \u8f93\u51fa\u9ad8\u5ea6 780\u3001\u5bbd\u5ea6\u4e3a\u5076\u6570\u7684 H.264/AAC MP4\uff0c\u56fe\u7247\u4e0e\u89c6\u9891\u4e92\u65a5\uff0c\u5a92\u4f53\u5e16\u5b50\u4ecd\u9700\u5ba1\u6838\u3002"), new Item("Bounded Range streaming", "Video responses support Accept-Ranges, 206 Content-Range and 416 for invalid ranges. RangeInputStream uses skipNBytes and bounded reads through InputStreamResource, avoiding whole-file heap buffering and the ResourceRegion converter failure.", "\u6709\u754c Range \u6d41\u5f0f\u64ad\u653e", "\u89c6\u9891\u54cd\u5e94\u652f\u6301 Accept-Ranges\u3001206 Content-Range \u53ca\u975e\u6cd5 Range \u7684 416\uff1bRangeInputStream \u901a\u8fc7 skipNBytes \u4e0e\u6709\u754c\u8bfb\u53d6\u914d\u5408 InputStreamResource\uff0c\u907f\u514d\u6574\u6587\u4ef6\u5806\u5185\u5b58\u7f13\u51b2\u53ca ResourceRegion \u8f6c\u6362\u5668\u5f02\u5e38\u3002"), new Item("Dual-channel release logging", "Release payloads now persist separate user-facing items and technicalItems. The public latest-release endpoint returns a user-only projection; complete technical logs and the release archive require administrator authentication.", "\u53cc\u901a\u9053\u66f4\u65b0\u65e5\u5fd7", "\u66f4\u65b0\u8bb0\u5f55\u5206\u522b\u6301\u4e45\u5316\u7528\u6237\u8bf4\u660e items \u4e0e\u4e13\u4e1a\u6280\u672f\u65e5\u5fd7 technicalItems\uff1b\u516c\u5f00\u6700\u65b0\u7248\u672c\u63a5\u53e3\u4ec5\u8fd4\u56de\u7528\u6237\u89c6\u56fe\uff0c\u5b8c\u6574\u6280\u672f\u65e5\u5fd7\u548c\u5386\u53f2\u5f52\u6863\u5747\u9700\u7ba1\u7406\u5458\u8ba4\u8bc1\u3002"), new Item("Admin console layout normalization", "The administration console now shares the main site's brand, navigation, typography, surfaces and controls. Student permission actions use a fixed three-column grid with bilingual labels and consistent permission badges; existing authorization behavior is unchanged.", "\u7ba1\u7406\u540e\u53f0\u5e03\u5c40\u89c4\u8303\u5316", "\u7ba1\u7406\u540e\u53f0\u4e0e\u4e3b\u7ad9\u7edf\u4e00\u54c1\u724c\u3001\u5bfc\u822a\u3001\u5b57\u4f53\u3001\u5361\u7247\u53ca\u63a7\u4ef6\u6837\u5f0f\uff1b\u5b66\u751f\u6743\u9650\u64cd\u4f5c\u533a\u91c7\u7528\u56fa\u5b9a\u4e09\u5217\u7f51\u683c\u3001\u53cc\u8bed\u6807\u7b7e\u548c\u7edf\u4e00\u6743\u9650\u6807\u8bc6\uff0c\u65e2\u6709\u6388\u6743\u903b\u8f91\u4fdd\u6301\u4e0d\u53d8\u3002"), new Item("Nginx media timeouts", "Upload body size is capped at 210M at the reverse proxy, with proxy read and send timeouts set to 600 seconds to accommodate bounded server-side transcoding.", "Nginx \u5a92\u4f53\u8d85\u65f6\u914d\u7f6e", "\u53cd\u5411\u4ee3\u7406\u8bf7\u6c42\u4f53\u4e0a\u9650\u4e3a 210M\uff0c\u4ee3\u7406\u8bfb\u53d6\u4e0e\u53d1\u9001\u8d85\u65f6\u5747\u8bbe\u4e3a 600 \u79d2\uff0c\u4ee5\u8986\u76d6\u670d\u52a1\u7aef\u6709\u754c\u8f6c\u7801\u8017\u65f6\u3002")));
+    }
+
+    private Release latestRelease() {
+        return new Release("1.3.3.1220", LocalDate.of(2026, 12, 20), List.of(new Item("Search NetEase Cloud Music", "Search by song or artist and choose a result before submitting your request. The selected song, artist and cover are attached automatically.", "\u7f51\u6613\u4e91\u641c\u6b4c\u70b9\u6b4c", "\u53ef\u6309\u6b4c\u66f2\u6216\u6b4c\u624b\u641c\u7d22\u7f51\u6613\u4e91\u97f3\u4e50\uff0c\u9009\u62e9\u7ed3\u679c\u540e\u81ea\u52a8\u5e26\u5165\u6b4c\u66f2\u3001\u6b4c\u624b\u548c\u5c01\u9762\uff0c\u518d\u63d0\u4ea4\u70b9\u6b4c\u3002"), new Item("A player that stays with you", "The player stays at the bottom across Forum, Melody and GPA. Open synchronized lyrics, select a line to seek, or scan the official NetEase QR code to listen with your own account entitlements.", "\u5168\u7ad9\u56fa\u5b9a\u64ad\u653e\u5668\u4e0e\u6b4c\u8bcd", "\u64ad\u653e\u5668\u5728\u8bba\u575b\u3001\u70b9\u6b4c\u53f0\u548c GPA \u9875\u9762\u90fd\u56fa\u5b9a\u4e8e\u5e95\u90e8\uff0c\u652f\u6301\u540c\u6b65\u6b4c\u8bcd\u548c\u70b9\u51fb\u6b4c\u8bcd\u8df3\u8f6c\uff1b\u4e5f\u53ef\u626b\u63cf\u7f51\u6613\u4e91\u5b98\u65b9\u4e8c\u7ef4\u7801\uff0c\u4f7f\u7528\u81ea\u5df1\u7684\u8d26\u53f7\u6743\u9650\u6536\u542c\u3002"), new Item("Clear sign-in requirements", "Guests can still browse playlists and history. Searching, requesting and in-site playback are available after student sign-in. VIP songs play as full tracks or previews according to NetEase authorization, with previews clearly labeled.", "\u767b\u5f55\u6743\u9650\u66f4\u6e05\u6670", "\u6e38\u5ba2\u4ecd\u53ef\u6d4f\u89c8\u6e05\u5355\u548c\u5386\u53f2\uff0c\u641c\u7d22\u3001\u70b9\u6b4c\u548c\u7ad9\u5185\u64ad\u653e\u9700\u5b66\u751f\u767b\u5f55\uff1bVIP \u6b4c\u66f2\u6309\u7f51\u6613\u4e91\u6388\u6743\u64ad\u653e\u5b8c\u6574\u6216\u8bd5\u542c\u5185\u5bb9\uff0c\u8bd5\u542c\u4f1a\u660e\u786e\u6807\u6ce8\u3002")), List.of(new Item("NetEase metadata and playback resolution", "NeteaseMusicService delegates search, song details and standard-quality playback resolution to a host-only NeteaseCloudMusicApi service on port 7300. General unblock is disabled; official full-track or preview URLs are accepted according to account authorization, with freeTrialInfo exposed as a trial flag. Playback hosts remain restricted to music.126.net and upgraded to HTTPS; no audio downloading or caching is added.", "\u7f51\u6613\u4e91\u5143\u6570\u636e\u4e0e\u64ad\u653e\u89e3\u6790", "NeteaseMusicService \u5c06\u641c\u7d22\u3001\u6b4c\u66f2\u8be6\u60c5\u548c\u6807\u51c6\u97f3\u8d28\u64ad\u653e\u89e3\u6790\u59d4\u6258\u7ed9\u4ec5\u76d1\u542c\u672c\u673a 7300 \u7aef\u53e3\u7684 NeteaseCloudMusicApi\uff1b\u5173\u95ed\u901a\u7528\u89e3\u9501\uff0c\u6309\u8d26\u53f7\u6388\u6743\u63a5\u53d7\u5b98\u65b9\u5b8c\u6574\u6216\u8bd5\u542c\u5730\u5740\uff0c\u5e76\u5c06 freeTrialInfo \u6620\u5c04\u4e3a\u8bd5\u542c\u6807\u8bc6\u3002\u64ad\u653e\u57df\u540d\u4ecd\u4ec5\u9650 music.126.net \u5e76\u5347\u7ea7\u4e3a HTTPS\uff0c\u4e0d\u65b0\u589e\u97f3\u9891\u4e0b\u8f7d\u6216\u7f13\u5b58\u3002"), new Item("Server-verified track identity", "Submissions carry a NetEase song ID. The server reloads the authoritative title, artists, cover and duration before inserting netease_song_id, cover_url and duration_ms, so clients cannot attach arbitrary cover URLs or mismatched metadata.", "\u670d\u52a1\u7aef\u6838\u9a8c\u6b4c\u66f2\u8eab\u4efd", "\u70b9\u6b4c\u63d0\u4ea4\u643a\u5e26\u7f51\u6613\u4e91\u6b4c\u66f2 ID\uff0c\u670d\u52a1\u7aef\u91cd\u65b0\u8bfb\u53d6\u6743\u5a01\u6807\u9898\u3001\u6b4c\u624b\u3001\u5c01\u9762\u548c\u65f6\u957f\u540e\u5199\u5165 netease_song_id\u3001cover_url\u3001duration_ms\uff0c\u9632\u6b62\u4efb\u610f\u5c01\u9762\u5730\u5740\u6216\u4e0d\u5339\u914d\u5143\u6570\u636e\u3002"), new Item("Authenticated music endpoints and global player", "Search, lyrics, play-url and NetEase account endpoints require a student session. The body-level fixed dock survives service navigation and adds time-synchronized LRC lyrics with optional translations and click-to-seek. Official QR login stores only sanitized account cookies in the server-side session, sends no credential to the browser and uses per-student authorization for playback. Signing out stops playback; leaving Melody does not.", "\u8ba4\u8bc1\u97f3\u4e50\u63a5\u53e3\u4e0e\u5168\u5c40\u64ad\u653e\u5668", "\u641c\u7d22\u3001\u6b4c\u8bcd\u3001\u64ad\u653e\u5730\u5740\u53ca\u7f51\u6613\u4e91\u8d26\u53f7\u63a5\u53e3\u5747\u8981\u6c42\u5b66\u751f\u4f1a\u8bdd\uff1b\u6302\u8f7d\u4e8e body \u7684\u56fa\u5b9a\u64ad\u653e\u5668\u8de8\u670d\u52a1\u4fdd\u6301\uff0c\u652f\u6301 LRC \u540c\u6b65\u6b4c\u8bcd\u3001\u53ef\u9009\u7ffb\u8bd1\u53ca\u70b9\u51fb\u8df3\u8f6c\u3002\u5b98\u65b9\u626b\u7801\u767b\u5f55\u4ec5\u5728\u670d\u52a1\u7aef\u4f1a\u8bdd\u4fdd\u5b58\u767d\u540d\u5355\u8d26\u53f7 Cookie\uff0c\u4e0d\u5411\u6d4f\u89c8\u5668\u4e0b\u53d1\u51ed\u8bc1\uff0c\u5e76\u6309\u5b66\u751f\u8d26\u53f7\u6388\u6743\u64ad\u653e\uff1b\u9000\u51fa\u5b66\u751f\u767b\u5f55\u505c\u6b62\u64ad\u653e\uff0c\u79bb\u5f00\u70b9\u6b4c\u53f0\u4e0d\u518d\u505c\u6b62\u3002")));
+    }
+
+    public record Release(String version, LocalDate releaseDate, List<Item> items, List<Item> technicalItems) {
+        public PublicRelease publicView() {
+            return new PublicRelease(this.version, this.releaseDate, this.items);
+        }
+    }
+
+    public record PublicRelease(String version, LocalDate releaseDate, List<Item> items) {
+    }
+
+    public record Item(String titleEn, String descriptionEn, String titleZh, String descriptionZh) {
+    }
+}

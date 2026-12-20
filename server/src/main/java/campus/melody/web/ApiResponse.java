@@ -1,3 +1,6 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
 package campus.melody.web;
 
 import java.util.LinkedHashMap;
@@ -8,7 +11,7 @@ public final class ApiResponse {
     }
 
     public static Map<String, Object> ok(Object data) {
-        Map<String, Object> body = new LinkedHashMap<>();
+        LinkedHashMap<String, Object> body = new LinkedHashMap<String, Object>();
         body.put("success", true);
         body.put("data", data);
         return body;

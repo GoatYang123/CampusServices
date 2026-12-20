@@ -89,13 +89,30 @@ function cell(text, className = "") {
     return td;
 }
 
-function actionButton(label, className, handler) {
+function actionButton(label, className, handler, chineseLabel = "") {
     const button = document.createElement("button");
     button.type = "button";
     button.className = `table-button ${className || ""}`.trim();
     button.textContent = label;
+    if (chineseLabel) {
+        button.dataset.zh = chineseLabel;
+        button.setAttribute("aria-label", `${label} / ${chineseLabel}`);
+    }
     button.addEventListener("click", () => handler(button));
     return button;
+}
+
+function studentAccessCell(english, chinese, granted) {
+    const td = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = `access-badge${granted ? " granted" : ""}`;
+    const primary = document.createElement("span");
+    primary.textContent = english;
+    const secondary = document.createElement("small");
+    secondary.textContent = chinese;
+    badge.append(primary, secondary);
+    td.append(badge);
+    return td;
 }
 
 function statusElement(song) {
@@ -214,7 +231,7 @@ function renderStudents() {
     if (!filtered.length) {
         const row = document.createElement("tr");
         const empty = cell("No matching students / 没有匹配的学生");
-        empty.colSpan = 3;
+        empty.colSpan = 4;
         empty.className = "table-empty";
         row.append(empty);
         tbody.append(row);
@@ -227,12 +244,21 @@ function renderStudents() {
         const strong = document.createElement("strong");
         strong.textContent = name;
         nameCell.append(strong);
-        const access = cell(student.forumModerator ? "Student moderator / 学生审核员" : "Student / 普通学生");
+        const access = studentAccessCell(
+            student.forumModerator ? "Student moderator" : "Student",
+            student.forumModerator ? "学生审核员" : "普通学生",
+            student.forumModerator
+        );
+        const videoAccess = studentAccessCell(
+            student.videoUploader ? "Allowed" : "Not allowed",
+            student.videoUploader ? "已授权" : "未授权",
+            student.videoUploader
+        );
         const actions = document.createElement("td");
         const actionGroup = document.createElement("div");
-        actionGroup.className = "table-actions";
+        actionGroup.className = "table-actions student-actions";
         actionGroup.append(actionButton(
-            student.forumModerator ? "Revoke moderator / 收回审核权限" : "Make moderator / 授予审核权限",
+            student.forumModerator ? "Revoke moderator" : "Make moderator",
             student.forumModerator ? "danger" : "approve",
             async (button) => {
                 button.disabled = true;
@@ -244,8 +270,22 @@ function renderStudents() {
                     toast(student.forumModerator ? "Moderator permission revoked / 已收回审核员权限" : "Student moderator added / 已授予学生审核员权限");
                     await loadStudents();
                 } catch (error) { handleError(error); } finally { button.disabled = false; }
-            }));
-        actionGroup.append(actionButton("Remove / 删除", "danger", async (button) => {
+            }, student.forumModerator ? "收回审核权限" : "授予审核权限"));
+        actionGroup.append(actionButton(
+            student.videoUploader ? "Revoke video" : "Allow video",
+            student.videoUploader ? "danger" : "approve",
+            async (button) => {
+                button.disabled = true;
+                try {
+                    await api("/api/admin/students/video-uploader", {
+                        method: "PATCH",
+                        body: JSON.stringify({ name, enabled: !student.videoUploader })
+                    });
+                    toast(student.videoUploader ? "Video permission revoked / 已收回视频发布权限" : "Video upload allowed / 已授权发布视频");
+                    await loadStudents();
+                } catch (error) { handleError(error); } finally { button.disabled = false; }
+            }, student.videoUploader ? "收回视频权限" : "授权发布视频"));
+        actionGroup.append(actionButton("Remove", "danger", async (button) => {
             if (!window.confirm(`Remove ${name} from the roster? They will no longer be able to sign in.\n确定从名单中删除 ${name} 吗？删除后该学生将无法登录。`)) return;
             button.disabled = true;
             try {
@@ -253,9 +293,9 @@ function renderStudents() {
                 toast("Student removed / 学生已删除");
                 await Promise.all([loadStudents(), loadSummary()]);
             } catch (error) { handleError(error); } finally { button.disabled = false; }
-        }));
+        }, "删除"));
         actions.append(actionGroup);
-        row.append(nameCell, access, actions);
+        row.append(nameCell, access, videoAccess, actions);
         tbody.append(row);
     });
 }
@@ -303,6 +343,119 @@ async function loadLogs() {
         });
     } catch (error) { handleError(error); }
 }
+
+function addUpdateItemEditor(technical = false) {
+    const container = $(technical ? "#technical-update-items-editor" : "#update-items-editor");
+    const editor = document.createElement("div");
+    editor.className = "update-item-editor";
+    editor.innerHTML = `
+        <div class="form-two-columns"><div><label>English title</label><input class="update-title-en" maxlength="120" required></div><div><label>中文标题</label><input class="update-title-zh" maxlength="120" required></div></div>
+        <div class="form-two-columns"><div><label>English description</label><textarea class="update-description-en" rows="3" maxlength="2000" required></textarea></div><div><label>中文说明</label><textarea class="update-description-zh" rows="3" maxlength="2000" required></textarea></div></div>
+        <button class="table-button danger remove-update-item" type="button">Remove / 删除此条</button>`;
+    editor.querySelector(".remove-update-item").addEventListener("click", () => {
+        const all = container.querySelectorAll(".update-item-editor");
+        if (all.length === 1) {
+            toast(technical ? "Keep at least one technical entry / 至少保留一条技术日志" : "Keep at least one user note / 至少保留一条用户说明", true);
+            return;
+        }
+        editor.remove();
+    });
+    container.append(editor);
+}
+
+function collectUpdateItems(technical = false) {
+    const container = $(technical ? "#technical-update-items-editor" : "#update-items-editor");
+    return [...container.querySelectorAll(".update-item-editor")].map((editor) => ({
+        titleEn: editor.querySelector(".update-title-en").value.trim(),
+        descriptionEn: editor.querySelector(".update-description-en").value.trim(),
+        titleZh: editor.querySelector(".update-title-zh").value.trim(),
+        descriptionZh: editor.querySelector(".update-description-zh").value.trim()
+    }));
+}
+
+function appendUpdateItems(article, items, technical = false) {
+    const section = document.createElement("section");
+    section.className = `admin-update-section${technical ? " technical" : ""}`;
+    const heading = document.createElement("h3");
+    heading.textContent = technical ? "Technical release log / 专业技术日志" : "User-facing notes / 用户更新说明";
+    section.append(heading);
+    if (!Array.isArray(items) || !items.length) {
+        const empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = "No separate technical entry was recorded for this legacy version. / 此历史版本未单独记录技术日志。";
+        section.append(empty);
+    } else {
+        items.forEach((item) => {
+            const row = document.createElement("div");
+            row.className = "admin-update-item";
+            const english = document.createElement("p");
+            english.textContent = `${item.titleEn}: ${item.descriptionEn}`;
+            const chinese = document.createElement("small");
+            chinese.textContent = `${item.titleZh}：${item.descriptionZh}`;
+            row.append(english, chinese);
+            section.append(row);
+        });
+    }
+    article.append(section);
+}
+
+async function loadUpdates() {
+    try {
+        const releases = await api("/api/admin/updates");
+        const list = $("#admin-update-list");
+        list.replaceChildren();
+        releases.forEach((release, releaseIndex) => {
+            const article = document.createElement("article");
+            article.className = "card admin-update-release";
+            const heading = document.createElement("div");
+            heading.className = "admin-update-heading";
+            const title = document.createElement("strong");
+            title.textContent = `${releaseIndex === 0 ? "Latest · " : ""}Version ${release.version}`;
+            const date = document.createElement("time");
+            date.dateTime = release.releaseDate;
+            date.textContent = release.releaseDate;
+            heading.append(title, date);
+            article.append(heading);
+            appendUpdateItems(article, release.items);
+            appendUpdateItems(article, release.technicalItems, true);
+            list.append(article);
+        });
+    } catch (error) { handleError(error); }
+}
+
+$("#refresh-updates").addEventListener("click", loadUpdates);
+$("#add-update-item").addEventListener("click", () => addUpdateItemEditor());
+$("#add-technical-update-item").addEventListener("click", () => addUpdateItemEditor(true));
+$("#update-release-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("button[type=submit]");
+    button.disabled = true;
+    $("#update-release-message").textContent = "";
+    try {
+        const release = await api("/api/admin/updates", {
+            method: "POST",
+            body: JSON.stringify({
+                version: $("#update-release-version").value.trim(),
+                releaseDate: $("#update-release-date").value,
+                items: collectUpdateItems(),
+                technicalItems: collectUpdateItems(true)
+            })
+        });
+        form.reset();
+        $("#update-items-editor").replaceChildren();
+        $("#technical-update-items-editor").replaceChildren();
+        addUpdateItemEditor();
+        addUpdateItemEditor(true);
+        $("#update-release-date").value = new Date().toISOString().slice(0, 10);
+        $("#update-release-message").textContent = `Version ${release.version} published with separate user and technical notes / 版本 ${release.version} 的用户说明与技术日志已分别发布`;
+        await loadUpdates();
+        toast("Release published / 更新记录已发布");
+    } catch (error) {
+        $("#update-release-message").textContent = error.message;
+        handleError(error);
+    } finally { button.disabled = false; }
+});
 
 $("#admin-login-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -389,6 +542,7 @@ $$('[data-admin-panel]').forEach((tab) => tab.addEventListener("click", () => {
     });
     $$(".admin-panel").forEach((panel) => panel.classList.toggle("hidden", panel.id !== `admin-panel-${adminState.panel}`));
     if (adminState.panel === "logs") loadLogs();
+    if (adminState.panel === "updates") loadUpdates();
     if (adminState.panel === "settings") loadSettings();
     if (adminState.panel === "students") loadStudents();
     if (adminState.panel === "songs") loadSongs();
@@ -418,6 +572,10 @@ $("#settings-form").addEventListener("submit", async (event) => {
         toast("Settings saved / 系统设置已保存");
     } catch (error) { handleError(error); } finally { button.disabled = false; }
 });
+
+addUpdateItemEditor();
+addUpdateItemEditor(true);
+$("#update-release-date").value = new Date().toISOString().slice(0, 10);
 
 (async function initialize() {
     try {

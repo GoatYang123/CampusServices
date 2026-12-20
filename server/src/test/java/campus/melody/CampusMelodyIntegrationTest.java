@@ -258,13 +258,17 @@ class CampusMelodyIntegrationTest {
     @Test
     void everyPageUsesUnifiedCampusServiceIdentityAndNavigation() throws Exception {
         for (String path : List.of("/index.html", "/gpa.html", "/admin.html")) {
-            List<String> navigationLabels = List.of("Forum", "Melody", "GPA", "Guidelines", "Station", "Updates");
+            List<String> navigationLabels = switch (path) {
+                case "/index.html" -> List.of("Forum", "Melody", "GPA", "Updates");
+                case "/gpa.html" -> List.of("Forum", "Melody", "GPA", "Song guide", "Updates");
+                default -> List.of("Forum", "Melody", "GPA", "Song guide", "Station", "Updates");
+            };
             String html = mvc.perform(get(path))
                     .andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", "no-cache, must-revalidate"))
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             assertThat(html).contains("HBIC校园服务", "HBIC Campus Services",
-                            "<footer class=\"site-footer\">", "京ICP备2026088999号", "1.3.1.1217")
+                            "<footer class=\"site-footer\">", "京ICP备2026088999号", "1.3.3.1220")
                     .doesNotContain("HBIC校园点歌网站");
 
             int navigationStart = html.indexOf("<nav class=\"header-actions\"");
@@ -292,11 +296,11 @@ class CampusMelodyIntegrationTest {
         assertThat(home).contains("Your campus.", "Made simple.", "CAMPUS SERVICES", "Every voice, connected.",
                         "id=\"forum-view\"", "id=\"post-form\"", "id=\"melody-view\"", "id=\"updates-dialog\"",
                         "id=\"forum-moderation-link\"", "id=\"moderation-dialog\"", "id=\"moderation-list\"",
-                        "1.3.1.1217", "京ICP备2026088999号")
+                        "1.3.3.1220", "京ICP备2026088999号")
                 .doesNotContain("Your song.", "Your story.", "Share a melody.");
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.siteVersion").value("1.3.1.1217"));
+                .andExpect(jsonPath("$.data.siteVersion").value("1.3.3.1220"));
     }
 
     @Test
@@ -403,13 +407,12 @@ class CampusMelodyIntegrationTest {
     @Test
     void forumSupportsPersistentPostsLikesCommentsAndReposts() throws Exception {
         mvc.perform(get("/api/forum/posts"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isOk());
 
         Login author = login("张三");
-        MvcResult created = mvc.perform(post("/api/forum/posts").session(author.session)
-                        .header("X-CSRF-Token", author.csrf)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(java.util.Map.of("content", "Welcome to the HBIC Forum! <b>Plain text</b>"))))
+        MvcResult created = mvc.perform(multipart("/api/forum/posts").param("content", "Welcome to the HBIC Forum! <b>Plain text</b>")
+                        .session(author.session)
+                        .header("X-CSRF-Token", author.csrf))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.authorName").value("张三"))
                 .andExpect(jsonPath("$.data.content").value("Welcome to the HBIC Forum! <b>Plain text</b>"))
@@ -462,10 +465,9 @@ class CampusMelodyIntegrationTest {
         when(forumAiModerator.moderate(anyString())).thenReturn(new ForumAiModerator.Decision(
                 ForumAiModerator.DecisionType.REVIEW, "Needs human context / 需要人工判断", 0.42, "deepseek-flash"));
         Login author = login("张三");
-        MvcResult created = mvc.perform(post("/api/forum/posts").session(author.session)
-                        .header("X-CSRF-Token", author.csrf)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(java.util.Map.of("content", "A post needing context"))))
+        MvcResult created = mvc.perform(multipart("/api/forum/posts").param("content", "A post needing context")
+                        .session(author.session)
+                        .header("X-CSRF-Token", author.csrf))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.moderationStatus").value("PENDING_REVIEW"))
                 .andExpect(jsonPath("$.data.moderationReason").value("Needs human context / 需要人工判断"))
@@ -535,10 +537,9 @@ class CampusMelodyIntegrationTest {
         when(forumAiModerator.moderate(anyString())).thenReturn(new ForumAiModerator.Decision(
                 ForumAiModerator.DecisionType.REJECT, "Clear rule violation / 明确违反规则", 0.98, "deepseek-flash"));
         Login author = login("张三");
-        MvcResult created = mvc.perform(post("/api/forum/posts").session(author.session)
-                        .header("X-CSRF-Token", author.csrf)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(java.util.Map.of("content", "Rejected test post"))))
+        MvcResult created = mvc.perform(multipart("/api/forum/posts").param("content", "Rejected test post")
+                        .session(author.session)
+                        .header("X-CSRF-Token", author.csrf))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.moderationStatus").value("REJECTED"))
                 .andReturn();
@@ -554,9 +555,8 @@ class CampusMelodyIntegrationTest {
     @Test
     void forumValidatesContentAndRejectsUnknownPosts() throws Exception {
         Login login = login("张三");
-        mvc.perform(post("/api/forum/posts").session(login.session)
-                        .header("X-CSRF-Token", login.csrf)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"  \"}"))
+        mvc.perform(multipart("/api/forum/posts").param("content", "  ").session(login.session)
+                        .header("X-CSRF-Token", login.csrf))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/api/forum/posts/{id}/comments", 999999).session(login.session)
                         .header("X-CSRF-Token", login.csrf)
@@ -565,7 +565,7 @@ class CampusMelodyIntegrationTest {
         mvc.perform(post("/api/forum/posts/{id}/like", 999999).session(login.session)
                         .header("X-CSRF-Token", login.csrf))
                 .andExpect(status().isNotFound());
-        mvc.perform(post("/api/forum/posts").session(login.session).contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"No CSRF\"}"))
+        mvc.perform(multipart("/api/forum/posts").param("content", "No CSRF").session(login.session))
                 .andExpect(status().isForbidden());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM forum_posts", Long.class)).isZero();
     }
@@ -686,7 +686,7 @@ class CampusMelodyIntegrationTest {
                     ready.countDown();
                     start.await(5, TimeUnit.SECONDS);
                     try {
-                        songService.submit("same-student-hash", "张三", "同一学生并发点歌", "歌手", "测试");
+                        songService.submit("same-student-hash", "张三", "同一学生并发点歌", "歌手", "测试", null);
                         return "created";
                     } catch (BusinessException ex) {
                         return ex.getMessage();

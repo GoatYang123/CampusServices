@@ -1,40 +1,52 @@
+/*
+ * Decompiled with CFR 0.152.
+ *
+ * Could not load the following classes:
+ *  jakarta.servlet.http.HttpSession
+ *  jakarta.servlet.http.HttpSessionEvent
+ *  jakarta.servlet.http.HttpSessionListener
+ *  org.springframework.stereotype.Component
+ */
 package campus.melody.service;
 
 import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.HttpSessionEvent;
 import jakarta.servlet.http.HttpSessionListener;
-import org.springframework.stereotype.Component;
-
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Component;
 
-/** 每个账号仅保留最新会话，旧会话在新账号登录成功时立即失效。 */
 @Component
-public class LoginSessionService implements HttpSessionListener {
-    private final Map<String, HttpSession> activeSessions = new ConcurrentHashMap<>();
-    private final Map<String, String> accountBySessionId = new ConcurrentHashMap<>();
+public class LoginSessionService
+implements HttpSessionListener {
+    private final Map<String, HttpSession> activeSessions = new ConcurrentHashMap<String, HttpSession>();
+    private final Map<String, String> accountBySessionId = new ConcurrentHashMap<String, String>();
 
+    /*
+     * WARNING - Removed try catching itself - possible behaviour change.
+     */
     public void replace(String accountKey, HttpSession session) {
         HttpSession previous;
-        synchronized (this) {
-            previous = activeSessions.put(accountKey, session);
-            accountBySessionId.put(session.getId(), accountKey);
+        LoginSessionService loginSessionService = this;
+        synchronized (loginSessionService) {
+            previous = this.activeSessions.put(accountKey, session);
+            this.accountBySessionId.put(session.getId(), accountKey);
         }
         if (previous != null && !previous.getId().equals(session.getId())) {
             try {
                 previous.invalidate();
-            } catch (IllegalStateException ignored) {
-                // 旧会话已过期或被注销，不影响新会话登录。
+            }
+            catch (IllegalStateException illegalStateException) {
+                // empty catch block
             }
         }
     }
 
-    @Override
     public void sessionDestroyed(HttpSessionEvent event) {
         HttpSession session = event.getSession();
-        String accountKey = accountBySessionId.remove(session.getId());
+        String accountKey = this.accountBySessionId.remove(session.getId());
         if (accountKey != null) {
-            activeSessions.remove(accountKey, session);
+            this.activeSessions.remove(accountKey, session);
         }
     }
 }
