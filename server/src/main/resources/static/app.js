@@ -71,6 +71,7 @@ function switchAuthPanel(panel) {
     const registering = panel === "register";
     $("#login-panel").classList.toggle("hidden", registering);
     $("#register-panel").classList.toggle("hidden", !registering);
+    CampusMotion.view($(registering ? "#register-panel" : "#login-panel"), registering ? 1 : -1);
     $("#login-tab").classList.toggle("active", !registering);
     $("#register-tab").classList.toggle("active", registering);
     $("#login-tab").setAttribute("aria-selected", String(!registering));
@@ -207,6 +208,8 @@ async function showApp(session) {
 
 function switchService(service) {
     const active = ["forum", "melody", "gpa"].includes(service) ? service : "forum";
+    const serviceOrder = { forum: 0, melody: 1, gpa: 2 };
+    const direction = serviceOrder[active] >= serviceOrder[state.activeService] ? 1 : -1;
     const forum = active === "forum";
     const melody = active === "melody";
     const gpa = active === "gpa";
@@ -214,6 +217,7 @@ function switchService(service) {
     $("#forum-view").classList.toggle("hidden", !forum);
     $("#melody-view").classList.toggle("hidden", !melody);
     $("#gpa-view").classList.toggle("hidden", !gpa);
+    CampusMotion.view($(`#${active}-view`), direction);
     $(".welcome-row").classList.toggle("hidden", gpa);
     $("#rules-button").classList.toggle("hidden", !melody);
     if (!melody && $("#rules-dialog").open) $("#rules-dialog").close();
@@ -342,7 +346,7 @@ function readSeenUpdates() {
 }
 
 function currentSiteVersion() {
-    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.3.1220";
+    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.4.1222";
 }
 
 function markCurrentUpdateSeen() {
@@ -937,6 +941,7 @@ async function loadSongs(kind) {
             return;
         }
         songs.forEach((song, index) => list.append(songElement(song, played, index)));
+        CampusMotion.list(list.children);
     } catch (error) {
         handleError(error);
     }
@@ -950,6 +955,7 @@ function switchPanel(panel) {
         tab.setAttribute("aria-selected", String(active));
     });
     $$(".tab-panel").forEach((element) => element.classList.toggle("hidden", element.id !== `panel-${panel}`));
+    CampusMotion.view($(`#panel-${panel}`));
     if (panel === "pending" || panel === "played") {
         loadSongs(panel);
         loadSettings().catch(handleError);
@@ -1295,7 +1301,10 @@ async function loadForum() {
         const posts = await api("/api/forum/posts");
         feed.replaceChildren();
         if (!posts.length) feed.append(emptyForum());
-        else posts.forEach((post) => feed.append(forumPostElement(post)));
+        else {
+            posts.forEach((post) => feed.append(forumPostElement(post)));
+            CampusMotion.list(feed.children);
+        }
         state.forumLoaded = true;
     } catch (error) {
         if (!state.forumLoaded) feed.replaceChildren(emptyForum("Posts could not be loaded / 帖子暂时无法加载"));

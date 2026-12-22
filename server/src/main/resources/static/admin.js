@@ -541,6 +541,7 @@ $$('[data-admin-panel]').forEach((tab) => tab.addEventListener("click", () => {
         item.setAttribute("aria-selected", String(item === tab));
     });
     $$(".admin-panel").forEach((panel) => panel.classList.toggle("hidden", panel.id !== `admin-panel-${adminState.panel}`));
+    CampusMotion.view($(`#admin-panel-${adminState.panel}`));
     if (adminState.panel === "logs") loadLogs();
     if (adminState.panel === "updates") loadUpdates();
     if (adminState.panel === "settings") loadSettings();

@@ -696,3 +696,44 @@ body:has(.music-player:not(.hidden)) .site-footer { padding-bottom: 160px; }
     .ambient-background { transition: none; }
 }
 
+/* Unified micro-interactions: only transform and opacity, never layout. */
+@keyframes motion-view-in { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes motion-view-back { from { opacity: 0; transform: translateY(-6px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes motion-list-in { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes motion-dialog-in { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes motion-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes motion-ripple-in { from { opacity: .16; transform: scale(0); } to { opacity: 0; transform: scale(1); } }
+
+.motion-page-enter, .login-card, .welcome-row, .gpa-hero, .admin-login { animation: motion-view-in .28s ease-out both; }
+.motion-view-enter { animation: motion-view-in .26s ease-out both; }
+.motion-view-enter-back { animation: motion-view-back .24s ease-out both; }
+.motion-list-item { animation: motion-list-in .24s ease-out both; }
+dialog[open] { animation: motion-dialog-in .24s ease-out both; }
+dialog[open]::backdrop { animation: motion-backdrop-in .2s ease-out both; }
+
+.primary-button, .secondary-button, .text-button, .icon-button, .tab, .auth-tab,
+.forum-action, .table-button, .vote-button, .song-play-button, .music-player-toggle,
+.music-player-close, .music-netease-account, .music-lyric-line, .netease-result,
+.header-login-button, .header-profile, .welcome-guide-button {
+    position: relative;
+    overflow: hidden;
+    transition: transform .18s ease-out, color .18s ease-out, background .18s ease-out, border-color .18s ease-out, box-shadow .18s ease-out;
+}
+.primary-button:active:not(:disabled), .secondary-button:active:not(:disabled), .text-button:active:not(:disabled),
+.icon-button:active:not(:disabled), .tab:active:not(:disabled), .auth-tab:active:not(:disabled),
+.forum-action:active:not(:disabled), .table-button:active:not(:disabled), .vote-button:active:not(:disabled),
+.song-play-button:active:not(:disabled), .music-player-toggle:active:not(:disabled),
+.music-player-close:active:not(:disabled), .music-netease-account:active:not(:disabled),
+.music-lyric-line:active:not(:disabled), .netease-result:active:not(:disabled),
+.header-login-button:active:not(:disabled), .header-profile:active:not(:disabled), .welcome-guide-button:active:not(:disabled) {
+    transform: scale(.97);
+}
+.motion-ripple { position: absolute; z-index: 0; border-radius: 50%; background: currentColor; pointer-events: none; animation: motion-ripple-in .28s ease-out forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+    .motion-page-enter, .motion-view-enter, .motion-view-enter-back, .motion-list-item,
+    .login-card, .welcome-row, .gpa-hero, .admin-login, dialog[open], dialog[open]::backdrop {
+        animation: none !important;
+    }
+    .motion-ripple { display: none !important; }
+}

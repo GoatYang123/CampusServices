@@ -248,6 +248,22 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
+    void motionAssetsAndReleaseAreAvailableAcrossTheSite() throws Exception {
+        for (String path : List.of("/index.html", "/gpa.html", "/admin.html")) {
+            String html = mvc.perform(get(path)).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(html).contains("motion.js?v=1.3.4.1222");
+        }
+        String css = mvc.perform(get("/styles.css")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(css).contains("motion-ripple", "motion-view-enter", "prefers-reduced-motion");
+        mvc.perform(get("/api/updates/latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.version").value("1.3.4.1222"))
+                .andExpect(jsonPath("$.data.items[0].titleEn").value("Buttons that respond"));
+    }
+
+    @Test
     void wechatOwnerVerificationFileIsServedFromTheSiteRoot() throws Exception {
         mvc.perform(get("/70aa8318a5e365d7ac6d7c6175cd946d.txt"))
                 .andExpect(status().isOk())
@@ -268,7 +284,7 @@ class CampusMelodyIntegrationTest {
                     .andExpect(header().string("Cache-Control", "no-cache, must-revalidate"))
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             assertThat(html).contains("HBIC校园服务", "HBIC Campus Services",
-                            "<footer class=\"site-footer\">", "京ICP备2026088999号", "1.3.3.1220")
+                            "<footer class=\"site-footer\">", "京ICP备2026088999号", "1.3.4.1222")
                     .doesNotContain("HBIC校园点歌网站");
 
             int navigationStart = html.indexOf("<nav class=\"header-actions\"");
@@ -296,11 +312,11 @@ class CampusMelodyIntegrationTest {
         assertThat(home).contains("Your campus.", "Made simple.", "CAMPUS SERVICES", "Every voice, connected.",
                         "id=\"forum-view\"", "id=\"post-form\"", "id=\"melody-view\"", "id=\"updates-dialog\"",
                         "id=\"forum-moderation-link\"", "id=\"moderation-dialog\"", "id=\"moderation-list\"",
-                        "1.3.3.1220", "京ICP备2026088999号")
+                        "1.3.4.1222", "京ICP备2026088999号")
                 .doesNotContain("Your song.", "Your story.", "Share a melody.");
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.siteVersion").value("1.3.3.1220"));
+                .andExpect(jsonPath("$.data.siteVersion").value("1.3.4.1222"));
     }
 
     @Test
