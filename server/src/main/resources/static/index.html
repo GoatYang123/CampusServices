@@ -35,6 +35,7 @@
                 <span class="avatar" id="header-avatar">S</span><span id="header-user"></span>
             </button>
             <div class="account-menu hidden" id="account-menu" role="menu" aria-label="Account actions / 用户操作">
+                <button id="account-profile-button" type="button" role="menuitem">Personal info <span class="button-zh">个人信息</span></button>
                 <button id="account-avatar-button" type="button" role="menuitem">Change avatar <span class="button-zh">更换头像</span></button>
                 <button id="logout-button" type="button" role="menuitem">Sign out <span class="button-zh">退出登录</span></button>
             </div>
@@ -443,6 +444,22 @@
         <p class="field-hint">JPG, PNG, GIF or WebP. Maximum size: 1M. / 支持 JPG、PNG、GIF、WebP，大小不能超过 1M。</p>
         <button id="save-avatar" class="primary-button full-width" type="submit"><span>Save avatar <span class="button-zh">保存头像</span></span><span aria-hidden="true">→</span></button>
         <p id="avatar-error" class="form-error" role="alert"></p>
+    </form>
+</dialog>
+<dialog id="profile-dialog" class="rules-dialog profile-dialog" aria-labelledby="profile-title">
+    <button id="close-profile" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
+    <p class="eyebrow">PERSONAL INFORMATION · 个人信息</p>
+    <h2 id="profile-title">About you.</h2>
+    <p class="section-zh">你的生日与个性签名仅本人可见。</p>
+    <div class="profile-age-line"><strong id="profile-age">—</strong><span>years old / 岁</span></div>
+    <form id="profile-form" class="stack-form">
+        <label for="profile-birth-date">Birth date <span class="label-zh">生日</span></label>
+        <input id="profile-birth-date" name="birthDate" type="date" min="1900-01-01">
+        <label for="profile-signature">Signature <span class="label-zh">个性签名</span></label>
+        <textarea id="profile-signature" name="signature" rows="3" maxlength="160" placeholder="Share something about yourself / 写下一句你的个性签名"></textarea>
+        <small class="profile-signature-count"><span id="profile-signature-length">0</span>/160</small>
+        <button id="save-profile" class="primary-button full-width" type="submit"><span>Save information <span class="button-zh">保存个人信息</span></span><span aria-hidden="true">→</span></button>
+        <p id="profile-error" class="form-error" role="alert"></p>
     </form>
 </dialog>
 <dialog id="moderation-dialog" class="rules-dialog moderation-dialog" aria-labelledby="moderation-title">

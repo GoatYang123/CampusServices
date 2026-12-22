@@ -30,6 +30,7 @@ import campus.melody.repository.SongRepository;
 import campus.melody.service.ForumModeratorService;
 import campus.melody.service.HashService;
 import campus.melody.service.PersistentLoginService;
+import campus.melody.service.ProfileService;
 import campus.melody.service.StudentRegistrationService;
 import campus.melody.service.StudentService;
 import campus.melody.web.ApiResponse;
@@ -46,9 +47,11 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -72,8 +75,9 @@ public class AdminController {
     private final ForumModeratorService moderators;
     private final PersistentLoginService persistentLogins;
     private final HashService hashes;
+    private final ProfileService profiles;
 
-    public AdminController(SongRepository songRepository, SettingsRepository settingsRepository, OperationLogRepository operationLogRepository, StudentService studentService, StudentRegistrationService studentRegistrationService, ForumModeratorService forumModeratorService, PersistentLoginService persistentLoginService, HashService hashService) {
+    public AdminController(SongRepository songRepository, SettingsRepository settingsRepository, OperationLogRepository operationLogRepository, StudentService studentService, StudentRegistrationService studentRegistrationService, ForumModeratorService forumModeratorService, PersistentLoginService persistentLoginService, HashService hashService, ProfileService profileService) {
         this.songs = songRepository;
         this.settings = settingsRepository;
         this.logs = operationLogRepository;
@@ -82,6 +86,7 @@ public class AdminController {
         this.moderators = forumModeratorService;
         this.persistentLogins = persistentLoginService;
         this.hashes = hashService;
+        this.profiles = profileService;
     }
 
     @GetMapping(value={"/songs"})
@@ -172,6 +177,7 @@ public class AdminController {
         this.registrations.remove(string2);
         this.moderators.revoke(string2);
         this.persistentLogins.revokeStudent(this.hashes.studentHash(string2));
+        this.profiles.remove(this.hashes.studentHash(string2));
         this.logs.add(string, "\u5220\u9664\u5b66\u751f / Removed student", string2);
         return ApiResponse.ok(Map.of("name", string2, "studentCount", this.students.count()));
     }
@@ -190,6 +196,76 @@ public class AdminController {
         ForumModeratorService.StudentForumAccess studentForumAccess = this.moderators.setVideoUploader(videoUploaderRequest.name(), videoUploaderRequest.enabled(), string);
         this.logs.add(string, videoUploaderRequest.enabled() != false ? "\u6388\u4e88\u89c6\u9891\u53d1\u5e03\u6743\u9650" : "\u6536\u56de\u89c6\u9891\u53d1\u5e03\u6743\u9650", studentForumAccess.name());
         return ApiResponse.ok(studentForumAccess);
+    }
+
+    @PostMapping("/songs/bulk")
+    public Map<String, Object> bulkSongs(@RequestBody BulkSongsRequest request, HttpSession session) {
+        String admin = AuthSupport.requireAdmin(session);
+        String action = request.action() == null ? "" : request.action().strip().toUpperCase(Locale.ROOT);
+        if (!List.of("APPROVE", "REJECT", "DELETE").contains(action)) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Unsupported bulk song action / 不支持的歌曲批量操作");
+        }
+        if (request.ids() == null || request.ids().isEmpty() || request.ids().size() > 100) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Select 1–100 songs / 请选择 1–100 首歌曲");
+        }
+        Set<Long> ids = new LinkedHashSet<>(request.ids());
+        if (ids.contains(null)) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Song IDs cannot be empty / 歌曲编号不能为空");
+        }
+        int updated = 0;
+        for (long id : ids) {
+            boolean changed = switch (action) {
+                case "APPROVE" -> songs.setReviewStatus(id, "APPROVED", admin);
+                case "REJECT" -> songs.setReviewStatus(id, "REJECTED", admin);
+                default -> songs.delete(id);
+            };
+            if (changed) updated++;
+        }
+        logs.add(admin, "批量歌曲操作 / Bulk song action", action + " · " + updated + " songs");
+        return ApiResponse.ok(Map.of("action", action, "requested", ids.size(), "updated", updated));
+    }
+
+    @PostMapping("/students/bulk")
+    public Map<String, Object> bulkStudents(@RequestBody BulkStudentsRequest request, HttpSession session) {
+        String admin = AuthSupport.requireAdmin(session);
+        String action = request.action() == null ? "" : request.action().strip().toUpperCase(Locale.ROOT);
+        if (!List.of("FORUM_GRANT", "FORUM_REVOKE", "VIDEO_GRANT", "VIDEO_REVOKE", "DELETE").contains(action)) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Unsupported bulk student action / 不支持的学生批量操作");
+        }
+        if (request.names() == null || request.names().isEmpty() || request.names().size() > 200) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Select 1–200 students / 请选择 1–200 名学生");
+        }
+        Set<String> names = new LinkedHashSet<>(request.names());
+        for (String name : names) {
+            if (name == null || students.authenticate(name).isEmpty()) {
+                throw new BusinessException(HttpStatus.NOT_FOUND,
+                        "Every selected student must be on the roster / 所有选中学生都必须在名单中");
+            }
+        }
+        if (action.equals("DELETE") && students.count() - names.size() < 1) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    "The roster must contain at least one student / 学生名单至少需要保留一人");
+        }
+        int updated = 0;
+        for (String name : names) {
+            switch (action) {
+                case "FORUM_GRANT" -> moderators.setModerator(name, true, admin);
+                case "FORUM_REVOKE" -> moderators.setModerator(name, false, admin);
+                case "VIDEO_GRANT" -> moderators.setVideoUploader(name, true, admin);
+                case "VIDEO_REVOKE" -> moderators.setVideoUploader(name, false, admin);
+                default -> {
+                    String removed = students.remove(name);
+                    registrations.remove(removed);
+                    moderators.revoke(removed);
+                    persistentLogins.revokeStudent(hashes.studentHash(removed));
+                    profiles.remove(hashes.studentHash(removed));
+                }
+            }
+            updated++;
+        }
+        logs.add(admin, "批量学生操作 / Bulk student action", action + " · " + updated + " students");
+        return ApiResponse.ok(Map.of("action", action, "requested", names.size(), "updated", updated,
+                "studentCount", students.count()));
     }
 
     @GetMapping(value={"/settings"})
@@ -243,6 +319,12 @@ public class AdminController {
     }
 
     public record VideoUploaderRequest(@NotBlank(message="Student name is required / \u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="Student names are limited to 80 characters / \u5b66\u751f\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") @NotBlank(message="Student name is required / \u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="Student names are limited to 80 characters / \u5b66\u751f\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") String name, @NotNull(message="Video permission is required / \u8bf7\u6307\u5b9a\u89c6\u9891\u53d1\u5e03\u6743\u9650") @NotNull(message="Video permission is required / \u8bf7\u6307\u5b9a\u89c6\u9891\u53d1\u5e03\u6743\u9650") Boolean enabled) {
+    }
+
+    public record BulkSongsRequest(List<Long> ids, String action) {
+    }
+
+    public record BulkStudentsRequest(List<String> names, String action) {
     }
 
     public record SettingsRequest(@NotBlank(message="Site name is required / \u7f51\u7ad9\u540d\u79f0\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=120, message="Site name is limited to 120 characters / \u7f51\u7ad9\u540d\u79f0\u6700\u591a 120 \u4e2a\u5b57\u7b26") @NotBlank(message="Site name is required / \u7f51\u7ad9\u540d\u79f0\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=120, message="Site name is limited to 120 characters / \u7f51\u7ad9\u540d\u79f0\u6700\u591a 120 \u4e2a\u5b57\u7b26") String siteName, @NotBlank(message="Site description is required / \u7f51\u7ad9\u7b80\u4ecb\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=2000, message="Site description is limited to 2000 characters / \u7f51\u7ad9\u7b80\u4ecb\u6700\u591a 2000 \u4e2a\u5b57\u7b26") @NotBlank(message="Site description is required / \u7f51\u7ad9\u7b80\u4ecb\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=2000, message="Site description is limited to 2000 characters / \u7f51\u7ad9\u7b80\u4ecb\u6700\u591a 2000 \u4e2a\u5b57\u7b26") String siteDescription, @NotBlank(message="Announcement is required / \u516c\u544a\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=5000, message="Announcement is limited to 5000 characters / \u516c\u544a\u6700\u591a 5000 \u4e2a\u5b57\u7b26") @NotBlank(message="Announcement is required / \u516c\u544a\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=5000, message="Announcement is limited to 5000 characters / \u516c\u544a\u6700\u591a 5000 \u4e2a\u5b57\u7b26") String announcement, @NotBlank(message="Rules are required / \u89c4\u5219\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=10000, message="Rules are limited to 10000 characters / \u89c4\u5219\u6700\u591a 10000 \u4e2a\u5b57\u7b26") @NotBlank(message="Rules are required / \u89c4\u5219\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=10000, message="Rules are limited to 10000 characters / \u89c4\u5219\u6700\u591a 10000 \u4e2a\u5b57\u7b26") String rules, @NotNull Boolean registrationOpen, @NotNull Boolean requestsOpen, @NotNull Boolean votesOpen) {

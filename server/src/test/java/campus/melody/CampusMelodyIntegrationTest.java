@@ -91,6 +91,7 @@ class CampusMelodyIntegrationTest {
         jdbc.update("DELETE FROM song_votes");
         jdbc.update("DELETE FROM operation_logs");
         jdbc.update("DELETE FROM song_requests");
+        jdbc.update("DELETE FROM student_profiles");
         jdbc.update("DELETE FROM student_registrations");
         jdbc.update("UPDATE app_settings SET site_name = 'HBIC校园服务', site_description = 'Campus services, all in one place.', registration_open = TRUE, requests_open = TRUE, votes_open = TRUE WHERE id = 1");
     }
@@ -253,6 +254,13 @@ class CampusMelodyIntegrationTest {
             String html = mvc.perform(get(path)).andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             assertThat(html).contains("motion.js?v=1.3.4.1222");
+            if (path.equals("/index.html")) {
+                assertThat(html).contains("id=\"account-profile-button\"", "id=\"profile-dialog\"",
+                        "id=\"profile-birth-date\"", "id=\"profile-signature\"");
+            }
+            if (path.equals("/admin.html")) {
+                assertThat(html).contains("admin-bulk.js?v=1.3.4.1222");
+            }
         }
         String css = mvc.perform(get("/styles.css")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
@@ -260,7 +268,8 @@ class CampusMelodyIntegrationTest {
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.version").value("1.3.4.1222"))
-                .andExpect(jsonPath("$.data.items[0].titleEn").value("Buttons that respond"));
+                .andExpect(jsonPath("$.data.items[0].titleEn").value("Buttons that respond"))
+                .andExpect(jsonPath("$.data.items[3].titleEn").value("Personal information, your way"));
     }
 
     @Test
@@ -317,6 +326,47 @@ class CampusMelodyIntegrationTest {
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.siteVersion").value("1.3.4.1222"));
+    }
+
+    @Test
+    void studentCanReadAndEditPrivateProfileWithCalculatedAge() throws Exception {
+        mvc.perform(get("/api/profile")).andExpect(status().isUnauthorized());
+        Login login = login("张三");
+        mvc.perform(get("/api/profile").session(login.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.age").doesNotExist())
+                .andExpect(jsonPath("$.data.birthDate").doesNotExist())
+                .andExpect(jsonPath("$.data.signature").value(""));
+        mvc.perform(patch("/api/profile").session(login.session)
+                        .header("X-CSRF-Token", login.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "birthDate", "2007-01-02", "signature", "  Campus music  "))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.age").value(19))
+                .andExpect(jsonPath("$.data.birthDate").value("2007-01-02"))
+                .andExpect(jsonPath("$.data.signature").value("Campus music"));
+        mvc.perform(get("/api/profile").session(login.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.signature").value("Campus music"));
+        mvc.perform(patch("/api/profile").session(login.session)
+                        .header("X-CSRF-Token", login.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "birthDate", "2099-01-01", "signature", "Invalid"))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/profile").session(login.session)
+                        .header("X-CSRF-Token", login.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "signature", "x".repeat(161)))))
+                .andExpect(status().isBadRequest());
+
+        Login registered = register("年龄测试", "2008-02-03");
+        mvc.perform(get("/api/profile").session(registered.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.age").value(18))
+                .andExpect(jsonPath("$.data.birthDate").value("2008-02-03"));
     }
 
     @Test
@@ -624,6 +674,75 @@ class CampusMelodyIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"songName\":\"晴天\",\"artist\":\"周杰伦\",\"message\":\"\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminCanBulkReviewSongsAndManageStudents() throws Exception {
+        Login first = login("张三");
+        Login second = login("李四");
+        long firstSong = submit(first, "批量歌曲一", "歌手一");
+        long secondSong = submit(second, "批量歌曲二", "歌手二");
+        Login admin = adminLogin();
+        mvc.perform(post("/api/admin/songs/bulk").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "action", "APPROVE", "ids", java.util.List.of(firstSong, secondSong)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.updated").value(2));
+        mvc.perform(post("/api/admin/songs/bulk").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "action", "REJECT", "ids", java.util.List.of(firstSong)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.updated").value(1));
+        mvc.perform(post("/api/admin/songs/bulk").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "action", "DELETE", "ids", java.util.List.of(firstSong)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.updated").value(1));
+
+        mvc.perform(post("/api/admin/students/bulk").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "action", "FORUM_GRANT", "names", java.util.List.of("张三", "李四")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.updated").value(2));
+        mvc.perform(get("/api/auth/session").session(first.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.forumModerator").value(true));
+        mvc.perform(post("/api/admin/students/bulk").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "action", "VIDEO_GRANT", "names", java.util.List.of("张三", "李四")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.updated").value(2));
+        mvc.perform(get("/api/auth/session").session(second.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.videoUploader").value(true));
+        mvc.perform(post("/api/admin/students/bulk").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "action", "DELETE", "names", java.util.List.of("张三", "李四")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.updated").value(2))
+                .andExpect(jsonPath("$.data.studentCount").value(4));
+        assertThat(studentService.authenticate("张三")).isEmpty();
+        assertThat(studentService.authenticate("李四")).isEmpty();
+
+        mvc.perform(post("/api/admin/students/bulk").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "action", "DELETE", "names", java.util.List.of("王五", "赵六", "陈晨", "林晓")))))
+                .andExpect(status().isBadRequest());
+        assertThat(studentService.count()).isEqualTo(4);
     }
 
     @Test

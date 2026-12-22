@@ -61,6 +61,13 @@ CREATE TABLE IF NOT EXISTS student_registrations (
     created_at TIMESTAMP NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS student_profiles (
+    student_hash VARCHAR(64) PRIMARY KEY,
+    birth_date DATE NULL,
+    signature VARCHAR(160) NOT NULL DEFAULT '',
+    updated_at TIMESTAMP NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS forum_moderators (
     student_hash VARCHAR(64) PRIMARY KEY,
     student_name VARCHAR(80) NOT NULL,

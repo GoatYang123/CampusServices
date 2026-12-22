@@ -1,100 +1,88 @@
-# 星声校园点歌系统（Java 版）
+# HBIC Campus Services / HBIC 校园服务
 
-基于你提供的 Campus Melody Link 核心使用流程，独立实现的 Java 版本。这里的“点歌”是提交**歌曲名称、歌手和留言**，不是上传音频文件。
+一个以 **Java 17 + Spring Boot** 为后端的校园综合服务平台，提供校园论坛、点歌、网易云播放与歌词、GPA 计算、学生个人资料和管理后台。
 
-包含两个可独立使用的版本：
+当前版本：**1.3.4.1222**
 
-| 版本 | 目录 | 适用场景 | 存储方式 |
-| --- | --- | --- | --- |
-| 本地 Java 程序版 | `local-java/` | 课堂演示、单机运行、课程作业 | TXT 名单 + TSV 点歌记录 |
-| 多人服务器 Web 版 | `server/` | 手机/电脑浏览器、校园局域网或公网服务器 | TXT 名单 + H2 数据库 |
+线上地址：`https://hbicdg.xin`
 
-## 一、已实现功能
+私有版本仓库：`https://github.com/GoatYang123/hbic-campus-services`
 
-### 学生端
+> 本仓库只保存源码、测试和必要配置。学生名单、数据库、上传的媒体、密钥及服务器备份均不提交。
 
-- 学生姓名登录，只有 TXT 名单内的姓名可以登录。
-- 姓名经过 NFKC 规范化后，以 SHA-256 / HMAC-SHA-256 生成哈希标识。
-- 每位学生只能提交一首歌曲；退出、重启、换浏览器仍受限制。
-- 提交歌曲名称、歌手、留言或祝福。
-- 点歌须经管理员审核通过，才会出现在公开待播清单中。
-- 查看公告、点歌规则、待播清单和播放历史。
-- 每首待播歌曲每人可投一票，再次点击可取消。
-- 公共列表对学生姓名进行脱敏展示。
-- 响应式页面，手机和电脑均可使用。
+## 1. 功能概览
 
-### 管理端
+### 学生与访客
 
-- 管理员账号密码登录。
-- 搜索、筛选点歌记录，查看完整学生姓名和留言。
-- 审核通过或拒绝点歌，标记已播放、恢复待播放、删除记录。
-- 单个添加或删除学生，并同步更新 `students.txt`。
-- 上传 UTF-8 TXT 批量添加学生，自动跳过已有及文件内重复姓名。
-- 修改公告和点歌规则。
-- 全局开放或关闭点歌、投票。
-- 查看最近 100 条操作日志。
+| 模块 | 功能 |
+| --- | --- |
+| 校园论坛 | 游客浏览；学生发帖、点赞、评论、转发；AI 审核与人工复核；审核员删除帖子 |
+| 媒体 | 图片与授权视频上传、头像、图片预览、视频 Range 播放 |
+| 校园点歌 | 网易云搜索、歌曲选择与留言、管理员审核、待播与历史、投票 |
+| 音乐播放 | 全站固定播放器、逐行歌词、歌词跳转、网易云账号二维码连接 |
+| GPA | 分项权重与成绩、目标预测、按学生保存课程 |
+| 个人信息 | 查看与编辑生日、个性签名；年龄自动计算；头像设置 |
+| 登录与安全 | Cloudflare Turnstile、学生注册、14 天持久登录、单账号最新会话 |
+| 界面 | 中英双语、响应式布局、按钮波纹与页面过渡、减少动态效果支持 |
 
-### 多人并发与数据安全
+### 管理后台
 
-- “一人一次”由数据库 `student_hash UNIQUE` 唯一约束强制执行，不依赖浏览器缓存。
-- 投票由 `(song_id, student_hash)` 联合主键防重复。
-- 使用服务端 `HttpSession`，登录时更换 Session。
-- 写操作需要 CSRF Token；Session Cookie 默认 `HttpOnly`、`SameSite=Strict`。
-- 数据库记录持久化，服务重启不会丢失。
-- 服务器版默认使用 HMAC-SHA-256 和独立密钥，避免直接枚举常见姓名哈希。
+- 歌曲审核、通过、拒绝、删除、播放状态、筛选与搜索。
+- **歌曲多选**：批量通过、拒绝、删除，每次最多 100 项。
+- 学生名单添加、删除和 TXT 批量导入，自动跳过重复姓名。
+- **学生多选**：批量授予或收回论坛审核员、视频发布权限，或批量删除，每次最多 200 人。
+- 论坛审核员管理待审帖子。
+- 网站名称、公告、规则及开放开关设置。
+- 操作日志与完整版本更新记录管理。
 
-> 注意：按需求，当前学生端只有姓名、没有密码，因此只能验证“姓名在名单内”，不能证明操作者就是该学生本人。若用于严格身份认证场景，应继续接入学校统一身份认证、微信身份或独立验证码。
+## 2. 技术结构
 
-## 二、本地 Java 程序版
+| 层 | 技术 |
+| --- | --- |
+| 后端 | Java 17、Spring Boot、Spring MVC、Jakarta Validation |
+| 数据 | Spring JDBC、H2 文件数据库、TXT 学生名单 |
+| 前端 | 原生 HTML、CSS、JavaScript，无前端框架运行时依赖 |
+| 安全 | HMAC-SHA-256、CSRF、HttpOnly Cookie、Cloudflare Turnstile |
+| AI 审核 | DeepSeek `deepseek-flash`，无法确定或不可用时转人工 |
+| 媒体 | 服务端图片处理、FFmpeg / FFprobe 视频检查与转码 |
+| 构建 | Maven Wrapper，生成独立可执行 JAR |
 
-### 环境
+主要目录：
 
-安装 JDK 17 或更高版本，无需 Maven、数据库或其他依赖。
-
-### 运行
-
-Windows：双击 `run.bat`，或在该目录执行：
-
-```bat
-run.bat
+```text
+.
+├── local-java/                 # 单机 Java CLI 演示版
+└── server/                     # 多人 Web 版
+    ├── pom.xml
+    ├── package.json            # 本地预览启动命令
+    ├── scripts/dev.mjs
+    └── src/
+        ├── main/java/campus/melody/
+        │   ├── model/          # 数据模型
+        │   ├── repository/     # JDBC 数据访问
+        │   ├── service/        # 业务、AI、媒体、音乐、资料服务
+        │   └── web/            # 控制器与过滤器
+        ├── main/resources/
+        │   ├── application.yml
+        │   ├── application.properties
+        │   ├── schema.sql
+        │   ├── data.sql
+        │   └── static/         # 页面、样式与前端脚本
+        └── test/               # 单元与集成测试
 ```
 
-macOS / Linux：
+## 3. 本地启动
 
-```bash
-chmod +x run.sh
-./run.sh
-```
+### 环境要求
 
-首次编译后进入姓名登录界面。示例名单中的 `张三`、`李四`、`王五` 等可以登录。
+- JDK 17 或更高版本。
+- 不需要预装 Maven，项目提供 `mvnw` / `mvnw.cmd`。
+- 不需要预装数据库，首次启动自动创建 H2 数据结构。
+- 视频功能需要服务器安装 FFmpeg 和 FFprobe；不处理视频时可不安装。
 
-自定义名单和数据文件：
+### 准备学生名单
 
-```bash
-java -cp out CampusMelodyCli --students=/path/students.txt --data=/path/songs.tsv
-```
-
-### 本地版功能
-
-1. 提交点歌。
-2. 查看待播清单。
-3. 查看播放历史。
-4. 修改播放状态（用于本地管理演示）。
-5. 退出学生登录。
-
-点歌记录保存在 `local-java/data/songs.tsv`，文本字段使用 Base64 包装，避免制表符和换行破坏记录。删除该文件会清空本地记录，请先备份。
-
-## 三、多人服务器 Web 版：本地启动
-
-### 1. 环境
-
-- JDK 17+。
-- 不需要预装 Maven：项目内的 `mvnw` / `mvnw.cmd` 会下载 Maven。
-- 不需要安装数据库：H2 数据库文件由程序自动创建。
-
-### 2. 修改名单
-
-编辑 `server/students.txt`，每行一个学生姓名，使用 UTF-8 编码：
+`server/students.txt` 不纳入版本仓库。本地启动前创建该文件，每行一个姓名，UTF-8 编码：
 
 ```text
 张三
@@ -102,11 +90,9 @@ java -cp out CampusMelodyCli --students=/path/students.txt --data=/path/songs.ts
 王五
 ```
 
-空行和以 `#` 开头的行会忽略。名单文件修改后，程序会在下一次访问时自动重新加载。规范化后重复的姓名应在名单中去除。
+也可以使用后台学生管理或 TXT 批量导入维护名单。
 
-也可以在管理后台的“学生管理”中直接增删学生，或上传 TXT 批量添加。批量导入会跳过已有姓名和文件内重复姓名，保留其他新姓名；单个文件最大 1 MB、最多 5,000 行。
-
-### 3. 启动
+### 启动 Web 版
 
 Windows：
 
@@ -123,164 +109,130 @@ chmod +x mvnw
 ./mvnw spring-boot:run
 ```
 
-浏览器访问：
+访问：
 
 - 学生端：`http://localhost:7100/`
-- 管理端：`http://localhost:7100/admin.html`
+- 管理后台：`http://localhost:7100/admin.html`
+- GPA 独立页面：`http://localhost:7100/gpa.html`
 
-本地默认管理员：`admin` / `admin123`。**部署到服务器前必须修改。**
+本地默认管理员为 `admin / admin123`，**部署前必须通过环境变量修改**。
 
-也可以构建可独立运行的 JAR：
+### 可选预览命令
+
+已安装 Node.js 时：
+
+```bash
+cd server
+npm run dev -- --host 0.0.0.0 --port 7100
+```
+
+该命令仍启动同一个 Java 服务，不使用 Node 替代后端。
+
+## 4. 测试
+
+Windows：
+
+```bat
+cd server
+mvnw.cmd clean test
+```
+
+macOS / Linux：
+
+```bash
+cd server
+./mvnw clean test
+```
+
+当前包含 **34 项测试**，覆盖：
+
+- 学生登录、注册、Turnstile 校验与私密配置。
+- 点歌唯一提交、投票、审核与并发约束。
+- 论坛审核、点赞、评论、转发及审核员权限。
+- 个人信息年龄计算、生日与签名编辑。
+- 歌曲与学生批量操作，以及禁止清空学生名单。
+- GPA 计算与课程持久化。
+- 页面导航、备案文件、更新日志和动画资源。
+
+构建部署包：
 
 ```bash
 ./mvnw clean package
 java -jar target/campus-melody.jar
 ```
 
-Windows 使用 `mvnw.cmd clean package`。
+## 5. 配置
 
-### 4. 可选预览启动器
+生产环境通过服务器环境变量或 `/etc/campus-melody.env` 配置。不要把真实值写入仓库。
 
-已安装 Node.js 时，可使用：
+| 变量 | 用途 |
+| --- | --- |
+| `SERVER_PORT` | 服务端口，默认 `7100` |
+| `CAMPUS_STUDENTS_FILE` | 学生名单路径，默认 `./students.txt` |
+| `CAMPUS_DATA_DIR` | H2 与媒体数据目录，默认 `./data` |
+| `CAMPUS_HASH_SECRET` | 学生哈希密钥，至少 32 字符 |
+| `CAMPUS_ADMIN_USERNAME` | 管理员账号 |
+| `CAMPUS_ADMIN_PASSWORD` | 管理员密码 |
+| `DEEPSEEK_API_KEY` | DeepSeek 私密密钥 |
+| `DEEPSEEK_MODEL` | 默认 `deepseek-flash` |
+| `DEEPSEEK_TIMEOUT_SECONDS` | AI 请求超时，默认 20 秒 |
+| `TURNSTILE_SITE_KEY` | Cloudflare Turnstile 公开 Site key |
+| `TURNSTILE_SECRET_KEY` | Turnstile 私密 Secret key |
+| `TURNSTILE_EXPECTED_HOSTNAME` | 默认 `hbicdg.xin` |
+| `TURNSTILE_VALIDATE_ACTION` | 是否校验登录／注册 action |
+| `NETEASE_API_ROOT` | 网易云 API 服务地址，默认本机 `7300` |
+| `SESSION_COOKIE_SECURE` | HTTPS 下应为 `true` |
+| `CAMPUS_MEDIA_FFMPEG_PATH` | FFmpeg 路径，默认 `ffmpeg` |
+| `CAMPUS_MEDIA_FFPROBE_PATH` | FFprobe 路径，默认 `ffprobe` |
 
-```bash
-npm run dev -- --host 0.0.0.0 --port 7100
-```
+未配置 Turnstile 时，相关组件自动隐藏；未配置 DeepSeek 时，新文本帖子直接转人工审核，不会直接公开。
 
-该命令先构建 JAR，再启动同一个 Java 服务，并非另写一套 Node 后端。
+## 6. 部署
 
-## 四、部署到服务器
+1. 执行 `./mvnw clean package`。
+2. 备份当前 JAR、`students.txt`、`data/` 和私密环境文件。
+3. 上传新的 `campus-melody.jar`，并核对 SHA-256。
+4. 配置上述环境变量，安装 FFmpeg（如需视频）。
+5. 使用 systemd 启动服务，反向代理到 `127.0.0.1:7100`。
+6. 配置 HTTPS、域名和防火墙，确认 `SESSION_COOKIE_SECURE=true`。
+7. 验证 `/api/settings/public`、`/api/updates/latest` 和主要用户流程。
 
-### 方案 A：直接部署 JAR
-
-1. 在服务器安装 JDK 17+，开放安全组/防火墙中的 TCP `7100` 端口。
-2. 上传 `server/target/campus-melody.jar` 和 `students.txt`。
-3. 准备持久化目录并设置环境变量：
-
-```bash
-mkdir -p /opt/campus-melody/data
-cp campus-melody.jar /opt/campus-melody/
-cp students.txt /opt/campus-melody/
-cd /opt/campus-melody
-
-export CAMPUS_ADMIN_USERNAME=admin
-export CAMPUS_ADMIN_PASSWORD='替换为足够长的随机密码'
-export CAMPUS_STUDENTS_FILE=/opt/campus-melody/students.txt
-export CAMPUS_DATA_DIR=/opt/campus-melody/data
-export SERVER_PORT=7100
-export SERVER_ADDRESS=0.0.0.0
-
-java -jar campus-melody.jar
-```
-
-建议使用 `systemd` 或 Supervisor 守护进程，并配置日志轮转。学生名单、数据库和 `data/hash-secret.key` 都应定期备份。
-
-### 方案 B：Docker Compose（推荐）
-
-服务器安装 Docker 与 Docker Compose 后：
+建议健康检查：
 
 ```bash
-cd server
-export CAMPUS_ADMIN_PASSWORD='替换为足够长的随机密码'
-docker compose up --build -d
+curl -fsS http://127.0.0.1:7100/api/settings/public
+curl -fsS http://127.0.0.1:7100/api/updates/latest
 ```
 
-访问 `http://服务器IP:7100/`。Compose 使用命名卷 `campus-data` 保存数据库与哈希密钥，并只读挂载 `students.txt`。
+部署时不应替换学生名单、数据库或私密环境文件。大视频上传还需同步调整 Nginx 请求体大小和读写超时。
 
-查看日志：
+## 7. 数据与隐私
 
-```bash
-docker compose logs -f
-```
+- 学生姓名使用带服务端密钥的 HMAC-SHA-256，避免直接枚举常见姓名。
+- 生日与个性签名仅本人读取和修改，年龄由服务端按 `Asia/Shanghai` 计算。
+- Turnstile Secret key、DeepSeek API key、管理员密码、哈希密钥不得提交。
+- 不提交 `students.txt`、`data/`、上传媒体、日志、临时环境文件或部署密钥。
+- 持久登录令牌只保存 SHA-256 哈希，生产 Cookie 使用 Secure、HttpOnly 与 SameSite=Lax。
+- 帖子删除为可审计的软删除；学生删除会清理注册、权限、登录令牌和个人资料。
 
-停止服务（数据卷默认保留）：
+## 8. 版本历史
 
-```bash
-docker compose down
-```
+私有仓库使用提交和标签保存各版本源码：
 
-不要使用 `docker compose down -v`，除非已经备份并确定要删除全部点歌数据。
-
-### 环境变量
-
-| 变量 | 默认值 | 用途 |
+| 标签 | 日期 | 主要内容 |
 | --- | --- | --- |
-| `SERVER_PORT` | `7100` | 服务监听端口 |
-| `SERVER_ADDRESS` | `0.0.0.0` | 监听地址，允许多机访问 |
-| `CAMPUS_STUDENTS_FILE` | `./students.txt` | UTF-8 学生名单路径 |
-| `CAMPUS_DATA_DIR` | `./data` | 数据库与自动密钥目录 |
-| `CAMPUS_ADMIN_USERNAME` | `admin` | 管理员账号 |
-| `CAMPUS_ADMIN_PASSWORD` | `admin123` | 管理员密码，生产必须修改 |
-| `CAMPUS_HASH_SECRET` | 空 | 可选，至少 32 字符的 HMAC 密钥 |
-| `SESSION_COOKIE_SECURE` | `false` | HTTPS 部署时设为 `true` |
-| `CAMPUS_DB_PASSWORD` | 空 | 嵌入式 H2 数据库密码 |
+| `v1.3.1.1217` | 2026-12-17 | Turnstile 登录保护、AI 论坛审核、学生审核员 |
+| `v1.3.3.1220` | 2026-12-20 | 媒体与头像、持久登录、网易云播放和歌词 |
+| `v1.3.4.1222` | 2026-12-22 | 按钮与页面动画、减少动态效果支持；后续追加个人信息、歌曲与学生多选操作及完整 README |
 
-未设置 `CAMPUS_HASH_SECRET` 时，程序会在数据目录自动生成随机 `hash-secret.key`。无论使用哪种方式，**密钥生成后必须保持不变并妥善备份**。更换密钥会改变所有学生哈希，使已有点歌和投票记录无法与新登录会话对应。
+后续每个发布版本均应经过完整测试，再创建对应提交与 `v<版本号>` 标签。
 
-### HTTPS 与 Nginx
+## 9. 单机 Java CLI 版
 
-`deploy/nginx.conf.example` 提供了反向代理示例：
+`local-java/` 保留课堂演示用的无依赖命令行程序：
 
-1. 将域名、证书路径改为实际值。
-2. Nginx 将 HTTPS 请求转发到 `127.0.0.1:7100`。
-3. 设置 `SESSION_COOKIE_SECURE=true` 并重启 Java 服务。
-4. 服务器防火墙只需公开 `80/443`，不要再向公网暴露 `7100`。
+- Windows：运行 `run.bat`。
+- macOS / Linux：执行 `chmod +x run.sh && ./run.sh`。
+- 仅要求 JDK 17+，名单和记录使用本地文本文件。
 
-## 五、数据与规则说明
-
-- H2 文件数据库位于 `data/campus-melody.mv.db`。
-- 当前限制是“每名学生整个数据周期内一首”，不是“每天一首”。
-- 管理员删除某条点歌后，对应唯一约束随之删除，该学生可以重新点歌。
-- 标记已播放不会释放点歌次数。
-- 当前版本适合一个 Java 服务实例同时处理多名用户；不要让多个实例同时写同一个 H2 文件。若要多实例水平扩展，应改用 MySQL/PostgreSQL，并保留现有唯一约束。
-- 备份时同时保存数据库、名单和哈希密钥；不要只备份程序 JAR。
-
-## 六、测试
-
-服务器版包含单元测试和集成测试，覆盖：
-
-- 名单外学生拒绝登录。
-- 一人仅可提交一次，退出再登录仍不可重复。
-- 投票与取消投票。
-- 学生无法访问管理接口。
-- 点歌审核前、拒绝后不公开展示，审核通过后进入待播清单。
-- TXT 批量添加、已有及文件内重复姓名跳过、异常导入不产生部分写入。
-- 写操作的 CSRF 校验。
-- 12 个线程同时用同一学生哈希提交，数据库仍只产生一条记录。
-
-执行：
-
-```bash
-./mvnw test
-```
-
-Windows：
-
-```bat
-mvnw.cmd test
-```
-
-## 七、主要目录
-
-```text
-校园点歌系统/
-├── local-java/
-│   ├── src/CampusMelodyCli.java   # 本地控制台完整程序
-│   ├── students.txt               # 本地版名单
-│   ├── run.bat / run.sh
-├── server/
-│   ├── src/main/java/campus/melody/
-│   │   ├── service/               # 登录、哈希、点歌、投票业务
-│   │   ├── repository/            # JDBC 数据访问
-│   │   └── web/                   # REST API、会话与 CSRF
-│   ├── src/main/resources/
-│   │   ├── schema.sql             # 唯一约束与数据表
-│   │   └── static/                # 学生端、后台、CSS、JS
-│   ├── src/test/                  # 自动化测试
-│   ├── Dockerfile
-│   ├── docker-compose.yml
-│   └── deploy/nginx.conf.example
-└── README.md
-```
-
-功能参考： [gwjcfls/Campus-Melody-Link](https://github.com/gwjcfls/Campus-Melody-Link)。本项目为 Java 独立实现，并非将原 PHP 项目逐行翻译。
+它与服务端 Web 版独立，不用于生产多人部署。

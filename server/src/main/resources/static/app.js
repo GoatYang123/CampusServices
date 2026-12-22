@@ -1540,6 +1540,57 @@ function openAvatarDialog() {
     if (!$("#avatar-dialog").open) $("#avatar-dialog").showModal();
 }
 
+async function openProfileDialog() {
+    if (!state.user) {
+        openAuthDialog();
+        return;
+    }
+    closeAccountMenu();
+    try {
+        const profile = await api("/api/profile");
+        $("#profile-age").textContent = profile.age == null ? "—" : profile.age;
+        $("#profile-birth-date").value = profile.birthDate || "";
+        $("#profile-signature").value = profile.signature || "";
+        $("#profile-signature-length").textContent = [...$("#profile-signature").value].length;
+        $("#profile-error").textContent = "";
+        if (!$("#profile-dialog").open) $("#profile-dialog").showModal();
+    } catch (error) {
+        handleError(error);
+    }
+}
+
+$("#account-profile-button").addEventListener("click", openProfileDialog);
+$("#close-profile").addEventListener("click", () => $("#profile-dialog").close());
+$("#profile-dialog").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+});
+$("#profile-signature").addEventListener("input", (event) => {
+    $("#profile-signature-length").textContent = [...event.target.value].length;
+});
+$("#profile-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = $("#save-profile");
+    button.disabled = true;
+    $("#profile-error").textContent = "";
+    try {
+        const profile = await api("/api/profile", {
+            method: "PATCH",
+            body: JSON.stringify({
+                birthDate: $("#profile-birth-date").value || null,
+                signature: $("#profile-signature").value.trim()
+            })
+        });
+        $("#profile-age").textContent = profile.age == null ? "—" : profile.age;
+        $("#profile-signature").value = profile.signature || "";
+        $("#profile-dialog").close();
+        toast("Personal information saved / 个人信息已保存");
+    } catch (error) {
+        $("#profile-error").textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
+});
+
 $("#header-login-button").addEventListener("click", () => openAuthDialog());
 $("#close-auth").addEventListener("click", () => $("#auth-dialog").close());
 $("#auth-dialog").addEventListener("click", (event) => {
@@ -1657,6 +1708,7 @@ $("#register-tab").addEventListener("click", () => switchAuthPanel("register"));
 const localToday = new Date();
 localToday.setMinutes(localToday.getMinutes() - localToday.getTimezoneOffset());
 $("#register-birth-date").max = localToday.toISOString().slice(0, 10);
+$("#profile-birth-date").max = localToday.toISOString().slice(0, 10);
 
 $("#login-form").addEventListener("submit", async (event) => {
     event.preventDefault();

@@ -86,7 +86,8 @@ public class UpdateLogService {
             return;
         }
         Release release2 = this.read((String)list.get(0));
-        if (release2.technicalItems() == null || release2.technicalItems().isEmpty() || "1.3.3.1220".equals(release.version())) {
+        if (release2.technicalItems() == null || release2.technicalItems().isEmpty()
+                || "1.3.3.1220".equals(release.version()) || "1.3.4.1222".equals(release.version())) {
             try {
                 this.jdbc.update("UPDATE update_logs SET payload = ? WHERE version = ?", new Object[]{this.mapper.writeValueAsString((Object)release), release.version()});
             }
@@ -154,10 +155,16 @@ public class UpdateLogService {
                 List.of(
                         new Item("Buttons that respond", "Primary actions, tabs and icon controls now have gentle press feedback and a subtle click ripple, making every interaction easier to feel.", "更灵敏的按钮反馈", "主要按钮、标签页和图标控件新增轻微按压反馈与点击波纹，让每一次操作都更加直观。"),
                         new Item("Smoother page changes", "Forum, Melody, GPA, sign-in, registration and station tabs now transition with a short, soft movement. Lists arrive in a gentle sequence.", "更平滑的页面切换", "论坛、点歌台、GPA、登录、注册和后台标签页新增简短柔和的过渡动画，列表内容也会按顺序自然进入。"),
-                        new Item("Motion that respects you", "If your device asks for reduced motion, all new transitions and click ripples are disabled automatically while every feature remains available.", "尊重你的动态效果偏好", "如果设备开启了减少动态效果，所有新增过渡和点击波纹都会自动关闭，现有功能仍可完整使用。")),
+                        new Item("Motion that respects you", "If your device asks for reduced motion, all new transitions and click ripples are disabled automatically while every feature remains available.", "尊重你的动态效果偏好", "如果设备开启了减少动态效果，所有新增过渡和点击波纹都会自动关闭，现有功能仍可完整使用。"),
+                        new Item("Personal information, your way", "Open your account menu to view and edit your age, birth date and personal signature. Your age is calculated automatically, and your information stays private to you.", "个人信息由你掌握", "在账户菜单中即可查看和编辑年龄、生日与个性签名，年龄自动计算，所有信息仅本人可见。"),
+                        new Item("Faster administration with multi-select", "Select multiple songs to approve, reject or delete together. Select multiple students to grant or revoke forum and video permissions, or remove them together.", "多选让管理更高效", "可批量通过、拒绝或删除歌曲，也可批量授予或收回学生的论坛与视频权限，或统一删除学生。"),
+                        new Item("Documentation that stays current", "The README now covers current features, setup, testing, deployment, configuration, privacy and the private version archive.", "项目文档全面更新", "README 已涵盖当前功能、启动、测试、部署、配置、隐私说明和私有版本仓库。")),
                 List.of(
                         new Item("Shared motion helpers", "A shared motion.js module drives short view transitions, staggered list entrances and pointer ripples across the student site, GPA and station console.", "统一动画辅助模块", "通过共享 motion.js 为学生端、GPA 和管理后台提供简短的视图过渡、列表错峰进入和点击波纹。"),
-                        new Item("Transform-only animation and reduced motion", "Animations use only opacity and transforms within 280ms, without changing layout or business logic. The prefers-reduced-motion media query and runtime checks disable decorative motion.", "仅使用透明度与变换的动画", "动画仅使用透明度与位移缩放，时长不超过 280ms，不改变布局或业务逻辑，并通过 prefers-reduced-motion 与运行时检查关闭装饰性动画。")));
+                        new Item("Transform-only animation and reduced motion", "Animations use only opacity and transforms within 280ms, without changing layout or business logic. The prefers-reduced-motion media query and runtime checks disable decorative motion.", "仅使用透明度与变换的动画", "动画仅使用透明度与位移缩放，时长不超过 280ms，不改变布局或业务逻辑，并通过 prefers-reduced-motion 与运行时检查关闭装饰性动画。"),
+                        new Item("Private student profiles", "A dedicated student_profiles table stores optional birth dates and signatures per student hash. Age is derived server-side in the Asia/Shanghai timezone, with validation and self-only profile endpoints.", "私密学生资料", "通过 student_profiles 按学生哈希保存可选生日与个性签名，服务端按 Asia/Shanghai 时区计算年龄，资料接口仅限本人访问并校验输入。"),
+                        new Item("Validated bulk endpoints", "Song bulk actions are capped at 100 IDs and student bulk actions at 200 names. Requests are deduplicated and roster-validated, and deleting students always leaves at least one roster member.", "经过校验的批量接口", "歌曲批量操作最多 100 项、学生最多 200 项，自动去重并校验名单有效性，删除学生时始终至少保留一名名单成员。"),
+                        new Item("Project documentation and release archive", "README documents the Java 17, Spring Boot, H2 and vanilla JavaScript architecture, environment variables, test commands and version tags without exposing credentials.", "项目文档与版本归档", "README 记录 Java 17、Spring Boot、H2 与原生 JavaScript 架构、环境变量、测试命令和版本标签，不包含任何凭据。")));
     }
 
     public record Release(String version, LocalDate releaseDate, List<Item> items, List<Item> technicalItems) {

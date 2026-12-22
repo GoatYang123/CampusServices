@@ -136,6 +136,7 @@ function statusElement(song) {
 
 function songRow(song) {
     const row = document.createElement("tr");
+    row.dataset.songId = song.id;
     const songCell = document.createElement("td");
     const title = document.createElement("strong");
     title.textContent = song.songName;
@@ -206,7 +207,7 @@ async function loadSongs() {
         if (!songs.length) {
             const row = document.createElement("tr");
             const empty = cell("No matching requests / 没有找到符合条件的点歌记录");
-            empty.colSpan = 7;
+            empty.colSpan = 8;
             empty.className = "table-empty";
             row.append(empty);
             tbody.append(row);
@@ -231,7 +232,7 @@ function renderStudents() {
     if (!filtered.length) {
         const row = document.createElement("tr");
         const empty = cell("No matching students / 没有匹配的学生");
-        empty.colSpan = 4;
+        empty.colSpan = 5;
         empty.className = "table-empty";
         row.append(empty);
         tbody.append(row);
@@ -240,6 +241,7 @@ function renderStudents() {
     filtered.forEach((student) => {
         const name = student.name;
         const row = document.createElement("tr");
+        row.dataset.studentName = name;
         const nameCell = document.createElement("td");
         const strong = document.createElement("strong");
         strong.textContent = name;
