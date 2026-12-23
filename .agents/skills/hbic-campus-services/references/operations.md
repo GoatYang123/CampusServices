@@ -17,7 +17,7 @@
 - 测试：`server/src/test/`，使用 Maven Wrapper。
 - 音乐：本机 NeteaseCloudMusicApi 默认监听 `127.0.0.1:7300`，主服务通过 `NETEASE_API_ROOT` 连接。
 - 生产：systemd 运行 `campus-melody` 与 `campus-netease`，反向代理到主服务；以服务器当前 unit 和 README 为准。
-- 单机 `local-java/` 仅用于课堂演示，不用于多人生产部署。
+- 单机 `local-java/` 仅用于课堂演示，不用于多人生产部署；保留旧点歌 TSV 格式，另支持志愿报名与候补、三人置顶和本地 TSV 持久化，使用 `java -cp out CampusMelodyCli --self-test` 做隔离自检。
 
 ## 2. 本地构建与测试
 
