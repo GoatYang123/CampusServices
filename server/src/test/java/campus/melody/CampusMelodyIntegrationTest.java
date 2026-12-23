@@ -338,7 +338,8 @@ class CampusMelodyIntegrationTest {
                 ".segmented-indicator", ".teacher-checkbox", ".slogan-settings-grid");
         String gpaScript = mvc.perform(get("/gpa.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(gpaScript).contains("initializeAssessmentDrag", "pointerdown", "ArrowUp", "markDirty");
+        assertThat(gpaScript).contains("initializeAssessmentDrag", "pointerdown", "ArrowUp", "markDirty",
+                "applySlogans", "gpaTitle", "gpaSubtitle");
         String gpaCss = mvc.perform(get("/gpa.css")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(gpaCss).contains("assessment-drag-handle", "drag-over-top", "touch-action: none");
@@ -349,7 +350,7 @@ class CampusMelodyIntegrationTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(app).contains("$(\"#teacher-tab\").addEventListener(\"click\", () => switchAuthPanel(\"teacher\"))",
                 "forum-pin-action", "yangding", "jaychen", "moveAuthIndicator",
-                "Build Pride, Be Pride!", "applyServiceSlogans");
+                "Build Pride, Be Pride!", "applyServiceSlogans", "window.CampusGpa?.applySlogans");
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.version").value("1.3.5"))
