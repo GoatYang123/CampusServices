@@ -6,6 +6,8 @@
 
 线上地址：`https://hbicdg.xin`
 
+管理员后台地址：`https://hbicdg.xin/admin.html`
+
 私有版本仓库：`https://github.com/GoatYang123/hbic-campus-services`
 
 > 本仓库只保存源码、测试和必要配置。学生名单、数据库、上传的媒体、密钥及服务器备份均不提交。
