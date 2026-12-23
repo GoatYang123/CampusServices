@@ -7,11 +7,12 @@
     <meta name="description" content="HBIC Campus Services — campus tools and song requests in one place. HBIC校园服务，校园工具与点歌服务一站可达。">
     <title>HBIC校园服务 · HBIC Campus Services</title>
     <link rel="icon" href="/favicon.svg?v=1.3.5" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css?v=1.3.5&amp;r=20261223-signup">
+    <link rel="stylesheet" href="/styles.css?v=1.3.5&amp;r=20261223-mobile-nav">
     <link rel="stylesheet" href="/gpa.css?v=1.3.5">
     <script src="/turnstile.js?v=1.3.5" defer></script>
     <script src="/gpa.js?v=1.3.5" defer></script>
     <script src="/motion.js?v=1.3.5&amp;r=20261223-signup" defer></script>
+    <script src="/navigation.js?v=1.3.5&amp;r=20261223-mobile-nav" defer></script>
     <script src="/app.js?v=1.3.5&amp;r=20261223-teacher-tab" defer></script>
     <script src="/background.js?v=1.3.5" defer></script>
 </head>
@@ -23,7 +24,7 @@
             <img class="brand-mark brand-logo" src="/favicon.svg?v=1.3.5" alt="" aria-hidden="true">
             <span><strong data-site-name>HBIC校园服务</strong><small>HBIC Campus Services</small></span>
         </a>
-        <nav class="header-actions" aria-label="Quick navigation / 快捷导航">
+        <nav class="header-actions" id="primary-navigation" aria-label="Quick navigation / 快捷导航">
             <button class="text-button service-nav-button hidden active" id="forum-nav" type="button" aria-current="page">Forum <span class="nav-zh">HBIC论坛</span></button>
             <button class="text-button service-nav-button hidden" id="melody-nav" type="button">Melody <span class="nav-zh">校园点歌台</span></button>
             <button class="text-button service-nav-button hidden" id="volunteer-nav" type="button">Volunteer <span class="nav-zh">志愿服务</span></button>
@@ -31,6 +32,7 @@
             <button class="text-button" id="updates-button" type="button">Updates <span class="nav-zh">版本更新</span></button>
         </nav>
         <div class="header-account">
+            <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="Open navigation / 打开导航" aria-expanded="false" aria-controls="primary-navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
             <button class="header-login-button" id="header-login-button" type="button">Sign in <span class="button-zh">登录</span></button>
             <button class="header-profile hidden" id="header-profile-button" type="button" title="Account menu / 用户菜单" aria-label="Account menu / 用户菜单" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu">
                 <span class="avatar" id="header-avatar">S</span><span id="header-user"></span>

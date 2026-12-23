@@ -314,13 +314,24 @@ class CampusMelodyIntegrationTest {
                 assertThat(html).contains("id=\"account-profile-button\"", "id=\"profile-dialog\"",
                         "id=\"profile-birth-date\"", "id=\"profile-signature\"");
             }
+            if (!path.equals("/admin.html")) {
+                assertThat(html).contains("id=\"mobile-menu-toggle\"", "id=\"primary-navigation\"",
+                        "aria-controls=\"primary-navigation\"", "navigation.js?v=1.3.5");
+            }
+            if (path.equals("/gpa.html")) {
+                assertThat(html).contains("href=\"/?view=volunteer\"");
+            }
             if (path.equals("/admin.html")) {
                 assertThat(html).contains("admin-bulk.js?v=1.3.5");
             }
         }
         String css = mvc.perform(get("/styles.css")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(css).contains("motion-ripple", "motion-view-enter", "prefers-reduced-motion");
+        assertThat(css).contains("motion-ripple", "motion-view-enter", "prefers-reduced-motion",
+                ".header-actions.mobile-open", ".mobile-menu-toggle");
+        String navigation = mvc.perform(get("/navigation.js")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(navigation).contains("mobile-open", "Escape", "aria-expanded");
         String app = mvc.perform(get("/app.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(app).contains("$(\"#teacher-tab\").addEventListener(\"click\", () => switchAuthPanel(\"teacher\"))");
