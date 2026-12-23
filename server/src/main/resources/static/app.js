@@ -68,20 +68,23 @@ function toast(message, isError = false) {
 }
 
 function switchAuthPanel(panel) {
-    const registering = panel === "register";
-    $("#login-panel").classList.toggle("hidden", registering);
-    $("#register-panel").classList.toggle("hidden", !registering);
-    CampusMotion.view($(registering ? "#register-panel" : "#login-panel"), registering ? 1 : -1);
-    $("#login-tab").classList.toggle("active", !registering);
-    $("#register-tab").classList.toggle("active", registering);
-    $("#login-tab").setAttribute("aria-selected", String(!registering));
-    $("#register-tab").setAttribute("aria-selected", String(registering));
+    const selected = ["login", "register", "teacher"].includes(panel) ? panel : "login";
+    const tabs = { login: "#login-tab", register: "#register-tab", teacher: "#teacher-tab" };
+    const inputs = { login: "#student-name", register: "#register-name", teacher: "#teacher-name" };
+    for (const name of Object.keys(tabs)) {
+        const active = name === selected;
+        $(`#${name}-panel`).classList.toggle("hidden", !active);
+        $(tabs[name]).classList.toggle("active", active);
+        $(tabs[name]).setAttribute("aria-selected", String(active));
+    }
+    CampusMotion.view($(`#${selected}-panel`), selected === "register" ? 1 : -1);
     $("#login-error").textContent = "";
     $("#register-error").textContent = "";
+    $("#teacher-login-error").textContent = "";
     updateRegistrationState();
-    prepareTurnstile(registering ? "register" : "login");
-    if (!registering || state.settings?.registrationOpen !== false) {
-        requestAnimationFrame(() => $(registering ? "#register-name" : "#student-name").focus({ preventScroll: true }));
+    prepareTurnstile(selected);
+    if (selected !== "register" || state.settings?.registrationOpen !== false) {
+        requestAnimationFrame(() => $(inputs[selected]).focus({ preventScroll: true }));
     }
 }
 
@@ -105,8 +108,8 @@ async function prepareTurnstile(panel) {
     const dialog = $("#auth-dialog");
     const panelElement = $(`#${panel}-panel`);
     if (!dialog?.open || panelElement?.classList.contains("hidden")) return;
-    const action = panel === "register" ? "student-register" : "student-login";
-    const errorElement = $(panel === "register" ? "#register-error" : "#login-error");
+    const action = { login: "student-login", register: "student-register", teacher: "teacher-login" }[panel];
+    const errorElement = $({ login: "#login-error", register: "#register-error", teacher: "#teacher-login-error" }[panel]);
     try {
         await CampusTurnstile.render(
             `${panel}-turnstile`,
@@ -165,6 +168,7 @@ function updateAuthUI() {
     }
     updateModeratorAccess();
     updateRequestState();
+    updateVolunteerAccess();
 }
 
 function openAuthDialog(message = "") {
@@ -191,7 +195,7 @@ async function showGuest() {
     window.CampusGpa?.setSession({ role: "guest", csrfToken: "" });
     await Promise.all([loadSettings(), loadForum()]);
     const requestedView = new URLSearchParams(window.location.search).get("view");
-    switchService(["melody", "gpa"].includes(requestedView) ? requestedView : state.activeService || "forum");
+    switchService(["melody", "volunteer", "gpa"].includes(requestedView) ? requestedView : state.activeService || "forum");
 }
 
 function showLogin(message = "") {
@@ -207,24 +211,25 @@ async function showApp(session) {
     window.CampusGpa?.setSession(session);
     await Promise.all([loadSettings(), loadForum(), loadNeteaseAccount()]);
     const requestedView = new URLSearchParams(window.location.search).get("view");
-    switchService(["melody", "gpa"].includes(requestedView) ? requestedView : state.activeService || "forum");
+    switchService(["melody", "volunteer", "gpa"].includes(requestedView) ? requestedView : state.activeService || "forum");
     startSessionMonitor();
 }
 
 function switchService(service) {
-    const active = ["forum", "melody", "gpa"].includes(service) ? service : "forum";
-    const serviceOrder = { forum: 0, melody: 1, gpa: 2 };
+    const services = ["forum", "melody", "volunteer", "gpa"];
+    const active = services.includes(service) ? service : "forum";
+    const serviceOrder = { forum: 0, melody: 1, volunteer: 2, gpa: 3 };
     const previous = state.activeService;
     const direction = serviceOrder[active] >= serviceOrder[previous] ? 1 : -1;
     const forum = active === "forum";
     const melody = active === "melody";
     const gpa = active === "gpa";
-    const outgoing = ["forum", "melody", "gpa"].includes(previous) ? $(`#${previous}-view`) : null;
+    const outgoing = services.includes(previous) ? $(`#${previous}-view`) : null;
     const incoming = $(`#${active}-view`);
     state.activeService = active;
-    // 前进时旧页面向左滑出，后退时向右滑出；新页面从另一侧进入。
+    // 志愿服务与现有栏目共用同一套左右切换动画。
     CampusMotion.slide(outgoing, incoming, direction);
-    ["forum", "melody", "gpa"].forEach((name) => {
+    services.forEach((name) => {
         if (name !== previous && name !== active) $(`#${name}-view`).classList.add("hidden");
     });
     $(".welcome-row").classList.toggle("hidden", gpa);
@@ -233,6 +238,7 @@ function switchService(service) {
     [
         [$("#forum-nav"), "forum"],
         [$("#melody-nav"), "melody"],
+        [$("#volunteer-nav"), "volunteer"],
         [$("#gpa-nav"), "gpa"]
     ].forEach(([button, name]) => {
         const selected = active === name;
@@ -242,17 +248,22 @@ function switchService(service) {
     });
     $("#service-eyebrow").textContent = forum
         ? "HBIC FORUM · HBIC论坛"
-        : melody ? "HBIC CAMPUS RADIO · 让校园听见你的声音" : "OSSD GRADE PLANNER · 成绩计算器";
+        : melody ? "HBIC CAMPUS RADIO · 让校园听见你的声音"
+        : active === "volunteer" ? "HBIC VOLUNTEER · 校园志愿服务" : "OSSD GRADE PLANNER · 成绩计算器";
     $("#service-title").textContent = forum
         ? "Every voice, connected."
-        : melody ? "Your song, your story！" : "Every mark. Every weight.";
+        : melody ? "Your song, your story！"
+        : active === "volunteer" ? "Serve. Share. Grow." : "Every mark. Every weight.";
     $("#service-description").textContent = forum
         ? "分享校园里的此刻，听见彼此的声音。"
-        : melody ? "你的歌，你的故事！" : "每一项成绩，都有它自己的分量。";
+        : melody ? "你的歌，你的故事！"
+        : active === "volunteer" ? "用志愿服务连接校园。" : "每一项成绩，都有它自己的分量。";
     if (forum) {
         if (!state.forumLoaded) loadForum();
     } else if (melody) {
         Promise.all([loadSettings(), loadSongs("pending"), loadSongs("played")]).catch(handleError);
+    } else if (active === "volunteer") {
+        Promise.all([loadSettings(), loadVolunteerTasks()]).catch(handleError);
     } else {
         window.CampusGpa?.initialize();
     }
@@ -262,12 +273,13 @@ function startSessionMonitor() {
     clearInterval(sessionMonitor);
     sessionMonitor = setInterval(async () => {
         const currentName = state.user?.name;
+        const currentRole = state.user?.role;
         if (!currentName) return;
         try {
             const session = await api("/api/auth/session");
             // 后台登录会轮换 CSRF，同步给主站后续写操作，避免双身份共存时误报。
             state.csrf = session.csrfToken || state.csrf;
-            if (session.role !== "student" || session.name !== currentName) {
+            if (session.role !== currentRole || session.name !== currentName) {
                 state.csrf = "";
                 showLogin("This account signed in on another device. You have been signed out. / 该账号已在其他设备登录，你已掉线");
             } else {
@@ -318,6 +330,7 @@ function applySiteIdentity(settings) {
     $(".brand").setAttribute("aria-label", `${siteName}首页 / HBIC Campus Services home`);
     $('meta[name="description"]').setAttribute("content", siteDescription.replace(/\s+/g, " "));
     CampusTurnstile.configure(settings);
+    $("#volunteer-graduation-hours").textContent = `${settings.volunteerGraduationHours ?? 40}h`;
 }
 
 async function loadSettings() {
@@ -366,7 +379,7 @@ function readSeenUpdates() {
 }
 
 function currentSiteVersion() {
-    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.4.1222V3";
+    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.5";
 }
 
 function markCurrentUpdateSeen() {
@@ -549,6 +562,115 @@ async function searchNeteaseTracks() {
         button.disabled = state.settings?.requestsOpen === false || state.user?.hasSubmitted;
     }
 }
+
+function updateVolunteerAccess() {
+    const allowed = Boolean(state.user?.canVolunteer);
+    $("#volunteer-form").classList.toggle("hidden", !allowed);
+    $("#volunteer-guest-prompt").classList.toggle("hidden", allowed);
+}
+
+function volunteerReward(reward) {
+    return { CUSTOM: "Custom / 自定义", PIZZA: "Pizza / 披萨", DRINK: "Drink / 饮料", NONE: "No reward / 无奖励" }[reward] || reward;
+}
+
+function volunteerTaskElement(task) {
+    const article = document.createElement("article");
+    article.className = "song-item volunteer-task";
+    const date = document.createElement("div");
+    date.className = "volunteer-task-date";
+    const dateLabel = document.createElement("strong");
+    dateLabel.textContent = task.serviceDate;
+    const duration = document.createElement("small");
+    duration.textContent = `${task.durationHours}h · ${task.authorName}`;
+    date.append(dateLabel, duration);
+    const main = document.createElement("div");
+    main.className = "song-main";
+    const heading = document.createElement("div");
+    heading.className = "song-title-row";
+    const title = document.createElement("h3");
+    title.textContent = task.title;
+    heading.append(title);
+    const description = document.createElement("p");
+    description.className = "volunteer-task-description";
+    description.textContent = task.description;
+    main.append(heading, description);
+    const actions = document.createElement("div");
+    actions.className = "volunteer-task-actions";
+    const reward = document.createElement("span");
+    reward.className = "volunteer-task-reward";
+    reward.textContent = volunteerReward(task.reward);
+    actions.append(reward);
+    if (state.user?.canVolunteer) {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "volunteer-delete";
+        remove.textContent = "Delete / 删除";
+        remove.addEventListener("click", async () => {
+            if (!window.confirm(`Delete ${task.title}? / 确定删除志愿项目“${task.title}”吗？`)) return;
+            remove.disabled = true;
+            try {
+                await api(`/api/volunteer/tasks/${task.id}`, { method: "DELETE" });
+                toast("Service project deleted / 志愿项目已删除");
+                await loadVolunteerTasks();
+            } catch (error) {
+                toast(error.message, true);
+                remove.disabled = false;
+            }
+        });
+        actions.append(remove);
+    }
+    article.append(date, main, actions);
+    return article;
+}
+
+async function loadVolunteerTasks() {
+    const list = $("#volunteer-list");
+    const tasks = await api("/api/volunteer/tasks");
+    list.replaceChildren();
+    $("#volunteer-task-count").textContent = String(tasks.length);
+    if (!tasks.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        const title = document.createElement("strong");
+        title.textContent = "No service projects yet / 暂无志愿服务项目";
+        const text = document.createElement("span");
+        text.textContent = "Teachers and authorized students can publish the first project. / 教师和被授权的学生可以发布第一个项目";
+        empty.append(title, text);
+        list.append(empty);
+        return;
+    }
+    tasks.forEach((task) => list.append(volunteerTaskElement(task)));
+}
+
+$("#volunteer-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("button[type=submit]");
+    button.disabled = true;
+    $("#volunteer-error").textContent = "";
+    try {
+        await api("/api/volunteer/tasks", {
+            method: "POST",
+            body: JSON.stringify({
+                title: $("#volunteer-title").value.trim(),
+                description: $("#volunteer-description").value.trim(),
+                serviceDate: $("#volunteer-date").value,
+                durationHours: Number($("#volunteer-duration").value),
+                reward: $("#volunteer-reward").value
+            })
+        });
+        form.reset();
+        $("#volunteer-date").value = $("#volunteer-date").min;
+        $("#volunteer-duration").value = "1";
+        toast("Service project published / 志愿项目已发布");
+        await loadVolunteerTasks();
+    } catch (error) {
+        $("#volunteer-error").textContent = error.message;
+        if (error.status === 401) handleError(error);
+    } finally {
+        button.disabled = false;
+    }
+});
 
 function setMusicLyricsOpen(open) {
     $("#music-lyrics-panel").classList.toggle("hidden", !open);
@@ -1741,6 +1863,8 @@ const localToday = new Date();
 localToday.setMinutes(localToday.getMinutes() - localToday.getTimezoneOffset());
 $("#register-birth-date").max = localToday.toISOString().slice(0, 10);
 $("#profile-birth-date").max = localToday.toISOString().slice(0, 10);
+$("#volunteer-date").min = localToday.toISOString().slice(0, 10);
+$("#volunteer-date").value = $("#volunteer-date").min;
 
 $("#login-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -1802,6 +1926,35 @@ $("#register-form").addEventListener("submit", async (event) => {
     }
 });
 
+$("#teacher-login-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector("button[type=submit]");
+    button.disabled = true;
+    $("#teacher-login-error").textContent = "";
+    let succeeded = false;
+    try {
+        const turnstileToken = await requireTurnstile("teacher");
+        const session = await api("/api/auth/teacher/login", {
+            method: "POST",
+            body: JSON.stringify({
+                name: $("#teacher-name").value.trim(),
+                password: $("#teacher-password").value,
+                turnstileToken
+            })
+        });
+        state.csrf = session.csrfToken;
+        await showApp(session);
+        succeeded = true;
+        toast("Welcome, teacher / 教师登录成功");
+    } catch (error) {
+        $("#teacher-login-error").textContent = error.message;
+    } finally {
+        if (succeeded) CampusTurnstile.remove("teacher-turnstile");
+        else resetTurnstile("teacher");
+        button.disabled = false;
+    }
+});
+
 $("#logout-button").addEventListener("click", async () => {
     closeAccountMenu();
     try {
@@ -1817,11 +1970,13 @@ $("#logout-button").addEventListener("click", async () => {
 
 $("#forum-nav").addEventListener("click", () => switchService("forum"));
 $("#melody-nav").addEventListener("click", () => switchService("melody"));
+$("#volunteer-nav").addEventListener("click", () => switchService("volunteer"));
 $("#gpa-nav").addEventListener("click", () => switchService("gpa"));
+$("#volunteer-refresh").addEventListener("click", () => loadVolunteerTasks().catch(handleError));
 document.addEventListener("campus:gpa-session", (event) => {
     const session = event.detail || { role: "guest", csrfToken: "" };
     state.csrf = session.csrfToken || "";
-    if (session.role === "student") {
+    if (session.role === "student" || session.role === "teacher") {
         state.user = { ...(state.user || {}), ...session };
         startSessionMonitor();
     } else {

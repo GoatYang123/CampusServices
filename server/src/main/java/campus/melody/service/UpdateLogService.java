@@ -51,7 +51,8 @@ public class UpdateLogService {
         this.insertOrUpgradeSeed(this.animationRelease());
         this.insertOrUpgradeSeed(this.bugfixRelease());
         this.insertOrUpgradeSeed(this.releaseExperienceRelease());
-        this.publishDeveloperRelease(this.releaseExperienceRelease());
+        this.insertOrUpgradeSeed(this.volunteerRelease());
+        this.publishDeveloperRelease(this.volunteerRelease());
     }
 
     public PublicRelease latest() {
@@ -217,6 +218,16 @@ public class UpdateLogService {
                         new Item(null, null, "开发者版本帖", "发布记录与当前版本启动时自动创建开发者纯文本帖子，按版本标记去重，即使历史帖子已删除也不重复补发；内容不包含 HTML、脚本或外部网址。"),
                         new Item(null, null, "后台品牌与操作列修复", "移除后台顶部主站链接并居中品牌标识；歌曲表格设置横向滚动和操作列最小宽度，按钮整列排列，避免文字重叠。"),
                         new Item(null, null, "动态内容安全", "版本提醒和版本帖继续使用 DOM 文本节点与服务端纯文本，不拼接动态 HTML 或未经验证的网址。")));
+    }
+
+    private Release volunteerRelease() {
+        return new Release("1.3.5", LocalDate.of(2026, 12, 23),
+                List.of(new Item("Volunteer service, together", "Browse the new Volunteer section for service projects, dates, hours and rewards. Teachers and authorized students can publish projects, and teachers can sign in with their teacher password.", "志愿服务专栏上线", "顶部导航新增志愿服务，可查看服务项目、日期、时长和奖励；教师和被授权的学生可发布项目，教师使用密码登录。")),
+                List.of(
+                        new Item(null, null, "志愿任务数据与权限", "新增 volunteer_tasks 与 volunteer_student_access 数据表，公开任务列表，教师或授权学生可创建和删除项目；字段包含服务日期、时长及自定义或无奖励。"),
+                        new Item(null, null, "教师名单与登录", "新增 teachers 表和 UTF-8 TXT 一键导入接口，教师使用独立密码登录并获得默认学生审核员、视频发布和志愿任务权限；学生登录仍无需密码。"),
+                        new Item(null, null, "志愿导航与动画", "志愿服务位于顶部导航第三位，复用现有左右进入与退出切换动画，并支持学生、教师及管理员会话共存。"),
+                        new Item(null, null, "毕业时长后台配置", "app_settings 新增 volunteer_graduation_hours，默认 40 小时，管理员可在网站设置中修改并实时展示到志愿服务页面。")));
     }
 
     public record Release(String version, LocalDate releaseDate, List<Item> items, List<Item> technicalItems) {

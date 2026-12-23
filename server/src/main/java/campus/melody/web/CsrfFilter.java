@@ -36,7 +36,7 @@ extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
         boolean loginRequest;
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        boolean bl = loginRequest = path.equals("/api/auth/student/login") || path.equals("/api/auth/student/register") || path.equals("/api/auth/admin/login");
+        boolean bl = loginRequest = path.equals("/api/auth/student/login") || path.equals("/api/auth/student/register") || path.equals("/api/auth/admin/login") || path.equals("/api/auth/teacher/login");
         if (!path.startsWith("/api/") || SAFE_METHODS.contains(request.getMethod()) || loginRequest) {
             filterChain.doFilter((ServletRequest)request, (ServletResponse)response);
             return;

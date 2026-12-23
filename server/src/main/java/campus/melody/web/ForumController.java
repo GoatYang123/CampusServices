@@ -71,7 +71,7 @@ public class ForumController {
         if (multipartFile != null && multipartFile2 != null) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Choose either one image or one video / \u8bf7\u53ea\u9009\u62e9\u4e00\u5f20\u56fe\u7247\u6216\u4e00\u4e2a\u89c6\u9891");
         }
-        if (multipartFile2 != null) {
+        if (multipartFile2 != null && httpSession.getAttribute("TEACHER_NAME") == null) {
             this.moderators.requireVideoUploader(studentIdentity.hash());
         }
         MediaStorageService.StoredMedia storedMedia = multipartFile == null ? null : this.media.storeForumImage(multipartFile);
@@ -135,7 +135,10 @@ public class ForumController {
 
     private AuthSupport.StudentIdentity requireModerator(HttpSession httpSession) {
         AuthSupport.StudentIdentity studentIdentity = AuthSupport.requireStudent(httpSession);
-        this.moderators.requireModerator(studentIdentity.hash());
+        // 教师默认拥有学生审核员权限，其他学生仍需单独授权。
+        if (httpSession.getAttribute("TEACHER_NAME") == null) {
+            this.moderators.requireModerator(studentIdentity.hash());
+        }
         return studentIdentity;
     }
 

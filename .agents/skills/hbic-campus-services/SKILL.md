@@ -10,7 +10,7 @@ description: 维护、调试、测试和部署 HBIC Campus Services（GoatYang12
 1. 阅读 `README.md`、相关源码和 `git status`，以当前分支为事实来源。
 2. 不沿用历史对话中的版本号、目录或构建方式。当前仓库使用 `server/` 与 Maven Wrapper。
 3. 修改产品行为前阅读 [requirements.md](references/requirements.md)；测试、发布或排障前阅读 [operations.md](references/operations.md)。
-4. 未经用户明确要求，不提交、不推送、不创建标签，不修改真实学生、帖子、点歌或权限数据。每次上传 Git 后必须继续部署正式站并完成健康检查，不能只交付提交；操作云服务器时优先使用侧边栏浏览器中的 Workbench，不直接占用用户桌面。
+4. 未经用户明确要求，不提交、不推送、不创建标签，不修改真实学生、帖子、点歌或权限数据。每次上传 Git 前同步更新 README，上传后继续部署正式站并完成健康检查，不能只交付提交；操作云服务器时优先使用侧边栏浏览器中的 Workbench，不直接占用用户桌面。
 
 ## 守住长期约束
 

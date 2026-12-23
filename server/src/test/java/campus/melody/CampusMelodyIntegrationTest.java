@@ -94,9 +94,12 @@ class CampusMelodyIntegrationTest {
         jdbc.update("DELETE FROM song_votes");
         jdbc.update("DELETE FROM operation_logs");
         jdbc.update("DELETE FROM song_requests");
+        jdbc.update("DELETE FROM volunteer_tasks");
+        jdbc.update("DELETE FROM volunteer_student_access");
+        jdbc.update("DELETE FROM teachers");
         jdbc.update("DELETE FROM student_profiles");
         jdbc.update("DELETE FROM student_registrations");
-        jdbc.update("UPDATE app_settings SET site_name = 'HBIC校园服务', site_description = 'Campus services, all in one place.', registration_open = TRUE, requests_open = TRUE, votes_open = TRUE WHERE id = 1");
+        jdbc.update("UPDATE app_settings SET site_name = 'HBIC校园服务', site_description = 'Campus services, all in one place.', registration_open = TRUE, requests_open = TRUE, votes_open = TRUE, volunteer_graduation_hours = 40 WHERE id = 1");
     }
 
     @AfterEach
@@ -304,13 +307,13 @@ class CampusMelodyIntegrationTest {
         for (String path : List.of("/index.html", "/gpa.html", "/admin.html")) {
             String html = mvc.perform(get(path)).andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-            assertThat(html).contains("motion.js?v=1.3.4.1222V3");
+            assertThat(html).contains("motion.js?v=1.3.5");
             if (path.equals("/index.html")) {
                 assertThat(html).contains("id=\"account-profile-button\"", "id=\"profile-dialog\"",
                         "id=\"profile-birth-date\"", "id=\"profile-signature\"");
             }
             if (path.equals("/admin.html")) {
-                assertThat(html).contains("admin-bulk.js?v=1.3.4.1222V3");
+                assertThat(html).contains("admin-bulk.js?v=1.3.5");
             }
         }
         String css = mvc.perform(get("/styles.css")).andExpect(status().isOk())
@@ -318,10 +321,10 @@ class CampusMelodyIntegrationTest {
         assertThat(css).contains("motion-ripple", "motion-view-enter", "prefers-reduced-motion");
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.version").value("1.3.4.1222V3"))
+                .andExpect(jsonPath("$.data.version").value("1.3.5"))
                 .andExpect(jsonPath("$.data.items.length()").value(1))
-                .andExpect(jsonPath("$.data.items[0].titleEn").value("Updates without interruption"))
-                .andExpect(jsonPath("$.data.items[0].titleZh").value("版本更新方式优化"));
+                .andExpect(jsonPath("$.data.items[0].titleEn").value("Volunteer service, together"))
+                .andExpect(jsonPath("$.data.items[0].titleZh").value("志愿服务专栏上线"));
     }
 
     @Test
@@ -345,7 +348,7 @@ class CampusMelodyIntegrationTest {
                     .andExpect(header().string("Cache-Control", "no-cache, must-revalidate"))
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             assertThat(html).contains("HBIC校园服务", "HBIC Campus Services",
-                            "<footer class=\"site-footer\">", "京ICP备2026088999号", "1.3.4.1222V3")
+                            "<footer class=\"site-footer\">", "京ICP备2026088999号", "1.3.5")
                     .doesNotContain("HBIC校园点歌网站");
 
             if (path.equals("/admin.html")) {
@@ -378,11 +381,11 @@ class CampusMelodyIntegrationTest {
         assertThat(home).contains("Your campus.", "Made simple.", "CAMPUS SERVICES", "Every voice, connected.",
                         "id=\"forum-view\"", "id=\"post-form\"", "id=\"melody-view\"", "id=\"updates-dialog\"", "id=\"update-toast\"", "版本更新",
                         "id=\"forum-moderation-link\"", "id=\"moderation-dialog\"", "id=\"moderation-list\"",
-                        "你的投稿已通过，静候佳音", "1.3.4.1222V3", "京ICP备2026088999号")
+                        "你的投稿已通过，静候佳音", "1.3.5", "京ICP备2026088999号")
                 .doesNotContain("Your song.", "Your story.", "Share a melody.");
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.siteVersion").value("1.3.4.1222V3"));
+                .andExpect(jsonPath("$.data.siteVersion").value("1.3.5"));
     }
 
     @Test
@@ -906,6 +909,106 @@ class CampusMelodyIntegrationTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void teacherImportLoginAndVolunteerTaskFlowWorks() throws Exception {
+        Login admin = adminLogin();
+        MockMultipartFile file = new MockMultipartFile("file", "teachers.txt", "text/plain",
+                "王老师\n李老师\n王老师".getBytes(StandardCharsets.UTF_8));
+        mvc.perform(multipart("/api/admin/teachers/import").file(file).session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.addedCount").value(2))
+                .andExpect(jsonPath("$.data.duplicateCount").value(1));
+
+        mvc.perform(post("/api/auth/teacher/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", "王老师", "password", "hbic@5201314"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("teacher"))
+                .andExpect(jsonPath("$.data.forumModerator").value(true))
+                .andExpect(jsonPath("$.data.videoUploader").value(true))
+                .andExpect(jsonPath("$.data.canVolunteer").value(true));
+        MvcResult loginResult = mvc.perform(post("/api/auth/teacher/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", "王老师", "password", "hbic@5201314"))))
+                .andExpect(status().isOk()).andReturn();
+        MockHttpSession teacher = (MockHttpSession) loginResult.getRequest().getSession(false);
+        mvc.perform(get("/api/forum/moderation/queue").session(teacher))
+                .andExpect(status().isOk());
+
+        MvcResult created = mvc.perform(post("/api/volunteer/tasks").session(teacher)
+                        .header("X-CSRF-Token", teacher.getAttribute("CSRF_TOKEN").toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "title", "校园环境维护", "description", "整理校园公共区域",
+                                "serviceDate", "2099-12-31", "durationHours", 2.5, "reward", "CUSTOM"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.title").value("校园环境维护"))
+                .andExpect(jsonPath("$.data.serviceDate").value("2099-12-31"))
+                .andExpect(jsonPath("$.data.reward").value("CUSTOM"))
+                .andReturn();
+        long id = objectMapper.readTree(created.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+        mvc.perform(get("/api/volunteer/tasks"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].title").value("校园环境维护"));
+        mvc.perform(delete("/api/volunteer/tasks/{id}", id).session(teacher)
+                        .header("X-CSRF-Token", teacher.getAttribute("CSRF_TOKEN").toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.deleted").value(true));
+    }
+
+    @Test
+    void studentVolunteerAuthorizationAndGraduationHoursWork() throws Exception {
+        Login student = login("张三");
+        mvc.perform(post("/api/volunteer/tasks").session(student.session)
+                        .header("X-CSRF-Token", student.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "title", "学生志愿项目", "serviceDate", "2099-12-31",
+                                "durationHours", 1, "reward", "CUSTOM"))))
+                .andExpect(status().isForbidden());
+        Login admin = adminLogin();
+        mvc.perform(patch("/api/admin/students/volunteer").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", "张三", "enabled", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.volunteer").value(true));
+
+        MvcResult created = mvc.perform(post("/api/volunteer/tasks").session(student.session)
+                        .header("X-CSRF-Token", student.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "title", "学生志愿项目", "description", "学生协助校园服务",
+                                "serviceDate", "2099-12-31", "durationHours", 1.5, "reward", "CUSTOM"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reward").value("CUSTOM"))
+                .andReturn();
+        long id = objectMapper.readTree(created.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+        mvc.perform(delete("/api/volunteer/tasks/{id}", id).session(student.session)
+                        .header("X-CSRF-Token", student.csrf))
+                .andExpect(status().isOk());
+
+        mvc.perform(patch("/api/admin/settings").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "siteName", "HBIC校园服务", "siteDescription", "Campus services, all in one place.",
+                                "announcement", "Welcome", "rules", "Be kind",
+                                "registrationOpen", true, "requestsOpen", true, "votesOpen", true,
+                                "volunteerGraduationHours", 48.5))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.volunteerGraduationHours").value(48.5));
+        mvc.perform(get("/api/settings/public"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.volunteerGraduationHours").value(48.5));
     }
 
     @Test

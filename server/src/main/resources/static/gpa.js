@@ -201,7 +201,7 @@ function updateAccount() {
 
 function applySession(session, notify = true) {
     csrfToken = session.csrfToken || "";
-    studentName = session.role === "student" ? session.name : "";
+    studentName = session.role === "student" || session.role === "teacher" ? session.name : "";
     updateAccount();
     if (notify) document.dispatchEvent(new CustomEvent("campus:gpa-session", { detail: session }));
 }

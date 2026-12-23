@@ -47,7 +47,7 @@ async function showAdminApp(session) {
     adminState.name = session.name;
     $("#admin-login-view").classList.add("hidden");
     $("#admin-app-view").classList.remove("hidden");
-    await Promise.all([loadSummary(), loadSongs(), loadSettings(), loadStudents()]);
+    await Promise.all([loadSummary(), loadSongs(), loadSettings(), loadStudents(), loadTeacherList()]);
     startAdminSessionMonitor();
 }
 
@@ -288,6 +288,20 @@ function renderStudents() {
                     await loadStudents();
                 } catch (error) { handleError(error); } finally { button.disabled = false; }
             }, student.videoUploader ? "收回视频权限" : "授权发布视频"));
+        actionGroup.append(actionButton(
+            student.volunteer ? "Revoke volunteer" : "Allow volunteer",
+            student.volunteer ? "danger" : "approve",
+            async (button) => {
+                button.disabled = true;
+                try {
+                    await api("/api/admin/students/volunteer", {
+                        method: "PATCH",
+                        body: JSON.stringify({ name, enabled: !student.volunteer })
+                    });
+                    toast(student.volunteer ? "Volunteer permission revoked / 已收回志愿权限" : "Volunteer permission granted / 已授予志愿权限");
+                    await loadStudents();
+                } catch (error) { handleError(error); } finally { button.disabled = false; }
+            }, student.volunteer ? "收回志愿权限" : "授权志愿权限"));
         actionGroup.append(actionButton("Remove", "danger", async (button) => {
             if (!window.confirm(`Remove ${name} from the roster? They will no longer be able to sign in.\n确定从名单中删除 ${name} 吗？删除后该学生将无法登录。`)) return;
             button.disabled = true;
@@ -303,6 +317,69 @@ function renderStudents() {
     });
 }
 
+async function loadTeacherList() {
+    try {
+        const teachers = await api("/api/admin/teachers");
+        const list = $("#teacher-list");
+        list.replaceChildren();
+        if (!teachers.length) {
+            const empty = document.createElement("p");
+            empty.className = "muted";
+            empty.textContent = "No teachers imported yet. / 尚未导入教师";
+            list.append(empty);
+            return;
+        }
+        teachers.forEach((name) => {
+            const row = document.createElement("div");
+            row.className = "teacher-list-row";
+            const label = document.createElement("strong");
+            label.textContent = name;
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "table-button danger";
+            remove.textContent = "Remove / 删除";
+            remove.addEventListener("click", async () => {
+                if (!window.confirm(`Remove ${name} from teachers? / 确定删除教师“${name}”吗？`)) return;
+                remove.disabled = true;
+                try {
+                    await api(`/api/admin/teachers/${encodeURIComponent(name)}`, { method: "DELETE" });
+                    toast("Teacher removed / 教师已删除");
+                    await loadTeacherList();
+                } catch (error) { handleError(error); } finally { remove.disabled = false; }
+            });
+            row.append(label, remove);
+            list.append(row);
+        });
+    } catch (error) { handleError(error); }
+}
+
+$("#teacher-import-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("button[type=submit]");
+    const file = $("#teacher-file").files[0];
+    const result = $("#teacher-import-result");
+    if (!file) {
+        result.textContent = "Choose a TXT file first. / 请先选择 TXT 文件";
+        return;
+    }
+    button.disabled = true;
+    result.textContent = "Importing teachers… / 正在导入教师……";
+    try {
+        const body = new FormData();
+        body.append("file", file);
+        const imported = await api("/api/admin/teachers/import", { method: "POST", body });
+        result.textContent = `Added ${imported.addedCount}; skipped ${imported.duplicateCount} duplicates / 已新增 ${imported.addedCount} 位教师，跳过 ${imported.duplicateCount} 个重复姓名`;
+        form.reset();
+        await loadTeacherList();
+    } catch (error) {
+        result.textContent = error.message;
+        handleError(error);
+    } finally {
+        button.disabled = false;
+    }
+});
+
 async function loadSettings() {
     try {
         const settings = await api("/api/admin/settings");
@@ -312,6 +389,7 @@ async function loadSettings() {
         $(".brand small").textContent = `${settings.siteName} · 广播站后台`;
         $("#setting-announcement").value = settings.announcement;
         $("#setting-rules").value = settings.rules;
+        $("#setting-volunteer-graduation-hours").value = settings.volunteerGraduationHours ?? 40;
         $("#setting-registration-open").checked = settings.registrationOpen;
         $("#setting-requests-open").checked = settings.requestsOpen;
         $("#setting-votes-open").checked = settings.votesOpen;
@@ -554,7 +632,10 @@ $$('[data-admin-panel]').forEach((tab) => tab.addEventListener("click", () => {
     if (adminState.panel === "logs") loadLogs();
     if (adminState.panel === "updates") loadUpdates();
     if (adminState.panel === "settings") loadSettings();
-    if (adminState.panel === "students") loadStudents();
+    if (adminState.panel === "students") {
+        loadStudents();
+        loadTeacherList();
+    }
     if (adminState.panel === "songs") loadSongs();
 }));
 
@@ -573,7 +654,8 @@ $("#settings-form").addEventListener("submit", async (event) => {
                 rules: $("#setting-rules").value.trim(),
                 registrationOpen: $("#setting-registration-open").checked,
                 requestsOpen: $("#setting-requests-open").checked,
-                votesOpen: $("#setting-votes-open").checked
+                votesOpen: $("#setting-votes-open").checked,
+                volunteerGraduationHours: Number($("#setting-volunteer-graduation-hours").value)
             })
         });
         document.title = `Station Console · ${settings.siteName}`;

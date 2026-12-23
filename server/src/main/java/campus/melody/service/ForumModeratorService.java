@@ -8,6 +8,7 @@
 package campus.melody.service;
 
 import campus.melody.repository.ForumModeratorRepository;
+import campus.melody.repository.VolunteerRepository;
 import campus.melody.service.HashService;
 import campus.melody.service.StudentService;
 import campus.melody.web.BusinessException;
@@ -21,11 +22,13 @@ public class ForumModeratorService {
     private final ForumModeratorRepository moderators;
     private final StudentService students;
     private final HashService hashes;
+    private final VolunteerRepository volunteers;
 
-    public ForumModeratorService(ForumModeratorRepository forumModeratorRepository, StudentService studentService, HashService hashService) {
+    public ForumModeratorService(ForumModeratorRepository forumModeratorRepository, StudentService studentService, HashService hashService, VolunteerRepository volunteerRepository) {
         this.moderators = forumModeratorRepository;
         this.students = studentService;
         this.hashes = hashService;
+        this.volunteers = volunteerRepository;
     }
 
     public boolean isModerator(String string) {
@@ -51,9 +54,10 @@ public class ForumModeratorService {
     public List<StudentForumAccess> studentAccessList() {
         Set<String> set = this.moderators.findAllHashes();
         Set<String> set2 = this.moderators.findAllVideoUploaderHashes();
+        Set<String> volunteerHashes = this.volunteers.findStudentAccessHashes();
         return this.students.list().stream().map(string -> {
             String string2 = this.hashes.studentHash((String)string);
-            return new StudentForumAccess((String)string, set.contains(string2), set2.contains(string2));
+            return new StudentForumAccess((String)string, set.contains(string2), set2.contains(string2), volunteerHashes.contains(string2));
         }).toList();
     }
 
@@ -65,7 +69,7 @@ public class ForumModeratorService {
         } else {
             this.moderators.revoke(string4);
         }
-        return new StudentForumAccess(string3, bl, this.isVideoUploader(string4));
+        return new StudentForumAccess(string3, bl, this.isVideoUploader(string4), this.volunteers.hasStudentAccess(string4));
     }
 
     public StudentForumAccess setVideoUploader(String string, boolean bl, String string2) {
@@ -76,19 +80,20 @@ public class ForumModeratorService {
         } else {
             this.moderators.revokeVideoUploader(string4);
         }
-        return new StudentForumAccess(string3, this.isModerator(string4), bl);
+        return new StudentForumAccess(string3, this.isModerator(string4), bl, this.volunteers.hasStudentAccess(string4));
     }
 
     public void revoke(String string) {
         String string2 = this.hashes.studentHash(string);
         this.moderators.revoke(string2);
         this.moderators.revokeVideoUploader(string2);
+        this.volunteers.revokeStudentAccess(string2);
     }
 
     private BusinessException studentNotFound() {
         return new BusinessException(HttpStatus.NOT_FOUND, "Student not found on the roster / \u5b66\u751f\u540d\u5355\u4e2d\u4e0d\u5b58\u5728\u8be5\u5b66\u751f");
     }
 
-    public record StudentForumAccess(String name, boolean forumModerator, boolean videoUploader) {
+    public record StudentForumAccess(String name, boolean forumModerator, boolean videoUploader, boolean volunteer) {
     }
 }
