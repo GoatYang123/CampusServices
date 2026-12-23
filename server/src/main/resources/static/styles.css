@@ -479,10 +479,12 @@ body:has(.music-player:not(.hidden)) .update-toast { bottom: 120px; }
 .student-table .student-actions .table-button[data-zh]::after { content: " / " attr(data-zh); display: inline; font-size: 10px; font-weight: 450; line-height: 1.4; }
 .teacher-admin-card { margin-top: 24px; }
 .teacher-selection-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; }
-.teacher-select-all { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: 13px; }
+.teacher-select-all { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: 13px; white-space: nowrap; }
+.teacher-checkbox, .teacher-select-all input[type="checkbox"] { width: 18px; height: 18px; min-height: 18px; flex-shrink: 0; margin: 0; padding: 0; accent-color: var(--color-accent); cursor: pointer; }
 .teacher-list { display: grid; gap: 8px; margin-top: 18px; }
-.teacher-list-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--color-border); }
-.teacher-list-row strong { overflow-wrap: anywhere; }
+.teacher-list-row { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 56px; padding: 10px 0; border-top: 1px solid var(--color-border); }
+.teacher-list-row strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.teacher-list-row .table-button { flex-shrink: 0; margin-left: auto; white-space: nowrap; }
 .settings-card { padding: 32px; }
 .settings-card .stack-form { margin-top: 0; }
 .settings-card .section-heading { margin-bottom: 10px; }
