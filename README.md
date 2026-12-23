@@ -5,6 +5,7 @@
 当前版本：**1.3.4.1222V3**
 
 线上地址：`https://hbicdg.xin`
+管理员后台地址：`https://hbicdg.xin/admin.html`
 
 私有版本仓库：`https://github.com/GoatYang123/hbic-campus-services`
 
