@@ -7,9 +7,9 @@
     <meta name="description" content="HBIC Campus Services station console. HBIC校园服务广播站管理后台。">
     <title>Station Console · HBIC校园服务</title>
     <link rel="icon" href="/favicon.svg?v=1.3.5" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css?v=1.3.5&amp;r=20261223-volunteer">
-    <script src="/motion.js?v=1.3.5" defer></script>
-    <script src="/admin.js?v=1.3.5&amp;r=20261220" defer></script>
+    <link rel="stylesheet" href="/styles.css?v=1.3.5&amp;r=20261223-signup">
+    <script src="/motion.js?v=1.3.5&amp;r=20261223-signup" defer></script>
+    <script src="/admin.js?v=1.3.5&amp;r=20261223-signup" defer></script>
     <script src="/admin-bulk.js?v=1.3.5" defer></script>
     <script src="/background.js?v=1.3.5" defer></script>
 </head>
@@ -57,11 +57,13 @@
             <div class="table-wrap"><table class="song-table student-table"><thead><tr><th>Name <span class="label-zh">姓名</span></th><th>Forum role <span class="label-zh">论坛权限</span></th><th>Video upload <span class="label-zh">视频权限</span></th><th>Actions <span class="label-zh">操作</span></th></tr></thead><tbody id="admin-student-list"></tbody></table></div>
             <section class="card settings-card teacher-admin-card" aria-labelledby="teacher-admin-title">
                 <div class="section-heading"><div><p class="eyebrow">TEACHER ROSTER</p><h2 id="teacher-admin-title">Teacher management</h2><p class="section-zh">教师名单管理</p><p class="muted">Imported teachers sign in with the configured teacher password and receive moderator, video and volunteer permissions by default. / 导入的教师使用统一教师密码登录，并默认拥有审核员、视频和志愿权限。</p></div></div>
+                <form id="teacher-add-form" class="student-add-form"><div><label for="teacher-name">Add a teacher <span class="label-zh">直接添加教师</span></label><input id="teacher-name" maxlength="80" autocomplete="off" placeholder="Teacher full name / 教师真实姓名" required></div><button class="primary-button" type="submit">Add teacher <span class="button-zh">添加教师</span></button></form>
                 <form id="teacher-import-form" class="student-upload-form" enctype="multipart/form-data">
                     <div class="upload-description"><label for="teacher-file">Import teachers <span class="label-zh">一键 TXT 导入教师</span></label><p>UTF-8 TXT, one teacher per line. Duplicates are skipped automatically.<br><span>每行一位教师姓名，已有或重复姓名将自动跳过。</span></p></div>
                     <div class="upload-controls"><input id="teacher-file" name="file" type="file" accept=".txt,text/plain" required><button class="primary-button" type="submit">Import teachers <span class="button-zh">导入教师名单</span></button></div>
                     <p id="teacher-import-result" class="form-success" role="status" aria-live="polite"></p>
                 </form>
+                <div class="teacher-selection-actions"><label class="teacher-select-all"><input id="teacher-select-all" type="checkbox"> Select all <span class="label-zh">全选</span></label><button id="teacher-delete-selected" class="table-button danger" type="button" disabled>Delete selected <span class="label-zh">批量删除</span></button></div>
                 <div id="teacher-list" class="teacher-list" aria-live="polite"></div>
             </section>
         </section>

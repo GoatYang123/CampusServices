@@ -27,14 +27,36 @@ public class VolunteerController {
     }
 
     @GetMapping("/tasks")
-    public Map<String, Object> list() {
-        return ApiResponse.ok(volunteers.list());
+    public Map<String, Object> list(HttpSession session) {
+        return ApiResponse.ok(volunteers.list(session));
     }
 
     @PostMapping("/tasks")
     public Map<String, Object> create(@Valid @RequestBody TaskRequest request, HttpSession session) {
         return ApiResponse.ok(volunteers.create(session, request.title(), request.description(),
-            request.serviceDate(), request.durationHours(), request.reward()));
+            request.serviceDate(), request.durationHours(), request.reward(), request.customReward(), request.capacity()));
+    }
+
+    @PostMapping("/tasks/{id}/signup")
+    public Map<String, Object> signup(@PathVariable long id, HttpSession session) {
+        return ApiResponse.ok(volunteers.signup(session, id));
+    }
+
+    @DeleteMapping("/tasks/{id}/signup")
+    public Map<String, Object> cancelSignup(@PathVariable long id, HttpSession session) {
+        volunteers.cancelParticipation(session, id);
+        return ApiResponse.ok(Map.of("cancelled", true));
+    }
+
+    @GetMapping("/tasks/{id}/participants")
+    public Map<String, Object> participants(@PathVariable long id, HttpSession session) {
+        return ApiResponse.ok(volunteers.participants(session, id));
+    }
+
+    @DeleteMapping("/participants/{participationId}")
+    public Map<String, Object> removeParticipant(@PathVariable long participationId, HttpSession session) {
+        volunteers.removeParticipant(session, participationId);
+        return ApiResponse.ok(Map.of("deleted", true));
     }
 
     @DeleteMapping("/tasks/{id}")
@@ -48,5 +70,7 @@ public class VolunteerController {
         @Size(max=2000, message="Description is limited to 2000 characters / 项目说明最多 2000 个字符") String description,
         @NotNull(message="Service date is required / 请选择服务日期") LocalDate serviceDate,
         @NotNull(message="Duration is required / 请填写志愿时长") BigDecimal durationHours,
-        @NotBlank(message="Reward is required / 请选择奖励") String reward) {}
+        @NotBlank(message="Reward is required / 请选择奖励") String reward,
+        @Size(max=120, message="Custom reward is limited to 120 characters / 自定义奖励最多 120 个字符") String customReward,
+        @NotNull(message="Capacity is required / 请填写项目人数") Integer capacity) {}
 }

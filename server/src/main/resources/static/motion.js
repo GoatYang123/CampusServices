@@ -62,6 +62,9 @@ window.CampusMotion = (() => {
             outgoing.style.cssText = outgoingCss;
             incoming.style.cssText = incomingCss;
             parent.style.cssText = parentCss;
+            // fill:forwards 会在内联样式恢复后继续保留位移，结束时必须取消动画对象。
+            outgoingAnimation.cancel();
+            incomingAnimation.cancel();
             if (activeSlideCleanup === cleanup) activeSlideCleanup = null;
         };
         activeSlideCleanup = cleanup;

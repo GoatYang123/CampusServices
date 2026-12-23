@@ -116,7 +116,8 @@ public class UpdateLogService {
         }
         Release release2 = this.read((String)list.get(0));
         if (release2.technicalItems() == null || release2.technicalItems().isEmpty()
-                || "1.3.3.1220".equals(release.version()) || "1.3.4.1222".equals(release.version())) {
+                || "1.3.3.1220".equals(release.version()) || "1.3.4.1222".equals(release.version())
+                || "1.3.5".equals(release.version())) {
             try {
                 this.jdbc.update("UPDATE update_logs SET payload = ? WHERE version = ?", new Object[]{this.mapper.writeValueAsString((Object)release), release.version()});
             }
@@ -222,9 +223,10 @@ public class UpdateLogService {
 
     private Release volunteerRelease() {
         return new Release("1.3.5", LocalDate.of(2026, 12, 23),
-                List.of(new Item("Volunteer service, together", "Browse the new Volunteer section for service projects, dates, hours and rewards. Teachers and authorized students can publish projects, and teachers can sign in with their teacher password.", "志愿服务专栏上线", "顶部导航新增志愿服务，可查看服务项目、日期、时长和奖励；教师和被授权的学生可发布项目，教师使用密码登录。")),
+                List.of(new Item("Volunteer service, together", "Browse service projects, dates, Canadian hours and custom rewards. Students can sign up for limited places or join an ordered waitlist, with confirmed-participation cancellation available once every 180 days. Teachers and authorized students can publish projects, and teachers can manage their own participant lists.", "志愿服务专栏上线", "顶部导航新增志愿服务，可查看项目、日期、加拿大义工时长和自定义奖励；学生可报名有限名额或按顺序加入候补，每 180 天可取消一次正式参与；教师和被授权的学生可发布项目，教师可管理本人项目的报名名单。")),
                 List.of(
-                        new Item(null, null, "志愿任务数据与权限", "新增 volunteer_tasks 与 volunteer_student_access 数据表，公开任务列表，教师或授权学生可创建和删除项目；字段包含服务日期、时长及自定义或无奖励。"),
+                        new Item(null, null, "志愿任务数据与权限", "新增 volunteer_tasks 与 volunteer_student_access 数据表，公开任务列表，教师或授权学生可创建项目；发布者与开发者维护权限按创建者身份校验。"),
+                        new Item(null, null, "志愿报名与候补", "新增 volunteer_participations 与 volunteer_cancellations 数据表，支持人数容量、正式报名、顺序候补、空位自动转正、教师移除参与者及学生一百八十天取消冷却；相关写接口均校验学生身份与跨站请求令牌。"),
                         new Item(null, null, "教师名单与登录", "新增 teachers 表和 UTF-8 TXT 一键导入接口，教师使用独立密码登录并获得默认学生审核员、视频发布和志愿任务权限；学生登录仍无需密码。"),
                         new Item(null, null, "志愿导航与动画", "志愿服务位于顶部导航第三位，复用现有左右进入与退出切换动画，并支持学生、教师及管理员会话共存。"),
                         new Item(null, null, "毕业时长后台配置", "app_settings 新增 volunteer_graduation_hours，默认 40 小时，管理员可在网站设置中修改并实时展示到志愿服务页面。")));

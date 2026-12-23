@@ -190,7 +190,18 @@ input:disabled, textarea:disabled { background: var(--color-background); }
 .volunteer-task-date small { color: var(--color-muted); font-size: 11px; font-weight: 450; }
 .volunteer-task-description { margin: 10px 0 0; color: var(--color-muted); font-size: 13px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .volunteer-task-reward { align-self: start; padding: 6px 11px; border-radius: 980px; background: var(--primitive-blue-soft); color: var(--color-accent); font-size: 11px; white-space: nowrap; }
-.volunteer-task-actions { display: flex; align-items: flex-start; gap: 10px; }
+.volunteer-task-past { filter: grayscale(1); background: oklch(0.94 0.005 260); color: var(--color-muted); }
+.volunteer-task-past .volunteer-task-reward { background: var(--color-border); color: var(--color-muted); }
+.volunteer-task-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.volunteer-signup, .volunteer-participants-button { min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: 980px; background: var(--primitive-ink); color: var(--primitive-surface); font-size: 11px; white-space: nowrap; }
+.volunteer-signup:hover:not(:disabled), .volunteer-participants-button:hover:not(:disabled) { background: var(--color-accent); }
+.volunteer-signup.waitlist { background: var(--primitive-amber-soft); color: var(--primitive-amber); }
+.volunteer-signup.joined { background: var(--primitive-green-soft); color: var(--primitive-green); }
+.volunteer-participant-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--color-border); }
+.volunteer-participant-row:last-child { border-bottom: 0; }
+.volunteer-participant-row strong { display: block; font-size: 14px; }
+.volunteer-participant-row small { color: var(--color-muted); font-size: 11px; }
+.volunteer-participant-row .table-button { flex-shrink: 0; }
 .volunteer-delete { min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: 980px; background: var(--color-surface); color: var(--primitive-red); font-size: 11px; white-space: nowrap; }
 .volunteer-delete:hover:not(:disabled) { border-color: var(--primitive-red); background: var(--primitive-red-soft); }
 @media (max-width: 640px) { .volunteer-task { grid-template-columns: 1fr; } .volunteer-task-actions { justify-content: space-between; } }
@@ -440,6 +451,8 @@ body:has(.music-player:not(.hidden)) .update-toast { bottom: 120px; }
 .student-table .student-actions .table-button.approve:hover:not(:disabled), .student-table .student-actions .table-button.danger:hover:not(:disabled) { border-color: var(--color-accent); background: var(--primitive-blue-soft); }
 .student-table .student-actions .table-button[data-zh]::after { content: " / " attr(data-zh); display: inline; font-size: 10px; font-weight: 450; line-height: 1.4; }
 .teacher-admin-card { margin-top: 24px; }
+.teacher-selection-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; }
+.teacher-select-all { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: 13px; }
 .teacher-list { display: grid; gap: 8px; margin-top: 18px; }
 .teacher-list-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--color-border); }
 .teacher-list-row strong { overflow-wrap: anywhere; }

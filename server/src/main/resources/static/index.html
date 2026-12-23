@@ -7,12 +7,12 @@
     <meta name="description" content="HBIC Campus Services — campus tools and song requests in one place. HBIC校园服务，校园工具与点歌服务一站可达。">
     <title>HBIC校园服务 · HBIC Campus Services</title>
     <link rel="icon" href="/favicon.svg?v=1.3.5" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css?v=1.3.5&amp;r=20261223-volunteer">
+    <link rel="stylesheet" href="/styles.css?v=1.3.5&amp;r=20261223-signup">
     <link rel="stylesheet" href="/gpa.css?v=1.3.5">
     <script src="/turnstile.js?v=1.3.5" defer></script>
     <script src="/gpa.js?v=1.3.5" defer></script>
-    <script src="/motion.js?v=1.3.5" defer></script>
-    <script src="/app.js?v=1.3.5&amp;r=20261223-volunteer" defer></script>
+    <script src="/motion.js?v=1.3.5&amp;r=20261223-signup" defer></script>
+    <script src="/app.js?v=1.3.5&amp;r=20261223-signup" defer></script>
     <script src="/background.js?v=1.3.5" defer></script>
 </head>
 <body class="student-page">
@@ -126,6 +126,7 @@
             <div class="welcome-actions">
                 <div class="guest-chip" id="guest-chip"><small>Browsing as guest</small><strong>游客浏览 · 登录后参与互动</strong></div>
                 <button class="welcome-guide-button hidden" id="rules-button" type="button" aria-haspopup="dialog" aria-controls="rules-dialog"><span>Song request guide</span><strong>点歌须知</strong><span aria-hidden="true">→</span></button>
+                <button class="welcome-guide-button hidden" id="volunteer-guide-button" type="button" aria-haspopup="dialog" aria-controls="volunteer-guide-dialog"><span>Volunteer guide</span><strong>志愿报名须知</strong><span aria-hidden="true">→</span></button>
             </div>
         </div>
 
@@ -297,7 +298,7 @@
             <section class="stats-row" aria-label="Volunteer overview / 志愿服务概览">
                 <article><strong id="volunteer-graduation-hours">40h</strong><div><span>Canadian hours</span><small>加拿大义工时长</small></div></article>
                 <article><strong id="volunteer-task-count">0</strong><div><span>Service projects</span><small>志愿服务项目</small></div></article>
-                <article><strong>2</strong><div><span>Reward options</span><small>奖励选项</small></div></article>
+                <article><strong id="volunteer-reward-count">0</strong><div><span>Reward options</span><small>奖励选项</small></div></article>
             </section>
             <div class="request-grid">
                 <article class="card request-card">
@@ -313,10 +314,13 @@
                         <textarea id="volunteer-description" maxlength="2000" placeholder="What will volunteers do? / 志愿者需要完成哪些工作？"></textarea>
                         <div class="form-two-columns">
                             <div><label for="volunteer-date">Service date <span class="label-zh">服务日期 *</span></label><input id="volunteer-date" type="date" required></div>
-                            <div><label for="volunteer-duration">Duration in hours <span class="label-zh">志愿时长（小时）*</span></label><input id="volunteer-duration" type="number" min="0.5" max="1000" step="0.5" value="1" required></div>
+                            <div><label for="volunteer-duration">Canadian hours <span class="label-zh">加拿大义工时长（小时）*</span></label><input id="volunteer-duration" type="number" min="0.5" max="1000" step="0.5" value="1" required></div>
                         </div>
+                        <label for="volunteer-capacity">Capacity <span class="label-zh">需要人数 *</span></label>
+                        <input id="volunteer-capacity" type="number" min="1" max="10000" step="1" value="1" required>
                         <label for="volunteer-reward">Reward <span class="label-zh">奖励</span></label>
                         <select id="volunteer-reward"><option value="CUSTOM">Custom / 自定义</option><option value="NONE">No reward / 无奖励</option></select>
+                        <div id="volunteer-custom-reward-container"><label for="volunteer-custom-reward">Custom reward <span class="label-zh">自定义奖励内容</span></label><input id="volunteer-custom-reward" maxlength="120" placeholder="Enter your reward / 请输入奖励内容" required></div>
                         <button class="primary-button full-width" type="submit"><span>Publish service project <span class="button-zh">发布志愿项目</span></span><span aria-hidden="true">→</span></button>
                         <p id="volunteer-error" class="form-error" role="alert"></p>
                     </form>
@@ -475,6 +479,28 @@
     <p class="privacy-note">Authorization is kept only in this server-side site session and is never sent to the browser. <span>授权仅保存在本次服务端站点会话中，不会下发到浏览器。</span></p>
 </dialog>
 
+<dialog id="volunteer-guide-dialog" class="rules-dialog" aria-labelledby="volunteer-guide-title">
+    <button id="close-volunteer-guide" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
+    <p class="eyebrow">VOLUNTEER SIGN-UP GUIDE</p><h2 id="volunteer-guide-title">Before you sign up</h2><p class="section-zh">志愿报名须知</p>
+    <div class="rules-content">1. Sign up early. Confirmed places are assigned on a first-come, first-served basis.
+2. When a project is full, select the waitlist. Candidates are promoted in the order they joined.
+3. Teachers can review participant lists and remove participants from their own projects when necessary.
+4. Students can cancel a confirmed participation once every 180 days. Waitlist requests can be cancelled at any time.
+5. Past projects appear in grey at the bottom of the list.
+6. Rewards follow the text entered by the project publisher.
+
+1. 请尽早报名，正式名额按先到先得分配。
+2. 名额已满时，请加入候补，系统按候补顺序自动转正。
+3. 教师可查看本人项目的报名名单，并在需要时移除参与者。
+4. 学生每 180 天只能取消一次正式参与，候补可随时取消。
+5. 过期项目会显示为灰色并排在列表底部。
+6. 奖励以项目发布者填写的文字为准。</div>
+</dialog>
+<dialog id="volunteer-participants-dialog" class="rules-dialog" aria-labelledby="volunteer-participants-title">
+    <button id="close-volunteer-participants" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
+    <p class="eyebrow">PARTICIPANTS</p><h2 id="volunteer-participants-title">Participant list</h2><p class="section-zh">报名与候补名单</p>
+    <div id="volunteer-participants-list" class="volunteer-participants-list"></div>
+</dialog>
 <dialog id="rules-dialog" class="rules-dialog" aria-labelledby="rules-title">
     <button id="close-rules" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
     <p class="eyebrow">SONG REQUEST GUIDELINES</p><h2 id="rules-title">Before you request a song</h2><p class="section-zh">点歌须知</p>
@@ -490,7 +516,7 @@
         <time id="update-date" datetime="2026-12-23">December 23, 2026 · 2026年12月23日</time>
     </div>
     <ul id="update-list" class="update-list">
-        <li><strong>Volunteer service, together</strong><p>Browse the new Volunteer section for service projects, dates, hours and rewards. Teachers and authorized students can publish projects, and teachers can sign in with their teacher password.</p><small>顶部导航新增志愿服务，可查看服务项目、日期、时长和奖励；教师和被授权的学生可发布项目，教师使用密码登录。</small></li>
+        <li><strong>Volunteer service, together</strong><p>Browse service projects, dates, Canadian hours and custom rewards. Students can sign up for limited places or join an ordered waitlist, with confirmed-participation cancellation available once every 180 days. Teachers and authorized students can publish projects, and teachers can manage their own participant lists.</p><small>顶部导航新增志愿服务，可查看项目、日期、加拿大义工时长和自定义奖励；学生可报名有限名额或按顺序加入候补，每 180 天可取消一次正式参与；教师和被授权的学生可发布项目，教师可管理本人项目的报名名单。</small></li>
     </ul>
 </dialog>
 <aside id="update-toast" class="update-toast hidden" role="status" aria-live="polite" aria-label="Updates / 版本更新">

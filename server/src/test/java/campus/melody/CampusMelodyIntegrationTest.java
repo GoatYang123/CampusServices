@@ -94,6 +94,8 @@ class CampusMelodyIntegrationTest {
         jdbc.update("DELETE FROM song_votes");
         jdbc.update("DELETE FROM operation_logs");
         jdbc.update("DELETE FROM song_requests");
+        jdbc.update("DELETE FROM volunteer_participations");
+        jdbc.update("DELETE FROM volunteer_cancellations");
         jdbc.update("DELETE FROM volunteer_tasks");
         jdbc.update("DELETE FROM volunteer_student_access");
         jdbc.update("DELETE FROM teachers");
@@ -912,6 +914,43 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
+    void adminCanAddAndBatchDeleteTeachers() throws Exception {
+        Login admin = adminLogin();
+        mvc.perform(post("/api/admin/teachers").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "陈老师"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("陈老师"));
+        mvc.perform(post("/api/admin/teachers").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "陈老师"))))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/admin/teachers").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "李老师"))))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/admin/teachers/batch").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "action", "DELETE", "names", java.util.List.of("陈老师", "李老师")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.deleted").value(2));
+        mvc.perform(get("/api/admin/teachers").session(admin.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(post("/api/admin/teachers/batch").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "action", "DELETE", "names", java.util.List.of()))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void teacherImportLoginAndVolunteerTaskFlowWorks() throws Exception {
         Login admin = adminLogin();
         MockMultipartFile file = new MockMultipartFile("file", "teachers.txt", "text/plain",
@@ -945,11 +984,11 @@ class CampusMelodyIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
                                 "title", "校园环境维护", "description", "整理校园公共区域",
-                                "serviceDate", "2099-12-31", "durationHours", 2.5, "reward", "CUSTOM"))))
+                                "serviceDate", "2099-12-31", "durationHours", 2.5, "reward", "CUSTOM", "customReward", "校园纪念品", "capacity", 1))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.title").value("校园环境维护"))
                 .andExpect(jsonPath("$.data.serviceDate").value("2099-12-31"))
-                .andExpect(jsonPath("$.data.reward").value("CUSTOM"))
+                .andExpect(jsonPath("$.data.reward").value("校园纪念品"))
                 .andReturn();
         long id = objectMapper.readTree(created.getResponse().getContentAsString())
                 .path("data").path("id").asLong();
@@ -970,7 +1009,7 @@ class CampusMelodyIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
                                 "title", "学生志愿项目", "serviceDate", "2099-12-31",
-                                "durationHours", 1, "reward", "CUSTOM"))))
+                                "durationHours", 1, "reward", "CUSTOM", "capacity", 1))))
                 .andExpect(status().isForbidden());
         Login admin = adminLogin();
         mvc.perform(patch("/api/admin/students/volunteer").session(admin.session)
@@ -986,9 +1025,9 @@ class CampusMelodyIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
                                 "title", "学生志愿项目", "description", "学生协助校园服务",
-                                "serviceDate", "2099-12-31", "durationHours", 1.5, "reward", "CUSTOM"))))
+                                "serviceDate", "2099-12-31", "durationHours", 1.5, "reward", "CUSTOM", "customReward", "定制饮品", "capacity", 1))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.reward").value("CUSTOM"))
+                .andExpect(jsonPath("$.data.reward").value("定制饮品"))
                 .andReturn();
         long id = objectMapper.readTree(created.getResponse().getContentAsString())
                 .path("data").path("id").asLong();
@@ -1009,6 +1048,153 @@ class CampusMelodyIntegrationTest {
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.volunteerGraduationHours").value(48.5));
+    }
+
+    @Test
+    void onlyPublisherAndYangGoatCanDeleteTasksAndManageTheirParticipants() throws Exception {
+        Login admin = adminLogin();
+        MockMultipartFile file = new MockMultipartFile("file", "teachers.txt", "text/plain", "王老师\n李老师".getBytes(StandardCharsets.UTF_8));
+        mvc.perform(multipart("/api/admin/teachers/import").file(file).session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf))
+                .andExpect(status().isOk());
+        MvcResult teacherLogin = mvc.perform(post("/api/auth/teacher/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", "王老师", "password", "hbic@5201314"))))
+                .andExpect(status().isOk()).andReturn();
+        MockHttpSession teacher = (MockHttpSession) teacherLogin.getRequest().getSession(false);
+        MvcResult created = mvc.perform(post("/api/volunteer/tasks").session(teacher)
+                        .header("X-CSRF-Token", teacher.getAttribute("CSRF_TOKEN").toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "title", "教师维护项目", "description", "由教师创建",
+                                "serviceDate", "2099-12-31", "durationHours", 2, "reward", "NONE", "capacity", 1))))
+                .andExpect(status().isOk()).andReturn();
+        long id = objectMapper.readTree(created.getResponse().getContentAsString()).path("data").path("id").asLong();
+
+        MvcResult otherTeacherLogin = mvc.perform(post("/api/auth/teacher/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", "李老师", "password", "hbic@5201314"))))
+                .andExpect(status().isOk()).andReturn();
+        MockHttpSession otherTeacher = (MockHttpSession) otherTeacherLogin.getRequest().getSession(false);
+        String otherTeacherCsrf = otherTeacher.getAttribute("CSRF_TOKEN").toString();
+        mvc.perform(get("/api/volunteer/tasks/{id}/participants", id).session(otherTeacher))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/volunteer/tasks/{id}", id).session(otherTeacher)
+                        .header("X-CSRF-Token", otherTeacherCsrf))
+                .andExpect(status().isForbidden());
+
+        Login other = login("李四");
+        mvc.perform(patch("/api/admin/students/volunteer").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "李四", "enabled", true))))
+                .andExpect(status().isOk());
+        mvc.perform(delete("/api/volunteer/tasks/{id}", id).session(other.session)
+                        .header("X-CSRF-Token", other.csrf))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/admin/students").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "Yang Goat"))))
+                .andExpect(status().isOk());
+        mvc.perform(patch("/api/admin/students/volunteer").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "Yang Goat", "enabled", true))))
+                .andExpect(status().isOk());
+        Login developer = login("Yang Goat");
+        mvc.perform(delete("/api/volunteer/tasks/{id}", id).session(developer.session)
+                        .header("X-CSRF-Token", developer.csrf))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.deleted").value(true));
+    }
+
+    @Test
+    void signupCapacityWaitlistPromotionAndCancellationCooldownWork() throws Exception {
+        Login admin = adminLogin();
+        MockMultipartFile file = new MockMultipartFile("file", "teachers.txt", "text/plain", "王老师".getBytes(StandardCharsets.UTF_8));
+        mvc.perform(multipart("/api/admin/teachers/import").file(file).session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf))
+                .andExpect(status().isOk());
+        MvcResult teacherLogin = mvc.perform(post("/api/auth/teacher/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "name", "王老师", "password", "hbic@5201314"))))
+                .andExpect(status().isOk()).andReturn();
+        MockHttpSession teacher = (MockHttpSession) teacherLogin.getRequest().getSession(false);
+        MvcResult created = mvc.perform(post("/api/volunteer/tasks").session(teacher)
+                        .header("X-CSRF-Token", teacher.getAttribute("CSRF_TOKEN").toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "title", "限一人项目", "description", "测试候补", "serviceDate", "2099-12-31",
+                                "durationHours", 1, "reward", "NONE", "capacity", 1))))
+                .andExpect(status().isOk()).andReturn();
+        long taskId = objectMapper.readTree(created.getResponse().getContentAsString()).path("data").path("id").asLong();
+
+        Login first = login("张三");
+        mvc.perform(post("/api/volunteer/tasks/{id}/signup", taskId).session(first.session)
+                        .header("X-CSRF-Token", first.csrf))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CONFIRMED"));
+        mvc.perform(post("/api/volunteer/tasks/{id}/signup", taskId).session(first.session)
+                        .header("X-CSRF-Token", first.csrf))
+                .andExpect(status().isConflict());
+        Login second = login("李四");
+        mvc.perform(post("/api/volunteer/tasks/{id}/signup", taskId).session(second.session)
+                        .header("X-CSRF-Token", second.csrf))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("WAITLIST"))
+                .andExpect(jsonPath("$.data.position").value(1));
+        MvcResult participants = mvc.perform(get("/api/volunteer/tasks/{id}/participants", taskId).session(teacher))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].studentName").value("张三"))
+                .andExpect(jsonPath("$.data[1].studentName").value("李四"))
+                .andExpect(jsonPath("$.data[1].status").value("WAITLIST"))
+                .andReturn();
+        long firstParticipation = objectMapper.readTree(participants.getResponse().getContentAsString())
+                .path("data").path(0).path("id").asLong();
+        mvc.perform(delete("/api/volunteer/participants/{id}", firstParticipation).session(teacher)
+                        .header("X-CSRF-Token", teacher.getAttribute("CSRF_TOKEN").toString()))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/volunteer/tasks/{id}/participants", taskId).session(teacher))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].studentName").value("李四"))
+                .andExpect(jsonPath("$.data[0].status").value("CONFIRMED"));
+
+        MvcResult secondTask = mvc.perform(post("/api/volunteer/tasks").session(teacher)
+                        .header("X-CSRF-Token", teacher.getAttribute("CSRF_TOKEN").toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "title", "第二次取消", "serviceDate", "2099-12-31", "durationHours", 1,
+                                "reward", "NONE", "capacity", 1))))
+                .andExpect(status().isOk()).andReturn();
+        long secondTaskId = objectMapper.readTree(secondTask.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+        mvc.perform(post("/api/volunteer/tasks/{id}/signup", secondTaskId).session(first.session)
+                        .header("X-CSRF-Token", first.csrf))
+                .andExpect(status().isOk());
+        mvc.perform(delete("/api/volunteer/tasks/{id}/signup", secondTaskId).session(first.session)
+                        .header("X-CSRF-Token", first.csrf))
+                .andExpect(status().isOk());
+
+        MvcResult thirdTask = mvc.perform(post("/api/volunteer/tasks").session(teacher)
+                        .header("X-CSRF-Token", teacher.getAttribute("CSRF_TOKEN").toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "title", "半年内再次取消", "serviceDate", "2099-12-31", "durationHours", 1,
+                                "reward", "NONE", "capacity", 1))))
+                .andExpect(status().isOk()).andReturn();
+        long thirdTaskId = objectMapper.readTree(thirdTask.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+        mvc.perform(post("/api/volunteer/tasks/{id}/signup", thirdTaskId).session(first.session)
+                        .header("X-CSRF-Token", first.csrf))
+                .andExpect(status().isOk());
+        mvc.perform(delete("/api/volunteer/tasks/{id}/signup", thirdTaskId).session(first.session)
+                        .header("X-CSRF-Token", first.csrf))
+                .andExpect(status().isConflict());
     }
 
     @Test

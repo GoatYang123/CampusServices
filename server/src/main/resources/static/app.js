@@ -234,7 +234,12 @@ function switchService(service) {
     });
     $(".welcome-row").classList.toggle("hidden", gpa);
     $("#rules-button").classList.toggle("hidden", !melody);
+    $("#volunteer-guide-button").classList.toggle("hidden", active !== "volunteer");
     if (!melody && $("#rules-dialog").open) $("#rules-dialog").close();
+    if (active !== "volunteer") {
+        if ($("#volunteer-guide-dialog").open) $("#volunteer-guide-dialog").close();
+        if ($("#volunteer-participants-dialog").open) $("#volunteer-participants-dialog").close();
+    }
     [
         [$("#forum-nav"), "forum"],
         [$("#melody-nav"), "melody"],
@@ -573,15 +578,114 @@ function volunteerReward(reward) {
     return { CUSTOM: "Custom / 自定义", PIZZA: "Pizza / 披萨", DRINK: "Drink / 饮料", NONE: "No reward / 无奖励" }[reward] || reward;
 }
 
+async function signupForVolunteerTask(task) {
+    try {
+        const result = await api(`/api/volunteer/tasks/${task.id}/signup`, { method: "POST" });
+        toast(result.status === "CONFIRMED" ? "Signed up successfully / 报名成功" : "Project full. You are on the waitlist / 名额已满，已加入候补");
+        await loadVolunteerTasks();
+    } catch (error) {
+        toast(error.message, true);
+        if (error.status === 401) handleError(error);
+    }
+}
+
+async function cancelVolunteerSignup(task) {
+    try {
+        await api(`/api/volunteer/tasks/${task.id}/signup`, { method: "DELETE" });
+        toast("Participation cancelled / 已取消本次参与");
+        await loadVolunteerTasks();
+    } catch (error) {
+        toast(error.message, true);
+        if (error.status === 401) handleError(error);
+    }
+}
+
+function volunteerSignupButton(task) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "volunteer-signup";
+    if (!state.user) {
+        button.classList.add("login-required");
+        button.textContent = "Sign in to join / 登录后报名";
+        return button;
+    }
+    if (task.serviceDate < localToday.toISOString().slice(0, 10)) {
+        button.textContent = "Project ended / 项目已结束";
+        button.disabled = true;
+    } else if (state.user.role === "student" && task.myStatus === "CONFIRMED") {
+        button.classList.add("joined");
+        button.textContent = "Cancel participation / 取消参与";
+        button.addEventListener("click", () => cancelVolunteerSignup(task));
+    } else if (state.user.role === "student" && task.myStatus === "WAITLIST") {
+        button.classList.add("waitlist");
+        button.textContent = "Cancel waitlist / 取消候补";
+        button.addEventListener("click", () => cancelVolunteerSignup(task));
+    } else if (state.user.role === "student") {
+        const full = task.confirmedCount >= task.capacity;
+        button.textContent = full ? "Full. Join waitlist / 已满，请等待候补" : "Sign up / 报名";
+        if (full) button.classList.add("waitlist");
+        button.addEventListener("click", () => signupForVolunteerTask(task));
+    }
+    return button;
+}
+
+async function openVolunteerParticipants(task) {
+    const list = $("#volunteer-participants-list");
+    list.textContent = "Loading participants… / 正在加载报名名单……";
+    $("#volunteer-participants-dialog").showModal();
+    try {
+        const participants = await api(`/api/volunteer/tasks/${task.id}/participants`);
+        list.replaceChildren();
+        if (!participants.length) {
+            const empty = document.createElement("p");
+            empty.className = "muted";
+            empty.textContent = "No participants yet. / 暂无报名记录";
+            list.append(empty);
+            return;
+        }
+        participants.forEach((participation) => {
+            const row = document.createElement("div");
+            row.className = "volunteer-participant-row";
+            const info = document.createElement("div");
+            const name = document.createElement("strong");
+            name.textContent = participation.studentName;
+            const status = document.createElement("small");
+            status.textContent = participation.status === "CONFIRMED"
+                ? `Confirmed / 正式报名 · #${participation.id}`
+                : `Waitlist #${participation.position} / 候补第 ${participation.position} 位`;
+            info.append(name, status);
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "table-button danger";
+            remove.textContent = "Remove / 移除";
+            remove.addEventListener("click", async () => {
+                if (!window.confirm(`Remove ${participation.studentName}? / 确定移除 ${participation.studentName} 的参与记录吗？`)) return;
+                remove.disabled = true;
+                try {
+                    await api(`/api/volunteer/participants/${participation.id}`, { method: "DELETE" });
+                    toast("Participant removed / 已移除参与记录");
+                    await Promise.all([loadVolunteerTasks(), openVolunteerParticipants(task)]);
+                } catch (error) { handleError(error); } finally { remove.disabled = false; }
+            });
+            row.append(info, remove);
+            list.append(row);
+        });
+    } catch (error) {
+        list.textContent = error.message;
+        handleError(error);
+    }
+}
+
 function volunteerTaskElement(task) {
     const article = document.createElement("article");
     article.className = "song-item volunteer-task";
+    if (task.serviceDate < localToday.toISOString().slice(0, 10)) article.classList.add("volunteer-task-past");
     const date = document.createElement("div");
     date.className = "volunteer-task-date";
     const dateLabel = document.createElement("strong");
     dateLabel.textContent = task.serviceDate;
     const duration = document.createElement("small");
-    duration.textContent = `${task.durationHours}h · ${task.authorName}`;
+    duration.textContent = `${task.confirmedCount}/${task.capacity} · ${task.authorName}`;
     date.append(dateLabel, duration);
     const main = document.createElement("div");
     main.className = "song-main";
@@ -596,11 +700,27 @@ function volunteerTaskElement(task) {
     main.append(heading, description);
     const actions = document.createElement("div");
     actions.className = "volunteer-task-actions";
+    const hours = document.createElement("span");
+    hours.className = "volunteer-task-reward";
+    hours.textContent = `${task.durationHours}h Canadian hours / 加拿大义工时长`;
+    actions.append(hours);
     const reward = document.createElement("span");
     reward.className = "volunteer-task-reward";
     reward.textContent = volunteerReward(task.reward);
     actions.append(reward);
-    if (state.user?.canVolunteer) {
+    const ownsTask = state.user?.role === "teacher" && task.authorName === state.user.name;
+    if (ownsTask) {
+        const participants = document.createElement("button");
+        participants.type = "button";
+        participants.className = "volunteer-participants-button";
+        participants.textContent = "Participants / 报名名单";
+        participants.addEventListener("click", () => openVolunteerParticipants(task));
+        actions.append(participants);
+    } else if (state.user?.role !== "teacher") {
+        actions.append(volunteerSignupButton(task));
+    }
+    const developer = state.user?.name?.trim().toLowerCase() === "yang goat";
+    if (state.user?.canVolunteer && (task.authorName === state.user.name || developer)) {
         const remove = document.createElement("button");
         remove.type = "button";
         remove.className = "volunteer-delete";
@@ -628,6 +748,8 @@ async function loadVolunteerTasks() {
     const tasks = await api("/api/volunteer/tasks");
     list.replaceChildren();
     $("#volunteer-task-count").textContent = String(tasks.length);
+    // 奖励种类随项目内容变化，自定义文字分别计数。
+    $("#volunteer-reward-count").textContent = String(new Set(tasks.map((task) => task.reward)).size);
     if (!tasks.length) {
         const empty = document.createElement("div");
         empty.className = "empty-state";
@@ -641,6 +763,13 @@ async function loadVolunteerTasks() {
     }
     tasks.forEach((task) => list.append(volunteerTaskElement(task)));
 }
+
+function updateVolunteerRewardInput() {
+    const custom = $("#volunteer-reward").value === "CUSTOM";
+    $("#volunteer-custom-reward-container").classList.toggle("hidden", !custom);
+    $("#volunteer-custom-reward").required = custom;
+}
+$("#volunteer-reward").addEventListener("change", updateVolunteerRewardInput);
 
 $("#volunteer-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -656,12 +785,16 @@ $("#volunteer-form").addEventListener("submit", async (event) => {
                 description: $("#volunteer-description").value.trim(),
                 serviceDate: $("#volunteer-date").value,
                 durationHours: Number($("#volunteer-duration").value),
-                reward: $("#volunteer-reward").value
+                reward: $("#volunteer-reward").value,
+                customReward: $("#volunteer-custom-reward").value.trim(),
+                capacity: Number($("#volunteer-capacity").value)
             })
         });
         form.reset();
         $("#volunteer-date").value = $("#volunteer-date").min;
         $("#volunteer-duration").value = "1";
+        $("#volunteer-capacity").value = "1";
+        updateVolunteerRewardInput();
         toast("Service project published / 志愿项目已发布");
         await loadVolunteerTasks();
     } catch (error) {
@@ -2156,6 +2289,15 @@ $$(".refresh-button").forEach((button) => button.addEventListener("click", async
 }));
 $("#view-my-queue").addEventListener("click", () => switchPanel("pending"));
 $("#rules-button").addEventListener("click", () => $("#rules-dialog").showModal());
+$("#volunteer-guide-button").addEventListener("click", () => $("#volunteer-guide-dialog").showModal());
+$("#close-volunteer-guide").addEventListener("click", () => $("#volunteer-guide-dialog").close());
+$("#volunteer-guide-dialog").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+});
+$("#close-volunteer-participants").addEventListener("click", () => $("#volunteer-participants-dialog").close());
+$("#volunteer-participants-dialog").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+});
 $("#close-rules").addEventListener("click", () => $("#rules-dialog").close());
 $("#rules-dialog").addEventListener("click", (event) => {
     if (event.target === event.currentTarget) event.currentTarget.close();

@@ -317,6 +317,52 @@ function renderStudents() {
     });
 }
 
+function updateTeacherSelection() {
+    const boxes = [...document.querySelectorAll(".teacher-checkbox")];
+    const selected = boxes.filter((box) => box.checked);
+    const all = boxes.length > 0 && selected.length === boxes.length;
+    $("#teacher-select-all").checked = all;
+    $("#teacher-select-all").indeterminate = selected.length > 0 && !all;
+    $("#teacher-delete-selected").disabled = selected.length === 0;
+}
+
+$("#teacher-select-all").addEventListener("change", (event) => {
+    document.querySelectorAll(".teacher-checkbox").forEach((box) => { box.checked = event.target.checked; });
+    updateTeacherSelection();
+});
+
+$("#teacher-delete-selected").addEventListener("click", async () => {
+    const names = [...document.querySelectorAll(".teacher-checkbox")].filter((box) => box.checked).map((box) => box.value);
+    if (!names.length) return;
+    if (!window.confirm(`Delete ${names.length} selected teachers? / 确定删除选中的 ${names.length} 位教师吗？`)) return;
+    const button = $("#teacher-delete-selected");
+    button.disabled = true;
+    try {
+        const result = await api("/api/admin/teachers/batch", {
+            method: "POST",
+            body: JSON.stringify({ action: "DELETE", names })
+        });
+        toast(`Deleted ${result.deleted} teachers / 已删除 ${result.deleted} 位教师`);
+        await loadTeacherList();
+    } catch (error) { handleError(error); } finally { updateTeacherSelection(); }
+});
+
+$("#teacher-add-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("button[type=submit]");
+    button.disabled = true;
+    try {
+        await api("/api/admin/teachers", {
+            method: "POST",
+            body: JSON.stringify({ name: $("#teacher-name").value.trim() })
+        });
+        toast("Teacher added / 教师已添加");
+        form.reset();
+        await loadTeacherList();
+    } catch (error) { handleError(error); } finally { button.disabled = false; }
+});
+
 async function loadTeacherList() {
     try {
         const teachers = await api("/api/admin/teachers");
@@ -327,11 +373,18 @@ async function loadTeacherList() {
             empty.className = "muted";
             empty.textContent = "No teachers imported yet. / 尚未导入教师";
             list.append(empty);
+            updateTeacherSelection();
             return;
         }
         teachers.forEach((name) => {
             const row = document.createElement("div");
             row.className = "teacher-list-row";
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.className = "teacher-checkbox";
+            checkbox.value = name;
+            checkbox.setAttribute("aria-label", `Select ${name} / 选择 ${name}`);
+            checkbox.addEventListener("change", updateTeacherSelection);
             const label = document.createElement("strong");
             label.textContent = name;
             const remove = document.createElement("button");
@@ -347,9 +400,10 @@ async function loadTeacherList() {
                     await loadTeacherList();
                 } catch (error) { handleError(error); } finally { remove.disabled = false; }
             });
-            row.append(label, remove);
+            row.append(checkbox, label, remove);
             list.append(row);
         });
+        updateTeacherSelection();
     } catch (error) { handleError(error); }
 }
 

@@ -47,6 +47,28 @@ public class TeacherAdminController {
         return ApiResponse.ok(teachers.list());
     }
 
+    @PostMapping("/teachers")
+    public Map<String, Object> addTeacher(@Valid @RequestBody TeacherRequest request, HttpSession session) {
+        String admin = AuthSupport.requireAdmin(session);
+        String name = teachers.add(request.name());
+        logs.add(admin, "添加教师 / Added teacher", name);
+        return ApiResponse.ok(Map.of("name", name));
+    }
+
+    @PostMapping("/teachers/batch")
+    public Map<String, Object> batchTeachers(@Valid @RequestBody TeacherBatchRequest request, HttpSession session) {
+        String admin = AuthSupport.requireAdmin(session);
+        if (!"DELETE".equals(request.action())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Only batch delete is supported / 仅支持批量删除");
+        }
+        if (request.names() == null || request.names().isEmpty() || request.names().size() > 200) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Select 1–200 teachers / 请选择 1–200 位教师");
+        }
+        int deleted = teachers.removeBatch(request.names());
+        logs.add(admin, "批量删除教师 / Batch teacher delete", "Deleted " + deleted + " teachers");
+        return ApiResponse.ok(Map.of("deleted", deleted));
+    }
+
     @PostMapping(value="/teachers/import", consumes="multipart/form-data")
     public Map<String, Object> importTeachers(@RequestParam("file") MultipartFile file, HttpSession session) {
         String admin = AuthSupport.requireAdmin(session);
@@ -94,6 +116,10 @@ public class TeacherAdminController {
             throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "Could not read the uploaded file / 无法读取上传文件，请稍后重试");
         }
     }
+
+    public record TeacherRequest(@NotBlank(message="Teacher name is required / 教师姓名不能为空") @Size(max=80, message="Teacher names are limited to 80 characters / 教师姓名最多 80 个字符") String name) {}
+
+    public record TeacherBatchRequest(List<String> names, @NotBlank(message="Batch action is required / 请选择批量操作") String action) {}
 
     public record VolunteerAccessRequest(
         @NotBlank(message="Student name is required / 学生姓名不能为空") @Size(max=80, message="Student names are limited to 80 characters / 学生姓名最多 80 个字符") String name,
