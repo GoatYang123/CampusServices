@@ -231,8 +231,18 @@ const SERVICE_SLOGAN_DEFAULTS = {
 function applyServiceSlogans(settings = state.settings) {
     const active = SERVICE_SLOGAN_DEFAULTS[state.activeService] ? state.activeService : "forum";
     const defaults = SERVICE_SLOGAN_DEFAULTS[active];
-    $("#service-title").textContent = settings?.[`${active}Title`]?.trim() || defaults.title;
-    $("#service-description").textContent = settings?.[`${active}Subtitle`]?.trim() || defaults.subtitle;
+    const title = settings?.[`${active}Title`]?.trim() || defaults.title;
+    const subtitle = settings?.[`${active}Subtitle`]?.trim() || defaults.subtitle;
+    if (active === "gpa") {
+        if (window.CampusGpa?.applySlogans) window.CampusGpa.applySlogans({ gpaTitle: title, gpaSubtitle: subtitle });
+        else {
+            $("#gpa-title").textContent = title;
+            $("#gpa-view .gpa-hero > p").textContent = subtitle;
+        }
+        return;
+    }
+    $("#service-title").textContent = title;
+    $("#service-description").textContent = subtitle;
 }
 
 function switchService(service) {

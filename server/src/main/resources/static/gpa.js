@@ -19,6 +19,12 @@ let formDirty = false;
 let turnstileEnabled = false;
 let draggedAssessment = null;
 
+function applySlogans(settings = {}) {
+    // GPA 使用独立欢迎区，必须同步主站内嵌页面与 gpa.html。
+    document.querySelector("#gpa-title").textContent = settings.gpaTitle?.trim() || "Every mark. Every weight.";
+    document.querySelector(".gpa-hero > p").textContent = settings.gpaSubtitle?.trim() || "每一项成绩，都有它自己的分量。";
+}
+
 const defaults = [
     { name: "Quiz 1", category: "QUIZ", weight: "10", score: "85" },
     { name: "Assignment 1", category: "ASSIGNMENT", weight: "20", score: "88" },
@@ -542,6 +548,7 @@ function initialize() {
                 api("/api/settings/public")
             ]);
             turnstileEnabled = Boolean(settings.turnstileEnabled);
+            applySlogans(settings);
             CampusTurnstile.configure(settings);
             await prepareGpaTurnstile();
             applySession(session);
@@ -561,7 +568,7 @@ function setSession(session) {
     }
 }
 
-return { initialize, setSession };
+return { initialize, setSession, applySlogans };
 })();
 
 if (document.body.classList.contains("gpa-page")) {
