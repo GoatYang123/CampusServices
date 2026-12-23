@@ -314,7 +314,9 @@ class CampusMelodyIntegrationTest {
                 assertThat(html).contains("id=\"account-profile-button\"", "id=\"profile-dialog\"",
                         "id=\"profile-birth-date\"", "id=\"profile-signature\"",
                         "id=\"volunteer-publisher-layout\"", "id=\"volunteer-teacher-tips\"",
-                        "id=\"volunteer-student-guide\"", "id=\"volunteer-student-login\"")
+                        "id=\"volunteer-student-guide\"", "id=\"volunteer-student-login\"",
+                        "auth-switch-indicator segmented-indicator", "class=\"segmented-indicator\"",
+                        "top-nav-indicator")
                         .doesNotContain("id=\"volunteer-guest-prompt\"");
             }
             if (!path.equals("/admin.html")) {
@@ -325,20 +327,21 @@ class CampusMelodyIntegrationTest {
                 assertThat(html).contains("href=\"/?view=volunteer\"");
             }
             if (path.equals("/admin.html")) {
-                assertThat(html).contains("admin-bulk.js?v=1.3.5");
+                assertThat(html).contains("admin-bulk.js?v=1.3.5", "class=\"segmented-indicator\"");
             }
         }
         String css = mvc.perform(get("/styles.css")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(css).contains("motion-ripple", "motion-view-enter", "prefers-reduced-motion",
-                ".header-actions.mobile-open", ".mobile-menu-toggle", ".volunteer-student-guide-steps");
+                ".header-actions.mobile-open", ".mobile-menu-toggle", ".volunteer-student-guide-steps",
+                ".segmented-indicator");
         String navigation = mvc.perform(get("/navigation.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(navigation).contains("mobile-open", "Escape", "aria-expanded");
         String app = mvc.perform(get("/app.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(app).contains("$(\"#teacher-tab\").addEventListener(\"click\", () => switchAuthPanel(\"teacher\"))",
-                "forum-pin-action", "yangding", "jaychen");
+                "forum-pin-action", "yangding", "jaychen", "moveAuthIndicator");
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.version").value("1.3.5"))
