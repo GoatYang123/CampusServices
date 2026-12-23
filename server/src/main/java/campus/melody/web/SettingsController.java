@@ -51,6 +51,14 @@ public class SettingsController {
         linkedHashMap.put("requestsOpen", appSettings.requestsOpen());
         linkedHashMap.put("votesOpen", appSettings.votesOpen());
         linkedHashMap.put("volunteerGraduationHours", appSettings.volunteerGraduationHours());
+        linkedHashMap.put("forumTitle", appSettings.forumTitle());
+        linkedHashMap.put("forumSubtitle", appSettings.forumSubtitle());
+        linkedHashMap.put("melodyTitle", appSettings.melodyTitle());
+        linkedHashMap.put("melodySubtitle", appSettings.melodySubtitle());
+        linkedHashMap.put("volunteerTitle", appSettings.volunteerTitle());
+        linkedHashMap.put("volunteerSubtitle", appSettings.volunteerSubtitle());
+        linkedHashMap.put("gpaTitle", appSettings.gpaTitle());
+        linkedHashMap.put("gpaSubtitle", appSettings.gpaSubtitle());
         linkedHashMap.put("pendingCount", this.songs.countApproved(false));
         linkedHashMap.put("playedCount", this.songs.countApproved(true));
         linkedHashMap.put("studentCount", this.students.count());

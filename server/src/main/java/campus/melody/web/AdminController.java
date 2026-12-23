@@ -24,6 +24,7 @@
  */
 package campus.melody.web;
 
+import campus.melody.model.AppSettings;
 import campus.melody.repository.OperationLogRepository;
 import campus.melody.repository.SettingsRepository;
 import campus.melody.repository.SongRepository;
@@ -279,7 +280,12 @@ public class AdminController {
     @PatchMapping(value={"/settings"})
     public Map<String, Object> updateSettings(@Valid @RequestBody SettingsRequest settingsRequest, HttpSession httpSession) {
         String string = AuthSupport.requireAdmin(httpSession);
-        this.settings.update(settingsRequest.siteName().strip(), settingsRequest.siteDescription().strip(), settingsRequest.announcement().strip(), settingsRequest.rules().strip(), settingsRequest.registrationOpen(), settingsRequest.requestsOpen(), settingsRequest.votesOpen(), settingsRequest.volunteerGraduationHours() == null ? 40 : settingsRequest.volunteerGraduationHours());
+        AppSettings current = this.settings.get();
+        this.settings.update(settingsRequest.siteName().strip(), settingsRequest.siteDescription().strip(), settingsRequest.announcement().strip(), settingsRequest.rules().strip(), settingsRequest.registrationOpen(), settingsRequest.requestsOpen(), settingsRequest.votesOpen(), settingsRequest.volunteerGraduationHours() == null ? 40 : settingsRequest.volunteerGraduationHours(),
+            textOrDefault(settingsRequest.forumTitle(), current.forumTitle()), textOrDefault(settingsRequest.forumSubtitle(), current.forumSubtitle()),
+            textOrDefault(settingsRequest.melodyTitle(), current.melodyTitle()), textOrDefault(settingsRequest.melodySubtitle(), current.melodySubtitle()),
+            textOrDefault(settingsRequest.volunteerTitle(), current.volunteerTitle()), textOrDefault(settingsRequest.volunteerSubtitle(), current.volunteerSubtitle()),
+            textOrDefault(settingsRequest.gpaTitle(), current.gpaTitle()), textOrDefault(settingsRequest.gpaSubtitle(), current.gpaSubtitle()));
         this.logs.add(string, "\u66f4\u65b0\u7f51\u7ad9\u4e0e\u5f00\u653e\u8bbe\u7f6e / Updated site settings", "System settings / \u7cfb\u7edf\u8bbe\u7f6e");
         return ApiResponse.ok(this.settings.get());
     }
@@ -323,12 +329,25 @@ public class AdminController {
     public record VideoUploaderRequest(@NotBlank(message="Student name is required / \u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="Student names are limited to 80 characters / \u5b66\u751f\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") @NotBlank(message="Student name is required / \u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="Student names are limited to 80 characters / \u5b66\u751f\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") String name, @NotNull(message="Video permission is required / \u8bf7\u6307\u5b9a\u89c6\u9891\u53d1\u5e03\u6743\u9650") @NotNull(message="Video permission is required / \u8bf7\u6307\u5b9a\u89c6\u9891\u53d1\u5e03\u6743\u9650") Boolean enabled) {
     }
 
+    private static String textOrDefault(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value.strip();
+    }
+
     public record BulkSongsRequest(List<Long> ids, String action) {
     }
 
     public record BulkStudentsRequest(List<String> names, String action) {
     }
 
-    public record SettingsRequest(@NotBlank(message="Site name is required / \u7f51\u7ad9\u540d\u79f0\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=120, message="Site name is limited to 120 characters / \u7f51\u7ad9\u540d\u79f0\u6700\u591a 120 \u4e2a\u5b57\u7b26") @NotBlank(message="Site name is required / \u7f51\u7ad9\u540d\u79f0\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=120, message="Site name is limited to 120 characters / \u7f51\u7ad9\u540d\u79f0\u6700\u591a 120 \u4e2a\u5b57\u7b26") String siteName, @NotBlank(message="Site description is required / \u7f51\u7ad9\u7b80\u4ecb\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=2000, message="Site description is limited to 2000 characters / \u7f51\u7ad9\u7b80\u4ecb\u6700\u591a 2000 \u4e2a\u5b57\u7b26") @NotBlank(message="Site description is required / \u7f51\u7ad9\u7b80\u4ecb\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=2000, message="Site description is limited to 2000 characters / \u7f51\u7ad9\u7b80\u4ecb\u6700\u591a 2000 \u4e2a\u5b57\u7b26") String siteDescription, @NotBlank(message="Announcement is required / \u516c\u544a\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=5000, message="Announcement is limited to 5000 characters / \u516c\u544a\u6700\u591a 5000 \u4e2a\u5b57\u7b26") @NotBlank(message="Announcement is required / \u516c\u544a\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=5000, message="Announcement is limited to 5000 characters / \u516c\u544a\u6700\u591a 5000 \u4e2a\u5b57\u7b26") String announcement, @NotBlank(message="Rules are required / \u89c4\u5219\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=10000, message="Rules are limited to 10000 characters / \u89c4\u5219\u6700\u591a 10000 \u4e2a\u5b57\u7b26") @NotBlank(message="Rules are required / \u89c4\u5219\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=10000, message="Rules are limited to 10000 characters / \u89c4\u5219\u6700\u591a 10000 \u4e2a\u5b57\u7b26") String rules, @NotNull Boolean registrationOpen, @NotNull Boolean requestsOpen, @NotNull Boolean votesOpen, @Positive(message="Graduation hours must be positive / 毕业志愿时长必须大于 0") @Max(value=1000, message="Graduation hours cannot exceed 1000 / 毕业志愿时长不能超过 1000 小时") Double volunteerGraduationHours) {
+    public record SettingsRequest(@NotBlank(message="Site name is required / \u7f51\u7ad9\u540d\u79f0\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=120, message="Site name is limited to 120 characters / \u7f51\u7ad9\u540d\u79f0\u6700\u591a 120 \u4e2a\u5b57\u7b26") @NotBlank(message="Site name is required / \u7f51\u7ad9\u540d\u79f0\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=120, message="Site name is limited to 120 characters / \u7f51\u7ad9\u540d\u79f0\u6700\u591a 120 \u4e2a\u5b57\u7b26") String siteName, @NotBlank(message="Site description is required / \u7f51\u7ad9\u7b80\u4ecb\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=2000, message="Site description is limited to 2000 characters / \u7f51\u7ad9\u7b80\u4ecb\u6700\u591a 2000 \u4e2a\u5b57\u7b26") @NotBlank(message="Site description is required / \u7f51\u7ad9\u7b80\u4ecb\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=2000, message="Site description is limited to 2000 characters / \u7f51\u7ad9\u7b80\u4ecb\u6700\u591a 2000 \u4e2a\u5b57\u7b26") String siteDescription, @NotBlank(message="Announcement is required / \u516c\u544a\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=5000, message="Announcement is limited to 5000 characters / \u516c\u544a\u6700\u591a 5000 \u4e2a\u5b57\u7b26") @NotBlank(message="Announcement is required / \u516c\u544a\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=5000, message="Announcement is limited to 5000 characters / \u516c\u544a\u6700\u591a 5000 \u4e2a\u5b57\u7b26") String announcement, @NotBlank(message="Rules are required / \u89c4\u5219\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=10000, message="Rules are limited to 10000 characters / \u89c4\u5219\u6700\u591a 10000 \u4e2a\u5b57\u7b26") @NotBlank(message="Rules are required / \u89c4\u5219\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=10000, message="Rules are limited to 10000 characters / \u89c4\u5219\u6700\u591a 10000 \u4e2a\u5b57\u7b26") String rules, @NotNull Boolean registrationOpen, @NotNull Boolean requestsOpen, @NotNull Boolean votesOpen,
+        @Size(max=120, message="Forum title is limited to 120 characters / 论坛主标题最多 120 个字符") String forumTitle,
+        @Size(max=240, message="Forum subtitle is limited to 240 characters / 论坛副标题最多 240 个字符") String forumSubtitle,
+        @Size(max=120, message="Melody title is limited to 120 characters / 点歌台主标题最多 120 个字符") String melodyTitle,
+        @Size(max=240, message="Melody subtitle is limited to 240 characters / 点歌台副标题最多 240 个字符") String melodySubtitle,
+        @Size(max=120, message="Volunteer title is limited to 120 characters / 志愿主标题最多 120 个字符") String volunteerTitle,
+        @Size(max=240, message="Volunteer subtitle is limited to 240 characters / 志愿副标题最多 240 个字符") String volunteerSubtitle,
+        @Size(max=120, message="GPA title is limited to 120 characters / GPA 主标题最多 120 个字符") String gpaTitle,
+        @Size(max=240, message="GPA subtitle is limited to 240 characters / GPA 副标题最多 240 个字符") String gpaSubtitle,
+        @Positive(message="Graduation hours must be positive / 毕业志愿时长必须大于 0") @Max(value=1000, message="Graduation hours cannot exceed 1000 / 毕业志愿时长不能超过 1000 小时") Double volunteerGraduationHours) {
     }
 }
