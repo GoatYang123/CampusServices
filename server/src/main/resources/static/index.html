@@ -6,28 +6,28 @@
     <meta name="theme-color" content="#f5f5f7">
     <meta name="description" content="HBIC Campus Services — campus tools and song requests in one place. HBIC校园服务，校园工具与点歌服务一站可达。">
     <title>HBIC校园服务 · HBIC Campus Services</title>
-    <link rel="icon" href="/favicon.svg?v=1.3.4.1222V2" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css?v=1.3.4.1222V2&amp;r=20261220-lyrics">
-    <link rel="stylesheet" href="/gpa.css?v=1.3.4.1222V2">
-    <script src="/turnstile.js?v=1.3.4.1222V2" defer></script>
-    <script src="/gpa.js?v=1.3.4.1222V2" defer></script>
-    <script src="/motion.js?v=1.3.4.1222V2" defer></script>
-    <script src="/app.js?v=1.3.4.1222V2&amp;r=20261220-lyrics" defer></script>
-    <script src="/background.js?v=1.3.4.1222V2" defer></script>
+    <link rel="icon" href="/favicon.svg?v=1.3.4.1222V3" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=1.3.4.1222V3&amp;r=20261220-lyrics">
+    <link rel="stylesheet" href="/gpa.css?v=1.3.4.1222V3">
+    <script src="/turnstile.js?v=1.3.4.1222V3" defer></script>
+    <script src="/gpa.js?v=1.3.4.1222V3" defer></script>
+    <script src="/motion.js?v=1.3.4.1222V3" defer></script>
+    <script src="/app.js?v=1.3.4.1222V3&amp;r=20261220-lyrics" defer></script>
+    <script src="/background.js?v=1.3.4.1222V3" defer></script>
 </head>
 <body class="student-page">
 <canvas class="ambient-background" aria-hidden="true"></canvas>
 <header class="site-header">
     <div class="header-inner">
         <a class="brand" href="/" aria-label="HBIC校园服务首页 / HBIC Campus Services home">
-            <img class="brand-mark brand-logo" src="/favicon.svg?v=1.3.4.1222V2" alt="" aria-hidden="true">
+            <img class="brand-mark brand-logo" src="/favicon.svg?v=1.3.4.1222V3" alt="" aria-hidden="true">
             <span><strong data-site-name>HBIC校园服务</strong><small>HBIC Campus Services</small></span>
         </a>
         <nav class="header-actions" aria-label="Quick navigation / 快捷导航">
             <button class="text-button service-nav-button hidden active" id="forum-nav" type="button" aria-current="page">Forum <span class="nav-zh">HBIC论坛</span></button>
             <button class="text-button service-nav-button hidden" id="melody-nav" type="button">Melody <span class="nav-zh">校园点歌台</span></button>
             <button class="text-button service-nav-button hidden" id="gpa-nav" type="button">GPA <span class="nav-zh">成绩计算器</span></button>
-            <button class="text-button" id="updates-button" type="button">Updates <span class="nav-zh">更新日志</span></button>
+            <button class="text-button" id="updates-button" type="button">Updates <span class="nav-zh">版本更新</span></button>
         </nav>
         <div class="header-account">
             <button class="header-login-button" id="header-login-button" type="button">Sign in <span class="button-zh">登录</span></button>
@@ -428,17 +428,22 @@
 </dialog>
 <dialog id="updates-dialog" class="rules-dialog updates-dialog" aria-labelledby="updates-title">
     <button id="close-updates" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
-    <p class="eyebrow">WHAT’S NEW · 更新日志</p>
+    <p class="eyebrow">WHAT’S NEW · 版本更新</p>
     <h2 id="updates-title">Campus services, improved.</h2>
-    <p class="section-zh">校园服务更新</p>
+    <p class="section-zh">版本更新</p>
     <div class="update-release-meta">
-        <strong>Version <span id="update-version">1.3.4.1222V2</span></strong>
+        <strong>Version <span id="update-version">1.3.4.1222V3</span></strong>
         <time id="update-date" datetime="2026-12-23">December 23, 2026 · 2026年12月23日</time>
     </div>
     <ul id="update-list" class="update-list">
-        <li><strong>Fixed known issues</strong><p>Fixed known issues.</p><small>修复了已知问题</small></li>
+        <li><strong>Updates without interruption</strong><p>Version notices now appear in the lower-left corner instead of interrupting your current task. The developer also posts each release in the forum.</p><small>版本提醒改为左下角显示，不再打断当前操作；每次更新也会由“开发者”同步发布到论坛。</small></li>
     </ul>
 </dialog>
+<aside id="update-toast" class="update-toast hidden" role="status" aria-live="polite" aria-label="Updates / 版本更新">
+    <div class="update-toast-heading"><strong>Updates <span class="button-zh">版本更新</span></strong><button id="update-toast-close" class="update-toast-close" type="button" aria-label="Dismiss update notification / 关闭版本提醒">×</button></div>
+    <p>New version <span id="update-toast-version"></span> is available.<br><span>发现新版本，可在需要时查看详情。</span></p>
+    <button id="update-toast-view" class="secondary-button" type="button">View updates <span class="button-zh">查看版本更新</span></button>
+</aside>
 <dialog id="avatar-dialog" class="rules-dialog avatar-dialog" aria-labelledby="avatar-title">
     <button id="close-avatar" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
     <p class="eyebrow">YOUR PROFILE · 个人资料</p>

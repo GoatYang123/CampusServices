@@ -4,6 +4,7 @@ import campus.melody.service.ForumAiModerator;
 import campus.melody.service.SongService;
 import campus.melody.service.StudentService;
 import campus.melody.service.TurnstileService;
+import campus.melody.service.UpdateLogService;
 import campus.melody.web.AuthSupport;
 import campus.melody.web.BusinessException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -38,6 +39,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -75,6 +77,7 @@ class CampusMelodyIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired SongService songService;
     @Autowired StudentService studentService;
+    @Autowired UpdateLogService updateLogService;
     @MockitoBean ForumAiModerator forumAiModerator;
     @MockitoBean TurnstileService turnstileService;
 
@@ -253,13 +256,13 @@ class CampusMelodyIntegrationTest {
         for (String path : List.of("/index.html", "/gpa.html", "/admin.html")) {
             String html = mvc.perform(get(path)).andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-            assertThat(html).contains("motion.js?v=1.3.4.1222V2");
+            assertThat(html).contains("motion.js?v=1.3.4.1222V3");
             if (path.equals("/index.html")) {
                 assertThat(html).contains("id=\"account-profile-button\"", "id=\"profile-dialog\"",
                         "id=\"profile-birth-date\"", "id=\"profile-signature\"");
             }
             if (path.equals("/admin.html")) {
-                assertThat(html).contains("admin-bulk.js?v=1.3.4.1222V2");
+                assertThat(html).contains("admin-bulk.js?v=1.3.4.1222V3");
             }
         }
         String css = mvc.perform(get("/styles.css")).andExpect(status().isOk())
@@ -267,10 +270,10 @@ class CampusMelodyIntegrationTest {
         assertThat(css).contains("motion-ripple", "motion-view-enter", "prefers-reduced-motion");
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.version").value("1.3.4.1222V2"))
+                .andExpect(jsonPath("$.data.version").value("1.3.4.1222V3"))
                 .andExpect(jsonPath("$.data.items.length()").value(1))
-                .andExpect(jsonPath("$.data.items[0].titleEn").value("Fixed known issues"))
-                .andExpect(jsonPath("$.data.items[0].titleZh").value("修复了已知问题"));
+                .andExpect(jsonPath("$.data.items[0].titleEn").value("Updates without interruption"))
+                .andExpect(jsonPath("$.data.items[0].titleZh").value("版本更新方式优化"));
     }
 
     @Test
@@ -287,16 +290,21 @@ class CampusMelodyIntegrationTest {
             List<String> navigationLabels = switch (path) {
                 case "/index.html" -> List.of("Forum", "Melody", "GPA", "Updates");
                 case "/gpa.html" -> List.of("Forum", "Melody", "GPA", "Song guide", "Updates");
-                default -> List.of("Forum", "Melody", "GPA", "Song guide", "Station", "Updates");
+                default -> List.of();
             };
             String html = mvc.perform(get(path))
                     .andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", "no-cache, must-revalidate"))
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             assertThat(html).contains("HBIC校园服务", "HBIC Campus Services",
-                            "<footer class=\"site-footer\">", "京ICP备2026088999号", "1.3.4.1222V2")
+                            "<footer class=\"site-footer\">", "京ICP备2026088999号", "1.3.4.1222V3")
                     .doesNotContain("HBIC校园点歌网站");
 
+            if (path.equals("/admin.html")) {
+                assertThat(html).contains("class=\"brand admin-brand\"")
+                        .doesNotContain("<nav class=\"header-actions\"", "class=\"brand\" href=\"/\"");
+                continue;
+            }
             int navigationStart = html.indexOf("<nav class=\"header-actions\"");
             int navigationEnd = html.indexOf("</nav>", navigationStart);
             assertThat(navigationStart).isNotNegative();
@@ -320,13 +328,13 @@ class CampusMelodyIntegrationTest {
 
         String home = mvc.perform(get("/index.html")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(home).contains("Your campus.", "Made simple.", "CAMPUS SERVICES", "Every voice, connected.",
-                        "id=\"forum-view\"", "id=\"post-form\"", "id=\"melody-view\"", "id=\"updates-dialog\"",
+                        "id=\"forum-view\"", "id=\"post-form\"", "id=\"melody-view\"", "id=\"updates-dialog\"", "id=\"update-toast\"", "版本更新",
                         "id=\"forum-moderation-link\"", "id=\"moderation-dialog\"", "id=\"moderation-list\"",
-                        "你的投稿已通过，静候佳音", "1.3.4.1222V2", "京ICP备2026088999号")
+                        "你的投稿已通过，静候佳音", "1.3.4.1222V3", "京ICP备2026088999号")
                 .doesNotContain("Your song.", "Your story.", "Share a melody.");
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.siteVersion").value("1.3.4.1222V2"));
+                .andExpect(jsonPath("$.data.siteVersion").value("1.3.4.1222V3"));
     }
 
     @Test
@@ -853,6 +861,38 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
+    void developerReleasePostsArePlainTextAndIdempotent() throws Exception {
+        String version = "test-developer-release";
+        UpdateLogService.Release release = new UpdateLogService.Release(version, LocalDate.of(2026, 12, 23),
+                List.of(new UpdateLogService.Item("Fixed known issues", "Fixed known issues.",
+                        "修复了已知问题", "修复了已知问题")),
+                List.of(new UpdateLogService.Item(null, null, "中文技术日志", "仅保留中文说明")));
+        try {
+            updateLogService.publish(release, "test-admin");
+            mvc.perform(get("/api/forum/posts"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[0].authorName").value("开发者"))
+                    .andExpect(jsonPath("$.data[0].content").value(org.hamcrest.Matchers.containsString(version)))
+                    .andExpect(jsonPath("$.data[0].content").value(org.hamcrest.Matchers.not(
+                            org.hamcrest.Matchers.containsString("<script>"))))
+                    .andExpect(jsonPath("$.data[0].content").value(org.hamcrest.Matchers.not(
+                            org.hamcrest.Matchers.containsString("http://"))))
+                    .andExpect(jsonPath("$.data[0].content").value(org.hamcrest.Matchers.not(
+                            org.hamcrest.Matchers.containsString("https://"))));
+            assertThatThrownBy(() -> updateLogService.publish(release, "test-admin"))
+                    .isInstanceOf(BusinessException.class);
+            Integer posts = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM forum_posts WHERE student_hash = 'developer' AND moderation_reason = ?",
+                    Integer.class, "VERSION_UPDATE:" + version);
+            assertThat(posts).isEqualTo(1);
+        } finally {
+            jdbc.update("DELETE FROM forum_posts WHERE student_hash = 'developer' AND moderation_reason = ?",
+                    "VERSION_UPDATE:" + version);
+            jdbc.update("DELETE FROM update_logs WHERE version = ?", version);
+        }
+    }
+
+    @Test
     void technicalReleaseNotesAcceptAndReturnChineseOnly() throws Exception {
         Login admin = adminLogin();
         String version = "test-chinese-only-logs";
@@ -876,6 +916,8 @@ class CampusMelodyIntegrationTest {
                     .andExpect(jsonPath("$.data[0].technicalItems[0].descriptionEn").doesNotExist())
                     .andExpect(jsonPath("$.data[0].technicalItems[0].descriptionZh").value("仅保留中文说明"));
         } finally {
+            jdbc.update("DELETE FROM forum_posts WHERE student_hash = 'developer' AND moderation_reason = ?",
+                    "VERSION_UPDATE:" + version);
             jdbc.update("DELETE FROM update_logs WHERE version = ?", version);
         }
     }

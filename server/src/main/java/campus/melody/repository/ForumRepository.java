@@ -87,6 +87,28 @@ public class ForumRepository {
         return this.requiredKey((KeyHolder)generatedKeyHolder);
     }
 
+    public boolean releasePostExists(String version) {
+        Integer count = this.jdbc.getJdbcTemplate().queryForObject(
+            "SELECT COUNT(*) FROM forum_posts WHERE student_hash = 'developer' AND moderation_reason = ?",
+            Integer.class, "VERSION_UPDATE:" + version);
+        // 即使帖子曾被删除也不重复补发，避免重启后反复打扰用户。
+        return count != null && count > 0;
+    }
+
+    public long insertReleasePost(String version, String content) {
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
+        MapSqlParameterSource parameters = new MapSqlParameterSource()
+            .addValue("content", content)
+            .addValue("versionMarker", "VERSION_UPDATE:" + version)
+            .addValue("createdAt", Timestamp.from(Instant.now()));
+        // 开发者版本帖为系统直接批准的纯文本，不经过学生审核或 HTML 渲染。
+        this.jdbc.update("INSERT INTO forum_posts (student_hash, author_name, content, original_post_id, created_at,\n"
+            + "moderation_status, moderation_reason, moderation_model, moderated_at, moderated_by, deleted)\n"
+            + "VALUES ('developer', '开发者', :content, NULL, :createdAt,\n"
+            + "'APPROVED', :versionMarker, 'system', :createdAt, 'Developer', FALSE)", parameters, keyHolder, new String[]{"id"});
+        return this.requiredKey(keyHolder);
+    }
+
     public void updateModeration(long l, String string, String string2, Double d, String string3, String string4) {
         this.jdbc.getJdbcTemplate().update("UPDATE forum_posts SET moderation_status = ?, moderation_reason = ?,\n    moderation_confidence = ?, moderation_model = ?, moderated_at = ?, moderated_by = ?\nWHERE id = ? AND deleted = FALSE\n", new Object[]{string, string2, d, string3, Timestamp.from(Instant.now()), string4, l});
     }

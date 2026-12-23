@@ -11,6 +11,7 @@
  */
 package campus.melody.service;
 
+import campus.melody.repository.ForumRepository;
 import campus.melody.repository.OperationLogRepository;
 import campus.melody.web.BusinessException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -24,17 +25,21 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UpdateLogService {
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
     private final OperationLogRepository logs;
+    private final ForumRepository forumPosts;
 
-    public UpdateLogService(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper, OperationLogRepository operationLogRepository) {
+    public UpdateLogService(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper,
+        OperationLogRepository operationLogRepository, ForumRepository forumPosts) {
         this.jdbc = jdbcTemplate;
         this.mapper = objectMapper;
         this.logs = operationLogRepository;
+        this.forumPosts = forumPosts;
     }
 
     @PostConstruct
@@ -45,6 +50,8 @@ public class UpdateLogService {
         this.insertOrUpgradeSeed(this.latestRelease());
         this.insertOrUpgradeSeed(this.animationRelease());
         this.insertOrUpgradeSeed(this.bugfixRelease());
+        this.insertOrUpgradeSeed(this.releaseExperienceRelease());
+        this.publishDeveloperRelease(this.releaseExperienceRelease());
     }
 
     public PublicRelease latest() {
@@ -55,6 +62,7 @@ public class UpdateLogService {
         return this.query("SELECT payload FROM update_logs ORDER BY release_date DESC, id DESC LIMIT 100");
     }
 
+    @Transactional
     public Release publish(Release release, String string) {
         Release release2 = this.validate(release);
         try {
@@ -64,7 +72,26 @@ public class UpdateLogService {
             throw new BusinessException(HttpStatus.CONFLICT, "This version already exists / \u8be5\u7248\u672c\u53f7\u5df2\u5b58\u5728");
         }
         this.logs.add(string, "\u53d1\u5e03\u7f51\u7ad9\u66f4\u65b0\u8bb0\u5f55", release2.version());
+        this.publishDeveloperRelease(release2);
         return release2;
+    }
+
+    private void publishDeveloperRelease(Release release) {
+        if (this.forumPosts.releasePostExists(release.version())) return;
+        StringBuilder content = new StringBuilder("版本更新｜")
+            .append(release.version()).append('\n')
+            .append(release.releaseDate()).append("\n\n");
+        for (Item item : release.items()) {
+            String block = item.titleEn() + "\n" + item.descriptionEn() + "\n\n"
+                + item.titleZh() + "：" + item.descriptionZh() + "\n\n";
+            if (content.length() + block.length() > 1900) {
+                content.append("…");
+                break;
+            }
+            content.append(block);
+        }
+        // 版本帖只使用用户日志纯文本，不包含 HTML、脚本或外部网址。
+        this.forumPosts.insertReleasePost(release.version(), content.toString().strip());
     }
 
     private List<Release> query(String string) {
@@ -180,6 +207,16 @@ public class UpdateLogService {
                         new Item(null, null, "投稿审核状态回传", "会话接口新增当前学生的投稿审核状态，用户端据服务端状态展示等待审核或“你的投稿已通过，静候佳音”，在线会话轮询也会同步更新。"),
                         new Item(null, null, "功能切换过渡修复", "论坛、点歌台和 GPA 使用带方向的左右进入与退出滑动，支持快速连续切换清理、布局恢复及减少动态效果设置。"),
                         new Item(null, null, "技术日志中文化", "技术日志编辑器、服务端校验和后台展示统一只使用中文字段，公开用户日志继续保持中英双语。")));
+    }
+
+    private Release releaseExperienceRelease() {
+        return new Release("1.3.4.1222V3", LocalDate.of(2026, 12, 23),
+                List.of(new Item("Updates without interruption", "Version notices now appear in the lower-left corner instead of interrupting your current task. The developer also posts each release in the forum.", "版本更新方式优化", "版本提醒改为左下角显示，不再打断当前操作；每次更新也会由“开发者”同步发布到论坛。")),
+                List.of(
+                        new Item(null, null, "非模态版本提醒", "自动版本提醒改为左下角非模态卡片，支持关闭和查看详情；手动打开版本更新时仍展示完整窗口，英文 Updates 保持不变，中文统一为版本更新。"),
+                        new Item(null, null, "开发者版本帖", "发布记录与当前版本启动时自动创建开发者纯文本帖子，按版本标记去重，即使历史帖子已删除也不重复补发；内容不包含 HTML、脚本或外部网址。"),
+                        new Item(null, null, "后台品牌与操作列修复", "移除后台顶部主站链接并居中品牌标识；歌曲表格设置横向滚动和操作列最小宽度，按钮整列排列，避免文字重叠。"),
+                        new Item(null, null, "动态内容安全", "版本提醒和版本帖继续使用 DOM 文本节点与服务端纯文本，不拼接动态 HTML 或未经验证的网址。")));
     }
 
     public record Release(String version, LocalDate releaseDate, List<Item> items, List<Item> technicalItems) {

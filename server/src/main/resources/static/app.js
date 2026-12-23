@@ -364,7 +364,7 @@ function readSeenUpdates() {
 }
 
 function currentSiteVersion() {
-    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.4.1222V2";
+    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.4.1222V3";
 }
 
 function markCurrentUpdateSeen() {
@@ -408,11 +408,23 @@ async function loadLatestUpdate() {
 
 function openUpdateDialog() {
     $("#update-version").textContent = currentSiteVersion();
+    $("#update-toast").classList.add("hidden");
     if (!$("#updates-dialog").open) $("#updates-dialog").showModal();
 }
 
 function maybeShowUpdateDialog() {
-    if (!readSeenUpdates().includes(currentSiteVersion())) openUpdateDialog();
+    if (!readSeenUpdates().includes(currentSiteVersion())) showUpdateToast();
+}
+
+function showUpdateToast() {
+    // 自动提醒只显示左下角非模态卡片，不遮挡用户当前操作。
+    $("#update-toast-version").textContent = currentSiteVersion();
+    $("#update-toast").classList.remove("hidden");
+}
+
+function closeUpdateToast() {
+    markCurrentUpdateSeen();
+    $("#update-toast").classList.add("hidden");
 }
 
 function closeUpdateDialog() {
@@ -1992,6 +2004,11 @@ $("#rules-dialog").addEventListener("click", (event) => {
     if (event.target === event.currentTarget) event.currentTarget.close();
 });
 $("#updates-button").addEventListener("click", openUpdateDialog);
+$("#update-toast-close").addEventListener("click", closeUpdateToast);
+$("#update-toast-view").addEventListener("click", () => {
+    markCurrentUpdateSeen();
+    openUpdateDialog();
+});
 $("#close-updates").addEventListener("click", closeUpdateDialog);
 $("#updates-dialog").addEventListener("close", markCurrentUpdateSeen);
 $("#updates-dialog").addEventListener("cancel", markCurrentUpdateSeen);
