@@ -334,7 +334,7 @@ class CampusMelodyIntegrationTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(css).contains("motion-ripple", "motion-view-enter", "prefers-reduced-motion",
                 ".header-actions.mobile-open", ".mobile-menu-toggle", ".volunteer-student-guide-steps",
-                ".segmented-indicator");
+                ".segmented-indicator", ".teacher-checkbox");
         String navigation = mvc.perform(get("/navigation.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(navigation).contains("mobile-open", "Escape", "aria-expanded");
