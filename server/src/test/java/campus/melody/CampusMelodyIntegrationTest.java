@@ -335,6 +335,12 @@ class CampusMelodyIntegrationTest {
         assertThat(css).contains("motion-ripple", "motion-view-enter", "prefers-reduced-motion",
                 ".header-actions.mobile-open", ".mobile-menu-toggle", ".volunteer-student-guide-steps",
                 ".segmented-indicator", ".teacher-checkbox");
+        String gpaScript = mvc.perform(get("/gpa.js")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(gpaScript).contains("initializeAssessmentDrag", "pointerdown", "ArrowUp", "markDirty");
+        String gpaCss = mvc.perform(get("/gpa.css")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(gpaCss).contains("assessment-drag-handle", "drag-over-top", "touch-action: none");
         String navigation = mvc.perform(get("/navigation.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(navigation).contains("mobile-open", "Escape", "aria-expanded");
@@ -497,6 +503,21 @@ class CampusMelodyIntegrationTest {
                 .andExpect(jsonPath("$.data.assessments[2].score").doesNotExist())
                 .andExpect(jsonPath("$.data.calculation.currentGrade").value(87.0));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM gpa_assessments", Long.class)).isEqualTo(3);
+
+        // 拖拽后按当前列表顺序重写 item_order，重新读取时保持新顺序。
+        com.fasterxml.jackson.databind.node.ObjectNode reordered = (com.fasterxml.jackson.databind.node.ObjectNode) objectMapper.readTree(GPA_REQUEST);
+        com.fasterxml.jackson.databind.node.ArrayNode items = (com.fasterxml.jackson.databind.node.ArrayNode) reordered.path("assessments");
+        JsonNode first = items.get(0);
+        items.set(0, items.get(1));
+        items.set(1, first);
+        mvc.perform(put("/api/gpa/course").session(login.session)
+                        .header("X-CSRF-Token", login.csrf)
+                        .contentType(MediaType.APPLICATION_JSON).content(reordered.toString()))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/gpa/course").param("subject", "mathematics").session(login.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.assessments[0].name").value("Assignment 1"))
+                .andExpect(jsonPath("$.data.assessments[1].name").value("Quiz 1"));
 
         mvc.perform(delete("/api/gpa/course").param("subject", "Mathematics").session(login.session)
                         .header("X-CSRF-Token", login.csrf))
