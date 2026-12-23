@@ -548,6 +548,7 @@ function initialize() {
                 api("/api/settings/public")
             ]);
             turnstileEnabled = Boolean(settings.turnstileEnabled);
+            window.CampusSkin?.apply(settings.siteSkin);
             applySlogans(settings);
             CampusTurnstile.configure(settings);
             await prepareGpaTurnstile();

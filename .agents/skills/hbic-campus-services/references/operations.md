@@ -101,6 +101,7 @@ npm run dev -- --host 0.0.0.0 --port 7100
 - 手机端三横线按钮可展开和收起完整导航，栏目选择后自动收起，点击外部和 Esc 可关闭；桌面端不显示三横线且原导航保持可见。
 - 登录身份、点歌内容和后台功能的白色指示器均可准确滑动到当前标签，快速切换不跳动；375px 下位置一致，减少动态效果时不产生动画对象并直接到位。顶部导航选中蓝色保持低对比，桌面端滑动块准确跟随当前栏目且无横向溢出，手机折叠菜单不显示横向指示器。
 - 冷启动检查 HTML、JS、CSS 和 API 请求，无新增 404 或未处理脚本错误。
+- 后台逐一套用五套皮肤，检查缩略卡/下拉框联动与保存生效、主题配色、Canvas 动态背景、主站及独立 GPA、表单可读性；验证 1440px 与 375–390px 无横向溢出、prefers-reduced-motion 静态回退、LIGHT 可恢复原始背景。三套夜色皮肤还需核对对比度：正文/表面 ≥10:1、弱文字/表面 ≥7:1、强调/表面 ≥7:1、边框/表面 ≥2.3:1、surface/background ≥1.3:1、well 比 surface 暗（选中态 lift），并确认 SPRING_EQUINOX 的原 token 色板与动画代码未变。v3 再检查所有非 LIGHT 皮肤（含春分）：卡片/hero/quote/content-tabs/stats/song 条/次按钮有 backdrop-filter 与玻璃描边高光，（v3 时 LIGHT 未命中玻璃，v4 已扩展到 LIGHT/admin，见下）；春分 hero/quote 用 --glass-ink 92% 保住白字，采点确认有足够对比，浅色表面玻璃仍可读；1440 与 390 无横向溢出，滚动后内容与边缘高光不遮字。
 - 后台分别修改论坛、点歌台、志愿服务和 GPA 的主副标题，保存后公开接口返回新值，页面欢迎区同步显示，主站内嵌 GPA 与独立 gpa.html 均须核验独立 GPA 标题和说明；未提供新字段的旧请求保留已有配置，版本日志不变。
 - GPA 考核项目拖动手柄可改变顺序，支持触屏 pointer events 和键盘上下键；放置后显示未保存，保存课程并重开后按 item_order 还原，375px 下布局不溢出。
 
@@ -162,4 +163,4 @@ curl -fsS https://hbicdg.xin/api/updates/latest
 - 列出用户可感知变化和后台技术变化。
 - 列出 Maven、接口、真实浏览器、手机视口和正式站检查的实际结果。
 - 单独说明未真实扫码、未验证会员账号或其他未覆盖场景。
-- 给出一个最相关的下一步，不附无依据的“全部正常”结论。
+- 给出一个最相关的下一步，不附无依据的“全部正常”结论。 v4 还要检查：LIGHT 学生端、auth/rules dialog、游客登录入口、管理员登录页/控制台/设置/皮肤选择器/日志页都有 backdrop-filter 玻璃（LIGHT/admin 用白边+86% ink 变量），admin 的 .table-wrap/.skin-settings-card/.switch-card/.log-list/.bulk-toolbar 等也玻璃；所有颜色与对比审计仍通过，1440/390 无横向溢出，LIGHT 的 WebGL 与皮肤 Canvas 在 reduced-motion 下稳定静帧。

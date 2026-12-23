@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping(value={"/api/settings"})
 public class SettingsController {
-    public static final String SITE_VERSION = "1.3.5";
+    public static final String SITE_VERSION = "1.3.6";
     private final SettingsRepository settings;
     private final SongRepository songs;
     private final StudentService students;
@@ -59,6 +59,7 @@ public class SettingsController {
         linkedHashMap.put("volunteerSubtitle", appSettings.volunteerSubtitle());
         linkedHashMap.put("gpaTitle", appSettings.gpaTitle());
         linkedHashMap.put("gpaSubtitle", appSettings.gpaSubtitle());
+        linkedHashMap.put("siteSkin", appSettings.siteSkin());
         linkedHashMap.put("pendingCount", this.songs.countApproved(false));
         linkedHashMap.put("playedCount", this.songs.countApproved(true));
         linkedHashMap.put("studentCount", this.students.count());

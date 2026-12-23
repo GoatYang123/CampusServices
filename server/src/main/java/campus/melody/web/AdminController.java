@@ -43,6 +43,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
@@ -285,7 +286,8 @@ public class AdminController {
             textOrDefault(settingsRequest.forumTitle(), current.forumTitle()), textOrDefault(settingsRequest.forumSubtitle(), current.forumSubtitle()),
             textOrDefault(settingsRequest.melodyTitle(), current.melodyTitle()), textOrDefault(settingsRequest.melodySubtitle(), current.melodySubtitle()),
             textOrDefault(settingsRequest.volunteerTitle(), current.volunteerTitle()), textOrDefault(settingsRequest.volunteerSubtitle(), current.volunteerSubtitle()),
-            textOrDefault(settingsRequest.gpaTitle(), current.gpaTitle()), textOrDefault(settingsRequest.gpaSubtitle(), current.gpaSubtitle()));
+            textOrDefault(settingsRequest.gpaTitle(), current.gpaTitle()), textOrDefault(settingsRequest.gpaSubtitle(), current.gpaSubtitle()),
+            textOrDefault(settingsRequest.siteSkin(), current.siteSkin()).toUpperCase(java.util.Locale.ROOT));
         this.logs.add(string, "\u66f4\u65b0\u7f51\u7ad9\u4e0e\u5f00\u653e\u8bbe\u7f6e / Updated site settings", "System settings / \u7cfb\u7edf\u8bbe\u7f6e");
         return ApiResponse.ok(this.settings.get());
     }
@@ -348,6 +350,7 @@ public class AdminController {
         @Size(max=240, message="Volunteer subtitle is limited to 240 characters / 志愿副标题最多 240 个字符") String volunteerSubtitle,
         @Size(max=120, message="GPA title is limited to 120 characters / GPA 主标题最多 120 个字符") String gpaTitle,
         @Size(max=240, message="GPA subtitle is limited to 240 characters / GPA 副标题最多 240 个字符") String gpaSubtitle,
+        @Pattern(regexp="LIGHT|DARK|CHRISTMAS|SPRING_FESTIVAL|SPRING_EQUINOX", message="Unsupported website skin / 不支持的皮肤") String siteSkin,
         @Positive(message="Graduation hours must be positive / 毕业志愿时长必须大于 0") @Max(value=1000, message="Graduation hours cannot exceed 1000 / 毕业志愿时长不能超过 1000 小时") Double volunteerGraduationHours) {
     }
 }

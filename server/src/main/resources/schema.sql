@@ -249,6 +249,9 @@ ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS volunteer_subtitle VARCHAR(240
 ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS gpa_title VARCHAR(120) NOT NULL DEFAULT 'Every mark. Every weight.';
 ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS gpa_subtitle VARCHAR(240) NOT NULL DEFAULT '每一项成绩，都有它自己的分量。';
 
+-- 网站皮肤：默认浅色、黑夜、圣诞、春节和春分，旧数据默认浅色。
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS site_skin VARCHAR(32) NOT NULL DEFAULT 'LIGHT';
+
 -- 自定义奖励保存用户输入的实际文本，并兼容已有任务。
 ALTER TABLE volunteer_tasks ALTER COLUMN reward VARCHAR(120);
 

@@ -361,6 +361,7 @@ function applySiteIdentity(settings) {
     $('meta[name="description"]').setAttribute("content", siteDescription.replace(/\s+/g, " "));
     CampusTurnstile.configure(settings);
     $("#volunteer-graduation-hours").textContent = `${settings.volunteerGraduationHours ?? 40}h`;
+    window.CampusSkin?.apply(settings.siteSkin);
     applyServiceSlogans(settings);
 }
 
@@ -410,7 +411,7 @@ function readSeenUpdates() {
 }
 
 function currentSiteVersion() {
-    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.5";
+    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.6";
 }
 
 function markCurrentUpdateSeen() {

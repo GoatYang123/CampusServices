@@ -457,6 +457,8 @@ async function loadSettings() {
         $("#setting-announcement").value = settings.announcement;
         $("#setting-rules").value = settings.rules;
         $("#setting-volunteer-graduation-hours").value = settings.volunteerGraduationHours ?? 40;
+        $("#setting-site-skin").value = settings.siteSkin || "LIGHT";
+        syncSkinChoices();
         populateSloganInputs(settings);
         $("#setting-registration-open").checked = settings.registrationOpen;
         $("#setting-requests-open").checked = settings.requestsOpen;
@@ -725,6 +727,7 @@ $("#settings-form").addEventListener("submit", async (event) => {
                 requestsOpen: $("#setting-requests-open").checked,
                 votesOpen: $("#setting-votes-open").checked,
                 volunteerGraduationHours: Number($("#setting-volunteer-graduation-hours").value),
+                siteSkin: $("#setting-site-skin").value,
                 ...Object.fromEntries(SLOGAN_FIELDS.map(field => {
                     const id = `#setting-${field.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`;
                     return [field, $(id).value.trim()];
@@ -741,6 +744,24 @@ $("#settings-form").addEventListener("submit", async (event) => {
 addUpdateItemEditor();
 addUpdateItemEditor(true);
 $("#update-release-date").value = new Date().toISOString().slice(0, 10);
+
+function syncSkinChoices() {
+    const selected = $("#setting-site-skin").value;
+    document.querySelectorAll("[data-skin-choice]").forEach(button => {
+        button.setAttribute("aria-pressed", button.dataset.skinChoice === selected ? "true" : "false");
+    });
+}
+
+$("#setting-site-skin").addEventListener("change", syncSkinChoices);
+document.querySelectorAll("[data-skin-choice]").forEach(button => {
+    button.addEventListener("click", () => {
+        const select = $("#setting-site-skin");
+        if (select.value === button.dataset.skinChoice) return;
+        select.value = button.dataset.skinChoice;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+});
+syncSkinChoices();
 
 (async function initialize() {
     try {

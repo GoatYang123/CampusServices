@@ -1,7 +1,7 @@
 .gpa-current { color: var(--color-accent); }
 .gpa-shell { padding-top: 32px; }
 #gpa-view.gpa-shell { padding-top: 0; }
-.gpa-hero { min-height: 250px; display: flex; align-items: flex-end; justify-content: space-between; gap: 48px; padding: 34px 12px 38px; }
+.gpa-hero { min-height: 250px; display: flex; align-items: flex-end; justify-content: space-between; gap: 48px; padding: 34px 32px 38px; border-radius: var(--component-radius); }
 .gpa-hero h1 { margin: 0; font-size: clamp(46px, 6vw, 72px); line-height: 1.04; letter-spacing: -.055em; }
 .gpa-hero h1 span { color: var(--color-accent); }
 .gpa-hero .hero-zh { margin-top: 16px; font-size: 19px; }
@@ -91,7 +91,7 @@
     .gpa-signed-in { flex: 1; }
     .gpa-course-picker { flex-basis: 100%; order: 3; }
     .gpa-submit-actions { grid-template-columns: 1fr; }
-    .gpa-hero { display: block; min-height: 0; padding: 32px 4px 28px; }
+    .gpa-hero { display: block; min-height: 0; padding: 32px 20px 28px; }
     .gpa-hero h1 { font-size: 46px; }
     .gpa-hero > p { margin-top: 22px; }
     .gpa-form-card { padding: 24px 16px; }

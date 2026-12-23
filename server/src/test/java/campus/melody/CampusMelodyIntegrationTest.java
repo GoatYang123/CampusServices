@@ -101,7 +101,7 @@ class CampusMelodyIntegrationTest {
         jdbc.update("DELETE FROM teachers");
         jdbc.update("DELETE FROM student_profiles");
         jdbc.update("DELETE FROM student_registrations");
-        jdbc.update("UPDATE app_settings SET site_name = 'HBIC校园服务', site_description = 'Campus services, all in one place.', registration_open = TRUE, requests_open = TRUE, votes_open = TRUE, volunteer_graduation_hours = 40 WHERE id = 1");
+        jdbc.update("UPDATE app_settings SET site_name = 'HBIC校园服务', site_description = 'Campus services, all in one place.', registration_open = TRUE, requests_open = TRUE, votes_open = TRUE, volunteer_graduation_hours = 40, site_skin = 'LIGHT' WHERE id = 1");
     }
 
     @AfterEach
@@ -309,7 +309,7 @@ class CampusMelodyIntegrationTest {
         for (String path : List.of("/index.html", "/gpa.html", "/admin.html")) {
             String html = mvc.perform(get(path)).andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-            assertThat(html).contains("motion.js?v=1.3.5");
+            assertThat(html).contains("motion.js?v=1.3.6");
             if (path.equals("/index.html")) {
                 assertThat(html).contains("id=\"account-profile-button\"", "id=\"profile-dialog\"",
                         "id=\"profile-birth-date\"", "id=\"profile-signature\"",
@@ -321,21 +321,32 @@ class CampusMelodyIntegrationTest {
             }
             if (!path.equals("/admin.html")) {
                 assertThat(html).contains("id=\"mobile-menu-toggle\"", "id=\"primary-navigation\"",
-                        "aria-controls=\"primary-navigation\"", "navigation.js?v=1.3.5");
+                        "aria-controls=\"primary-navigation\"", "navigation.js?v=1.3.6");
             }
             if (path.equals("/gpa.html")) {
                 assertThat(html).contains("href=\"/?view=volunteer\"");
             }
             if (path.equals("/admin.html")) {
-                assertThat(html).contains("admin-bulk.js?v=1.3.5", "class=\"segmented-indicator\"",
-                        "setting-forum-title", "setting-melody-subtitle", "setting-volunteer-title", "setting-gpa-subtitle");
+                assertThat(html).contains("admin-bulk.js?v=1.3.6", "class=\"segmented-indicator\"",
+                        "setting-forum-title", "setting-melody-subtitle", "setting-volunteer-title", "setting-gpa-subtitle",
+                        "setting-site-skin", "data-skin-choice=\"DARK\"", "skin-choice-swatch-dark",
+                        "DARK", "CHRISTMAS", "SPRING_FESTIVAL", "SPRING_EQUINOX");
             }
         }
         String css = mvc.perform(get("/styles.css")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(css).contains("motion-ripple", "motion-view-enter", "prefers-reduced-motion",
                 ".header-actions.mobile-open", ".mobile-menu-toggle", ".volunteer-student-guide-steps",
-                ".segmented-indicator", ".teacher-checkbox", ".slogan-settings-grid");
+                ".segmented-indicator", ".teacher-checkbox", ".slogan-settings-grid",
+                "data-skin=\"DARK\"", "data-skin=\"CHRISTMAS\"", "data-skin=\"SPRING_FESTIVAL\"", "data-skin=\"SPRING_EQUINOX\"",
+                "Liquid glass pass (v4)", "backdrop-filter", "--glass-tint", "--glass-ink",
+                ":is(body[data-skin], body.admin-page)", ":is(body[data-skin=\"LIGHT\"], body.admin-page)",
+                "dialog.rules-dialog", "dialog.auth-dialog", ".login-intro", ".update-toast", ".cookie-banner",
+                ".header-profile", ".music-player", ".song-item, .gpa-hero", "body.admin-page", "body[data-skin=\"SPRING_EQUINOX\"]:not([data-skin=\"LIGHT\"])");
+        String skin = mvc.perform(get("/skin.js")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(skin).contains("window.CampusSkin", "makeDark", "makeChristmas", "makeFestival", "makeEquinox",
+                "requestAnimationFrame", "prefers-reduced-motion", "skin-canvas");
         String gpaScript = mvc.perform(get("/gpa.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(gpaScript).contains("initializeAssessmentDrag", "pointerdown", "ArrowUp", "markDirty",
@@ -353,10 +364,10 @@ class CampusMelodyIntegrationTest {
                 "Build Pride, Be Pride!", "applyServiceSlogans", "window.CampusGpa?.applySlogans");
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.version").value("1.3.5"))
+                .andExpect(jsonPath("$.data.version").value("1.3.6"))
                 .andExpect(jsonPath("$.data.items.length()").value(1))
-                .andExpect(jsonPath("$.data.items[0].titleEn").value("Volunteer service, together"))
-                .andExpect(jsonPath("$.data.items[0].titleZh").value("志愿服务专栏上线"));
+                .andExpect(jsonPath("$.data.items[0].titleEn").value("Appearance improvements"))
+                .andExpect(jsonPath("$.data.items[0].titleZh").value("优化了外观"));
     }
 
     @Test
@@ -380,7 +391,7 @@ class CampusMelodyIntegrationTest {
                     .andExpect(header().string("Cache-Control", "no-cache, must-revalidate"))
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             assertThat(html).contains("HBIC校园服务", "HBIC Campus Services",
-                            "<footer class=\"site-footer\">", "京ICP备2026088999号", "1.3.5")
+                            "<footer class=\"site-footer\">", "京ICP备2026088999号", "1.3.6")
                     .doesNotContain("HBIC校园点歌网站");
 
             if (path.equals("/admin.html")) {
@@ -413,11 +424,11 @@ class CampusMelodyIntegrationTest {
         assertThat(home).contains("Your campus.", "Made simple.", "CAMPUS SERVICES", "Build Pride, Be Pride!", "铸就骄傲，成为骄傲！",
                         "id=\"forum-view\"", "id=\"post-form\"", "id=\"melody-view\"", "id=\"updates-dialog\"", "id=\"update-toast\"", "版本更新",
                         "id=\"forum-moderation-link\"", "id=\"moderation-dialog\"", "id=\"moderation-list\"",
-                        "你的投稿已通过，静候佳音", "1.3.5", "京ICP备2026088999号")
+                        "你的投稿已通过，静候佳音", "1.3.6", "京ICP备2026088999号")
                 .doesNotContain("Your song.", "Your story.", "Share a melody.");
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.siteVersion").value("1.3.5"));
+                .andExpect(jsonPath("$.data.siteVersion").value("1.3.6"));
     }
 
     @Test
@@ -1146,9 +1157,11 @@ class CampusMelodyIntegrationTest {
                                 java.util.Map.entry("melodyTitle", "Melody custom title"), java.util.Map.entry("melodySubtitle", "点歌台自定义副标题"),
                                 java.util.Map.entry("volunteerTitle", "Volunteer custom title"), java.util.Map.entry("volunteerSubtitle", "志愿自定义副标题"),
                                 java.util.Map.entry("gpaTitle", "GPA custom title"), java.util.Map.entry("gpaSubtitle", "成绩自定义副标题"),
-                                java.util.Map.entry("volunteerGraduationHours", 48.5)))))
+                                java.util.Map.entry("volunteerGraduationHours", 48.5),
+                                java.util.Map.entry("siteSkin", "CHRISTMAS")))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.volunteerGraduationHours").value(48.5));
+                .andExpect(jsonPath("$.data.volunteerGraduationHours").value(48.5))
+                .andExpect(jsonPath("$.data.siteSkin").value("CHRISTMAS"));
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.volunteerGraduationHours").value(48.5))
@@ -1157,7 +1170,8 @@ class CampusMelodyIntegrationTest {
                 .andExpect(jsonPath("$.data.melodyTitle").value("Melody custom title"))
                 .andExpect(jsonPath("$.data.volunteerSubtitle").value("志愿自定义副标题"))
                 .andExpect(jsonPath("$.data.gpaTitle").value("GPA custom title"))
-                .andExpect(jsonPath("$.data.gpaSubtitle").value("成绩自定义副标题"));
+                .andExpect(jsonPath("$.data.gpaSubtitle").value("成绩自定义副标题"))
+                .andExpect(jsonPath("$.data.siteSkin").value("CHRISTMAS"));
     }
 
     @Test
@@ -1348,7 +1362,7 @@ class CampusMelodyIntegrationTest {
                             .header("X-CSRF-Token", admin.csrf)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
-                                {"version":"test-chinese-only-logs","releaseDate":"2026-12-23",
+                                {"version":"test-chinese-only-logs","releaseDate":"2026-12-24",
                                 "items":[{"titleEn":"Fixed known issues","descriptionEn":"Fixed known issues.",
                                 "titleZh":"修复了已知问题","descriptionZh":"修复了已知问题"}],
                                 "technicalItems":[{"titleEn":null,"descriptionEn":null,

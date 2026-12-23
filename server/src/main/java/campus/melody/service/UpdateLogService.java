@@ -52,7 +52,8 @@ public class UpdateLogService {
         this.insertOrUpgradeSeed(this.bugfixRelease());
         this.insertOrUpgradeSeed(this.releaseExperienceRelease());
         this.insertOrUpgradeSeed(this.volunteerRelease());
-        this.publishDeveloperRelease(this.volunteerRelease());
+        this.insertOrUpgradeSeed(this.appearanceRelease());
+        this.publishDeveloperRelease(this.appearanceRelease());
     }
 
     public PublicRelease latest() {
@@ -117,7 +118,7 @@ public class UpdateLogService {
         Release release2 = this.read((String)list.get(0));
         if (release2.technicalItems() == null || release2.technicalItems().isEmpty()
                 || "1.3.3.1220".equals(release.version()) || "1.3.4.1222".equals(release.version())
-                || "1.3.5".equals(release.version())) {
+                || "1.3.5".equals(release.version()) || "1.3.6".equals(release.version())) {
             try {
                 this.jdbc.update("UPDATE update_logs SET payload = ? WHERE version = ?", new Object[]{this.mapper.writeValueAsString((Object)release), release.version()});
             }
@@ -230,6 +231,19 @@ public class UpdateLogService {
                         new Item(null, null, "教师名单与登录", "新增 teachers 表和 UTF-8 TXT 一键导入接口，教师使用独立密码登录并获得默认学生审核员、视频发布和志愿任务权限；学生登录仍无需密码。"),
                         new Item(null, null, "志愿导航与动画", "志愿服务位于顶部导航第三位，复用现有左右进入与退出切换动画，并支持学生、教师及管理员会话共存。"),
                         new Item(null, null, "毕业时长后台配置", "app_settings 新增 volunteer_graduation_hours，默认 40 小时，管理员可在网站设置中修改并实时展示到志愿服务页面。")));
+    }
+
+    private Release appearanceRelease() {
+        return new Release("1.3.6", LocalDate.of(2026, 12, 24),
+                List.of(new Item("Appearance improvements",
+                        "Optimized the site appearance.",
+                        "优化了外观",
+                        "优化了外观")),
+                List.of(
+                        new Item(null, null, "全站液态玻璃", "默认浅色主站、登录与规则弹窗、独立 GPA、音乐播放器和管理后台统一使用液态玻璃材质，并补充浅色与深色主题的按钮文字、边框和焦点语义变量。"),
+                        new Item(null, null, "动态皮肤渲染", "新增原生 Canvas 2D 动态背景，分别绘制星月流星、极光飘雪、烟花灯笼和柳树小桥流水；动画按约三十帧节流，像素比上限为一点五，切换时清理旧画布与动画循环，减少动态效果模式使用稳定静帧。"),
+                        new Item(null, null, "后台皮肤配置", "app_settings 新增 site_skin 字段，旧数据默认升级为 LIGHT；管理后台提供五张预览卡和下拉框双向联动，公开设置接口同步返回当前皮肤，主站与独立 GPA 共用配置。"),
+                        new Item(null, null, "响应式与发布资源", "核验桌面与手机布局、表单可读性、画布清理和减少动态效果回退，更新静态资源版本号及完整项目文档。")));
     }
 
     public record Release(String version, LocalDate releaseDate, List<Item> items, List<Item> technicalItems) {
