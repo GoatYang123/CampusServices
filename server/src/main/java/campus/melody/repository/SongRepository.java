@@ -80,6 +80,14 @@ public class SongRepository {
         return n != null && n > 0;
     }
 
+    public Optional<String> findReviewStatusByStudentHash(String string) {
+        // 每名学生最多一条有效投稿，按 ID 取最新记录以兼容历史数据。
+        List<String> statuses = this.jdbc.getJdbcTemplate().queryForList(
+            "SELECT review_status FROM song_requests WHERE student_hash = ? ORDER BY id DESC LIMIT 1",
+            String.class, string);
+        return statuses.stream().findFirst();
+    }
+
     public boolean isApprovedAndPending(long l) {
         List<Boolean> list = this.jdbc.getJdbcTemplate().query("SELECT played FROM song_requests WHERE id = ? AND review_status = 'APPROVED'", (resultSet, n) -> !resultSet.getBoolean("played"), new Object[]{l});
         return list.stream().findFirst().orElse(false);

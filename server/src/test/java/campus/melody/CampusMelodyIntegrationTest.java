@@ -253,13 +253,13 @@ class CampusMelodyIntegrationTest {
         for (String path : List.of("/index.html", "/gpa.html", "/admin.html")) {
             String html = mvc.perform(get(path)).andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-            assertThat(html).contains("motion.js?v=1.3.4.1222");
+            assertThat(html).contains("motion.js?v=1.3.4.1222V2");
             if (path.equals("/index.html")) {
                 assertThat(html).contains("id=\"account-profile-button\"", "id=\"profile-dialog\"",
                         "id=\"profile-birth-date\"", "id=\"profile-signature\"");
             }
             if (path.equals("/admin.html")) {
-                assertThat(html).contains("admin-bulk.js?v=1.3.4.1222");
+                assertThat(html).contains("admin-bulk.js?v=1.3.4.1222V2");
             }
         }
         String css = mvc.perform(get("/styles.css")).andExpect(status().isOk())
@@ -267,9 +267,10 @@ class CampusMelodyIntegrationTest {
         assertThat(css).contains("motion-ripple", "motion-view-enter", "prefers-reduced-motion");
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.version").value("1.3.4.1222"))
-                .andExpect(jsonPath("$.data.items[0].titleEn").value("Buttons that respond"))
-                .andExpect(jsonPath("$.data.items[3].titleEn").value("Personal information, your way"));
+                .andExpect(jsonPath("$.data.version").value("1.3.4.1222V2"))
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].titleEn").value("Fixed known issues"))
+                .andExpect(jsonPath("$.data.items[0].titleZh").value("修复了已知问题"));
     }
 
     @Test
@@ -293,7 +294,7 @@ class CampusMelodyIntegrationTest {
                     .andExpect(header().string("Cache-Control", "no-cache, must-revalidate"))
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             assertThat(html).contains("HBIC校园服务", "HBIC Campus Services",
-                            "<footer class=\"site-footer\">", "京ICP备2026088999号", "1.3.4.1222")
+                            "<footer class=\"site-footer\">", "京ICP备2026088999号", "1.3.4.1222V2")
                     .doesNotContain("HBIC校园点歌网站");
 
             int navigationStart = html.indexOf("<nav class=\"header-actions\"");
@@ -321,11 +322,11 @@ class CampusMelodyIntegrationTest {
         assertThat(home).contains("Your campus.", "Made simple.", "CAMPUS SERVICES", "Every voice, connected.",
                         "id=\"forum-view\"", "id=\"post-form\"", "id=\"melody-view\"", "id=\"updates-dialog\"",
                         "id=\"forum-moderation-link\"", "id=\"moderation-dialog\"", "id=\"moderation-list\"",
-                        "1.3.4.1222", "京ICP备2026088999号")
+                        "你的投稿已通过，静候佳音", "1.3.4.1222V2", "京ICP备2026088999号")
                 .doesNotContain("Your song.", "Your story.", "Share a melody.");
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.siteVersion").value("1.3.4.1222"));
+                .andExpect(jsonPath("$.data.siteVersion").value("1.3.4.1222V2"));
     }
 
     @Test
@@ -432,7 +433,13 @@ class CampusMelodyIntegrationTest {
         mvc.perform(get("/api/songs").param("filter", "pending").session(login.session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(get("/api/auth/session").session(login.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.submissionReviewStatus").value("PENDING"));
         review(id, "APPROVED");
+        mvc.perform(get("/api/auth/session").session(login.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.submissionReviewStatus").value("APPROVED"));
         mvc.perform(get("/api/songs").param("filter", "pending").session(login.session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].songName").value("晴天"))
@@ -842,6 +849,34 @@ class CampusMelodyIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM song_requests", Long.class)).isEqualTo(1);
         } finally {
             executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void technicalReleaseNotesAcceptAndReturnChineseOnly() throws Exception {
+        Login admin = adminLogin();
+        String version = "test-chinese-only-logs";
+        try {
+            mvc.perform(post("/api/admin/updates").session(admin.session)
+                            .header("X-CSRF-Token", admin.csrf)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                {"version":"test-chinese-only-logs","releaseDate":"2026-12-23",
+                                "items":[{"titleEn":"Fixed known issues","descriptionEn":"Fixed known issues.",
+                                "titleZh":"修复了已知问题","descriptionZh":"修复了已知问题"}],
+                                "technicalItems":[{"titleEn":null,"descriptionEn":null,
+                                "titleZh":"中文技术日志","descriptionZh":"仅保留中文说明"}]}
+                                """))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.technicalItems[0].titleEn").doesNotExist())
+                    .andExpect(jsonPath("$.data.technicalItems[0].titleZh").value("中文技术日志"));
+            mvc.perform(get("/api/admin/updates").session(admin.session))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[0].version").value(version))
+                    .andExpect(jsonPath("$.data[0].technicalItems[0].descriptionEn").doesNotExist())
+                    .andExpect(jsonPath("$.data[0].technicalItems[0].descriptionZh").value("仅保留中文说明"));
+        } finally {
+            jdbc.update("DELETE FROM update_logs WHERE version = ?", version);
         }
     }
 

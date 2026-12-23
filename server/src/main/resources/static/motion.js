@@ -13,6 +13,63 @@ window.CampusMotion = (() => {
         return media.matches;
     }
 
+    let activeSlideCleanup = null;
+
+    function slide(outgoing, incoming, direction = 1) {
+        // 快速连续切换时先完成上一次清理，避免多个页面同时保持可见。
+        activeSlideCleanup?.();
+        activeSlideCleanup = null;
+        if (!incoming || outgoing === incoming || reduced() || !outgoing?.animate || !incoming.animate) {
+            outgoing?.classList.add("hidden");
+            incoming?.classList.remove("hidden");
+            return;
+        }
+        const parent = incoming.parentElement;
+        const outgoingCss = outgoing.style.cssText;
+        const incomingCss = incoming.style.cssText;
+        const parentCss = parent.style.cssText;
+        const parentRect = parent.getBoundingClientRect();
+        const outgoingRect = outgoing.getBoundingClientRect();
+        outgoing.classList.remove("hidden");
+        incoming.classList.remove("hidden");
+        const incomingHeight = incoming.getBoundingClientRect().height;
+        const offset = direction >= 0 ? 48 : -48;
+        Object.assign(outgoing.style, {
+            position: "absolute",
+            top: `${outgoingRect.top - parentRect.top}px`,
+            left: `${outgoingRect.left - parentRect.left}px`,
+            width: `${outgoingRect.width}px`,
+            zIndex: "2",
+            pointerEvents: "none"
+        });
+        parent.style.position = "relative";
+        parent.style.minHeight = `${parentRect.height + Math.max(0, incomingHeight - outgoingRect.height)}px`;
+        parent.style.overflowX = "clip";
+        const outgoingAnimation = outgoing.animate([
+            { opacity: 1, transform: "translateX(0)" },
+            { opacity: 0, transform: `translateX(${-offset}px)` }
+        ], { duration: 240, easing: "ease-out", fill: "forwards" });
+        const incomingAnimation = incoming.animate([
+            { opacity: 0, transform: `translateX(${offset}px)` },
+            { opacity: 1, transform: "translateX(0)" }
+        ], { duration: 260, easing: "ease-out", fill: "forwards" });
+        let cleaned = false;
+        const cleanup = () => {
+            if (cleaned) return;
+            cleaned = true;
+            outgoing.classList.add("hidden");
+            incoming.classList.remove("hidden");
+            outgoing.style.cssText = outgoingCss;
+            incoming.style.cssText = incomingCss;
+            parent.style.cssText = parentCss;
+            if (activeSlideCleanup === cleanup) activeSlideCleanup = null;
+        };
+        activeSlideCleanup = cleanup;
+        // 仅结束动画后恢复文档流，旧页面滑出、新页面从另一侧滑入。
+        Promise.allSettled([outgoingAnimation.finished, incomingAnimation.finished]).then(cleanup);
+        window.setTimeout(cleanup, 340);
+    }
+
     function view(element, direction = 1) {
         if (!element || reduced()) return;
         const className = direction >= 0 ? "motion-view-enter" : "motion-view-enter-back";
@@ -60,7 +117,7 @@ window.CampusMotion = (() => {
         window.setTimeout(() => ripple.remove(), 420);
     }, { passive: true });
 
-    return { reduced, view, list, page };
+    return { reduced, slide, view, list, page };
 })();
 
 window.CampusMotion.page();

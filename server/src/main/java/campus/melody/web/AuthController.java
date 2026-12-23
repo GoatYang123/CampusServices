@@ -148,6 +148,8 @@ public class AuthController {
         linkedHashMap.put("role", string3 != null ? "admin" : (string != null ? "student" : "guest"));
         linkedHashMap.put("name", string3 != null ? string3 : string);
         linkedHashMap.put("hasSubmitted", string2 != null && this.songs.hasSubmitted(string2));
+        // 客户端据此区分“等待审核”和“审核已通过”，不暴露其他学生的投稿。
+        linkedHashMap.put("submissionReviewStatus", string2 == null ? null : this.songs.submissionReviewStatus(string2));
         linkedHashMap.put("forumModerator", string2 != null && this.moderators.isModerator(string2));
         linkedHashMap.put("videoUploader", string2 != null && this.moderators.isVideoUploader(string2));
         linkedHashMap.put("avatarUrl", string2 == null ? null : this.media.avatarUrl(string2));

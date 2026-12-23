@@ -350,10 +350,13 @@ function addUpdateItemEditor(technical = false) {
     const container = $(technical ? "#technical-update-items-editor" : "#update-items-editor");
     const editor = document.createElement("div");
     editor.className = "update-item-editor";
-    editor.innerHTML = `
+    const fields = technical ? `
+        <label>中文标题<input class="update-title-zh" maxlength="120" required></label>
+        <label>中文说明<textarea class="update-description-zh" rows="3" maxlength="2000" required></textarea></label>` : `
         <div class="form-two-columns"><div><label>English title</label><input class="update-title-en" maxlength="120" required></div><div><label>中文标题</label><input class="update-title-zh" maxlength="120" required></div></div>
-        <div class="form-two-columns"><div><label>English description</label><textarea class="update-description-en" rows="3" maxlength="2000" required></textarea></div><div><label>中文说明</label><textarea class="update-description-zh" rows="3" maxlength="2000" required></textarea></div></div>
-        <button class="table-button danger remove-update-item" type="button">Remove / 删除此条</button>`;
+        <div class="form-two-columns"><div><label>English description</label><textarea class="update-description-en" rows="3" maxlength="2000" required></textarea></div><div><label>中文说明</label><textarea class="update-description-zh" rows="3" maxlength="2000" required></textarea></div></div>`;
+    // 技术日志只编辑中文，用户日志继续编辑中英双语。
+    editor.innerHTML = `${fields}<button class="table-button danger remove-update-item" type="button">Remove / 删除此条</button>`;
     editor.querySelector(".remove-update-item").addEventListener("click", () => {
         const all = container.querySelectorAll(".update-item-editor");
         if (all.length === 1) {
@@ -368,8 +371,8 @@ function addUpdateItemEditor(technical = false) {
 function collectUpdateItems(technical = false) {
     const container = $(technical ? "#technical-update-items-editor" : "#update-items-editor");
     return [...container.querySelectorAll(".update-item-editor")].map((editor) => ({
-        titleEn: editor.querySelector(".update-title-en").value.trim(),
-        descriptionEn: editor.querySelector(".update-description-en").value.trim(),
+        titleEn: technical ? null : editor.querySelector(".update-title-en").value.trim(),
+        descriptionEn: technical ? null : editor.querySelector(".update-description-en").value.trim(),
         titleZh: editor.querySelector(".update-title-zh").value.trim(),
         descriptionZh: editor.querySelector(".update-description-zh").value.trim()
     }));
@@ -390,11 +393,14 @@ function appendUpdateItems(article, items, technical = false) {
         items.forEach((item) => {
             const row = document.createElement("div");
             row.className = "admin-update-item";
-            const english = document.createElement("p");
-            english.textContent = `${item.titleEn}: ${item.descriptionEn}`;
-            const chinese = document.createElement("small");
+            const chinese = document.createElement(technical ? "p" : "small");
             chinese.textContent = `${item.titleZh}：${item.descriptionZh}`;
-            row.append(english, chinese);
+            if (technical) row.append(chinese);
+            else {
+                const english = document.createElement("p");
+                english.textContent = `${item.titleEn}: ${item.descriptionEn}`;
+                row.append(english, chinese);
+            }
             section.append(row);
         });
     }

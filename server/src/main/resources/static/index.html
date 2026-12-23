@@ -6,21 +6,21 @@
     <meta name="theme-color" content="#f5f5f7">
     <meta name="description" content="HBIC Campus Services — campus tools and song requests in one place. HBIC校园服务，校园工具与点歌服务一站可达。">
     <title>HBIC校园服务 · HBIC Campus Services</title>
-    <link rel="icon" href="/favicon.svg?v=1.3.4.1222" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css?v=1.3.4.1222&amp;r=20261220-lyrics">
-    <link rel="stylesheet" href="/gpa.css?v=1.3.4.1222">
-    <script src="/turnstile.js?v=1.3.4.1222" defer></script>
-    <script src="/gpa.js?v=1.3.4.1222" defer></script>
-    <script src="/motion.js?v=1.3.4.1222" defer></script>
-    <script src="/app.js?v=1.3.4.1222&amp;r=20261220-lyrics" defer></script>
-    <script src="/background.js?v=1.3.4.1222" defer></script>
+    <link rel="icon" href="/favicon.svg?v=1.3.4.1222V2" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=1.3.4.1222V2&amp;r=20261220-lyrics">
+    <link rel="stylesheet" href="/gpa.css?v=1.3.4.1222V2">
+    <script src="/turnstile.js?v=1.3.4.1222V2" defer></script>
+    <script src="/gpa.js?v=1.3.4.1222V2" defer></script>
+    <script src="/motion.js?v=1.3.4.1222V2" defer></script>
+    <script src="/app.js?v=1.3.4.1222V2&amp;r=20261220-lyrics" defer></script>
+    <script src="/background.js?v=1.3.4.1222V2" defer></script>
 </head>
 <body class="student-page">
 <canvas class="ambient-background" aria-hidden="true"></canvas>
 <header class="site-header">
     <div class="header-inner">
         <a class="brand" href="/" aria-label="HBIC校园服务首页 / HBIC Campus Services home">
-            <img class="brand-mark brand-logo" src="/favicon.svg?v=1.3.4.1222" alt="" aria-hidden="true">
+            <img class="brand-mark brand-logo" src="/favicon.svg?v=1.3.4.1222V2" alt="" aria-hidden="true">
             <span><strong data-site-name>HBIC校园服务</strong><small>HBIC Campus Services</small></span>
         </a>
         <nav class="header-actions" aria-label="Quick navigation / 快捷导航">
@@ -238,11 +238,20 @@
                     </form>
                     <div id="submitted-state" class="submitted-state hidden">
                         <svg class="success-seal" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
-                        <p class="eyebrow">REQUEST RECEIVED</p>
-                        <h2>Your request is in review.</h2>
-                        <p class="section-zh">你的点歌已提交，正在等待审核。</p>
-                        <p>It will appear in Up Next after administrator approval. You can browse approved songs in the meantime.</p>
-                        <p class="zh-copy">管理员审核通过后，歌曲才会进入待播清单。你也可以先查看其他已通过审核的歌曲。</p>
+                        <div id="submitted-pending-content">
+                            <p class="eyebrow">REQUEST RECEIVED</p>
+                            <h2>Your request is in review.</h2>
+                            <p class="section-zh">你的点歌已提交，正在等待审核。</p>
+                            <p>It will appear in Up Next after administrator approval. You can browse approved songs in the meantime.</p>
+                            <p class="zh-copy">管理员审核通过后，歌曲才会进入待播清单。你也可以先查看其他已通过审核的歌曲。</p>
+                        </div>
+                        <div id="submitted-approved-content" class="hidden">
+                            <p class="eyebrow">REQUEST APPROVED</p>
+                            <h2>Your submission has been approved.</h2>
+                            <p class="section-zh">你的投稿已通过，静候佳音</p>
+                            <p>Your song is now in Up Next. Thank you for sharing it with the campus.</p>
+                            <p class="zh-copy">歌曲已进入待播清单，感谢你与校园分享这首歌。</p>
+                        </div>
                         <button id="view-my-queue" class="secondary-button" type="button">View Up Next <span class="button-zh">查看待播清单</span> →</button>
                     </div>
                 </article>
@@ -423,13 +432,11 @@
     <h2 id="updates-title">Campus services, improved.</h2>
     <p class="section-zh">校园服务更新</p>
     <div class="update-release-meta">
-        <strong>Version <span id="update-version">1.3.4.1222</span></strong>
-        <time id="update-date" datetime="2026-12-20">December 20, 2026 · 2026年12月20日</time>
+        <strong>Version <span id="update-version">1.3.4.1222V2</span></strong>
+        <time id="update-date" datetime="2026-12-23">December 23, 2026 · 2026年12月23日</time>
     </div>
     <ul id="update-list" class="update-list">
-        <li><strong>Search NetEase Cloud Music</strong><p>Search by song or artist and choose a result before submitting your request. The selected song, artist and cover are attached automatically.</p><small>可按歌曲或歌手搜索网易云音乐，选择结果后自动带入歌曲、歌手和封面，再提交点歌。</small></li>
-        <li><strong>A player that stays with you</strong><p>The player stays at the bottom across Forum, Melody and GPA. Open synchronized lyrics, select a line to seek, or scan the official NetEase QR code to listen with your own account entitlements.</p><small>播放器在论坛、点歌台和 GPA 页面都固定于底部，支持同步歌词和点击歌词跳转；也可扫描网易云官方二维码，使用自己的账号权限收听。</small></li>
-        <li><strong>Clear sign-in requirements</strong><p>Guests can still browse playlists and history. Searching, requesting and in-site playback are available after student sign-in. VIP songs play as full tracks or previews according to NetEase authorization.</p><small>游客仍可浏览清单和历史，搜索、点歌和站内播放需学生登录；VIP 歌曲按网易云授权播放完整或试听内容，试听会明确标注。</small></li>
+        <li><strong>Fixed known issues</strong><p>Fixed known issues.</p><small>修复了已知问题</small></li>
     </ul>
 </dialog>
 <dialog id="avatar-dialog" class="rules-dialog avatar-dialog" aria-labelledby="avatar-title">

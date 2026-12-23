@@ -52,6 +52,10 @@ public class SongService {
         return this.songs.existsByStudentHash(string);
     }
 
+    public String submissionReviewStatus(String string) {
+        return this.songs.findReviewStatusByStudentHash(string).orElse(null);
+    }
+
     @Transactional
     public long submit(String string, String string2, String string3, String string4, String string5, Long l) {
         if (!this.settings.get().requestsOpen()) {

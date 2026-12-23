@@ -101,6 +101,10 @@ function updateModeratorAccess() {
 
 async function prepareTurnstile(panel) {
     if (!state.settings?.turnstileEnabled) return;
+    // 隐藏弹窗中的 flexible 小组件可能初始化失败，只在对应面板可见时渲染。
+    const dialog = $("#auth-dialog");
+    const panelElement = $(`#${panel}-panel`);
+    if (!dialog?.open || panelElement?.classList.contains("hidden")) return;
     const action = panel === "register" ? "student-register" : "student-login";
     const errorElement = $(panel === "register" ? "#register-error" : "#login-error");
     try {
@@ -164,9 +168,10 @@ function updateAuthUI() {
 }
 
 function openAuthDialog(message = "") {
+    // 先让弹窗进入可见状态，再初始化当前登录面板的人机验证。
+    if (!$("#auth-dialog").open) $("#auth-dialog").showModal();
     switchAuthPanel("login");
     $("#login-error").textContent = message;
-    if (!$("#auth-dialog").open) $("#auth-dialog").showModal();
 }
 
 async function showGuest() {
@@ -209,15 +214,19 @@ async function showApp(session) {
 function switchService(service) {
     const active = ["forum", "melody", "gpa"].includes(service) ? service : "forum";
     const serviceOrder = { forum: 0, melody: 1, gpa: 2 };
-    const direction = serviceOrder[active] >= serviceOrder[state.activeService] ? 1 : -1;
+    const previous = state.activeService;
+    const direction = serviceOrder[active] >= serviceOrder[previous] ? 1 : -1;
     const forum = active === "forum";
     const melody = active === "melody";
     const gpa = active === "gpa";
+    const outgoing = ["forum", "melody", "gpa"].includes(previous) ? $(`#${previous}-view`) : null;
+    const incoming = $(`#${active}-view`);
     state.activeService = active;
-    $("#forum-view").classList.toggle("hidden", !forum);
-    $("#melody-view").classList.toggle("hidden", !melody);
-    $("#gpa-view").classList.toggle("hidden", !gpa);
-    CampusMotion.view($(`#${active}-view`), direction);
+    // 前进时旧页面向左滑出，后退时向右滑出；新页面从另一侧进入。
+    CampusMotion.slide(outgoing, incoming, direction);
+    ["forum", "melody", "gpa"].forEach((name) => {
+        if (name !== previous && name !== active) $(`#${name}-view`).classList.add("hidden");
+    });
     $(".welcome-row").classList.toggle("hidden", gpa);
     $("#rules-button").classList.toggle("hidden", !melody);
     if (!melody && $("#rules-dialog").open) $("#rules-dialog").close();
@@ -261,9 +270,15 @@ function startSessionMonitor() {
                 showLogin("This account signed in on another device. You have been signed out. / 该账号已在其他设备登录，你已掉线");
             } else {
                 const permissionChanged = Boolean(state.user?.forumModerator) !== Boolean(session.forumModerator);
+                const submissionChanged = state.user.hasSubmitted !== session.hasSubmitted
+                    || state.user.submissionReviewStatus !== session.submissionReviewStatus;
+                state.user.hasSubmitted = Boolean(session.hasSubmitted);
+                state.user.submissionReviewStatus = session.submissionReviewStatus || null;
                 state.user.forumModerator = Boolean(session.forumModerator);
                 state.user.videoUploader = Boolean(session.videoUploader);
                 updateModeratorAccess();
+                // 管理员审核后，在线用户无需重新登录即可看到通过提示。
+                if (submissionChanged) updateRequestState();
                 if (permissionChanged) await loadForum();
             }
         } catch (error) {
@@ -274,9 +289,13 @@ function startSessionMonitor() {
 
 function updateRequestState() {
     const submitted = Boolean(state.user?.hasSubmitted);
+    const approved = state.user?.submissionReviewStatus === "APPROVED";
     const open = state.settings?.requestsOpen !== false;
     $("#song-form").classList.toggle("hidden", submitted || !state.user);
     $("#submitted-state").classList.toggle("hidden", !submitted || !state.user);
+    // 审核状态来自当前学生的服务端会话，不能只靠 hasSubmitted 推断。
+    $("#submitted-pending-content").classList.toggle("hidden", approved);
+    $("#submitted-approved-content").classList.toggle("hidden", !approved);
     const status = $("#request-status");
     status.textContent = open ? "Open / 开放中" : "Closed / 暂未开放";
     status.classList.toggle("closed", !open);
@@ -297,7 +316,6 @@ function applySiteIdentity(settings) {
     $(".brand").setAttribute("aria-label", `${siteName}首页 / HBIC Campus Services home`);
     $('meta[name="description"]').setAttribute("content", siteDescription.replace(/\s+/g, " "));
     CampusTurnstile.configure(settings);
-    prepareTurnstile("login");
 }
 
 async function loadSettings() {
@@ -346,7 +364,7 @@ function readSeenUpdates() {
 }
 
 function currentSiteVersion() {
-    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.4.1222";
+    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.4.1222V2";
 }
 
 function markCurrentUpdateSeen() {
@@ -1715,6 +1733,7 @@ $("#login-form").addEventListener("submit", async (event) => {
     const button = event.currentTarget.querySelector("button[type=submit]");
     button.disabled = true;
     $("#login-error").textContent = "";
+    let succeeded = false;
     try {
         const turnstileToken = await requireTurnstile("login");
         const session = await api("/api/auth/student/login", {
@@ -1723,10 +1742,13 @@ $("#login-form").addEventListener("submit", async (event) => {
         });
         state.csrf = session.csrfToken;
         await showApp(session);
+        succeeded = true;
     } catch (error) {
         $("#login-error").textContent = error.message;
     } finally {
-        resetTurnstile("login");
+        // 成功后移除隐藏实例；失败则生成新挑战，避免复用旧令牌。
+        if (succeeded) CampusTurnstile.remove("login-turnstile");
+        else resetTurnstile("login");
         button.disabled = false;
     }
 });
@@ -1737,6 +1759,7 @@ $("#register-form").addEventListener("submit", async (event) => {
     const button = form.querySelector("button[type=submit]");
     button.disabled = true;
     $("#register-error").textContent = "";
+    let succeeded = false;
     try {
         const turnstileToken = await requireTurnstile("register");
         const session = await api("/api/auth/student/register", {
@@ -1750,6 +1773,7 @@ $("#register-form").addEventListener("submit", async (event) => {
         state.csrf = session.csrfToken;
         form.reset();
         await showApp(session);
+        succeeded = true;
         toast("Registration complete. Welcome! / 注册成功，欢迎加入");
     } catch (error) {
         if (error.status === 403) {
@@ -1758,7 +1782,8 @@ $("#register-form").addEventListener("submit", async (event) => {
         }
         $("#register-error").textContent = error.message;
     } finally {
-        resetTurnstile("register");
+        if (succeeded) CampusTurnstile.remove("register-turnstile");
+        else resetTurnstile("register");
         button.disabled = state.settings?.registrationOpen === false;
     }
 });
@@ -1932,6 +1957,7 @@ $("#song-form").addEventListener("submit", async (event) => {
             })
         });
         state.user.hasSubmitted = true;
+        state.user.submissionReviewStatus = "PENDING";
         form.reset();
         clearSelectedNeteaseTrack();
         $("#message-length").textContent = "0";
@@ -1940,7 +1966,10 @@ $("#song-form").addEventListener("submit", async (event) => {
         toast(result.message || "Request submitted. Awaiting admin approval. / 点歌已提交，等待管理员审核");
     } catch (error) {
         if (error.status === 409) {
-            state.user.hasSubmitted = true;
+            // 提交冲突时以服务端状态为准，投稿可能已被管理员审核。
+            const session = await api("/api/auth/session");
+            state.user.hasSubmitted = Boolean(session.hasSubmitted);
+            state.user.submissionReviewStatus = session.submissionReviewStatus || null;
             updateRequestState();
         }
         $("#song-error").textContent = error.message;

@@ -44,6 +44,7 @@ public class UpdateLogService {
         this.insertOrUpgradeSeed(this.newRelease());
         this.insertOrUpgradeSeed(this.latestRelease());
         this.insertOrUpgradeSeed(this.animationRelease());
+        this.insertOrUpgradeSeed(this.bugfixRelease());
     }
 
     public PublicRelease latest() {
@@ -113,20 +114,24 @@ public class UpdateLogService {
         if (release == null || release.version() == null || !release.version().matches("[0-9A-Za-z.-]{1,40}") || release.releaseDate() == null) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Enter a valid version and release date / \u8bf7\u8f93\u5165\u6709\u6548\u7684\u7248\u672c\u53f7\u548c\u53d1\u5e03\u65e5\u671f");
         }
-        List<Item> list = this.validateItems(release.items(), "User-facing", "\u7528\u6237\u8bf4\u660e");
-        List<Item> list2 = this.validateItems(release.technicalItems(), "Technical", "\u6280\u672f\u65e5\u5fd7");
+        List<Item> list = this.validateItems(release.items(), "User-facing", "\u7528\u6237\u8bf4\u660e", false);
+        List<Item> list2 = this.validateItems(release.technicalItems(), "Technical", "\u6280\u672f\u65e5\u5fd7", true);
         return new Release(release.version().strip(), release.releaseDate(), list, list2);
     }
 
-    private List<Item> validateItems(List<Item> list, String string, String string2) {
+    private List<Item> validateItems(List<Item> list, String string, String string2, boolean chineseOnly) {
         if (list == null || list.isEmpty() || list.size() > 30) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, string + " releases need 1\u201330 update items / \u6bcf\u6b21\u66f4\u65b0\u7684" + string2 + "\u9700\u586b\u5199 1\u201330 \u6761\u5185\u5bb9");
         }
         return list.stream().map(item -> {
-            if (item == null || this.blank(item.titleEn(), 120) || this.blank(item.descriptionEn(), 2000) || this.blank(item.titleZh(), 120) || this.blank(item.descriptionZh(), 2000)) {
-                throw new BusinessException(HttpStatus.BAD_REQUEST, "Every " + string.toLowerCase() + " item needs bilingual titles and descriptions within the length limits / \u6bcf\u6761" + string2 + "\u90fd\u9700\u586b\u5199\u957f\u5ea6\u5408\u89c4\u7684\u4e2d\u82f1\u6587\u6807\u9898\u548c\u8bf4\u660e");
+            if (item == null || this.blank(item.titleZh(), 120) || this.blank(item.descriptionZh(), 2000)
+                    || (!chineseOnly && (this.blank(item.titleEn(), 120) || this.blank(item.descriptionEn(), 2000)))) {
+                throw new BusinessException(HttpStatus.BAD_REQUEST, "Every " + string.toLowerCase() + " item needs titles and descriptions within the length limits / \u6bcf\u6761" + string2 + "\u90fd\u9700\u586b\u5199\u957f\u5ea6\u5408\u89c4\u7684\u6807\u9898\u548c\u8bf4\u660e");
             }
-            return new Item(item.titleEn().strip(), item.descriptionEn().strip(), item.titleZh().strip(), item.descriptionZh().strip());
+            // 技术日志只保存中文字段，用户日志继续保存中英双语。
+            return chineseOnly
+                ? new Item(null, null, item.titleZh().strip(), item.descriptionZh().strip())
+                : new Item(item.titleEn().strip(), item.descriptionEn().strip(), item.titleZh().strip(), item.descriptionZh().strip());
         }).toList();
     }
 
@@ -165,6 +170,16 @@ public class UpdateLogService {
                         new Item("Private student profiles", "A dedicated student_profiles table stores optional birth dates and signatures per student hash. Age is derived server-side in the Asia/Shanghai timezone, with validation and self-only profile endpoints.", "私密学生资料", "通过 student_profiles 按学生哈希保存可选生日与个性签名，服务端按 Asia/Shanghai 时区计算年龄，资料接口仅限本人访问并校验输入。"),
                         new Item("Validated bulk endpoints", "Song bulk actions are capped at 100 IDs and student bulk actions at 200 names. Requests are deduplicated and roster-validated, and deleting students always leaves at least one roster member.", "经过校验的批量接口", "歌曲批量操作最多 100 项、学生最多 200 项，自动去重并校验名单有效性，删除学生时始终至少保留一名名单成员。"),
                         new Item("Project documentation and release archive", "README documents the Java 17, Spring Boot, H2 and vanilla JavaScript architecture, environment variables, test commands and version tags without exposing credentials.", "项目文档与版本归档", "README 记录 Java 17、Spring Boot、H2 与原生 JavaScript 架构、环境变量、测试命令和版本标签，不包含任何凭据。")));
+    }
+
+    private Release bugfixRelease() {
+        return new Release("1.3.4.1222V2", LocalDate.of(2026, 12, 23),
+                List.of(new Item("Fixed known issues", "Fixed known issues.", "修复了已知问题", "修复了已知问题")),
+                List.of(
+                        new Item(null, null, "登录与注册验证恢复", "人机验证改为仅在可见面板中渲染；脚本加载失败可重新初始化，过期或错误实例会清理重建，成功后移除隐藏实例，失败后生成新挑战。"),
+                        new Item(null, null, "投稿审核状态回传", "会话接口新增当前学生的投稿审核状态，用户端据服务端状态展示等待审核或“你的投稿已通过，静候佳音”，在线会话轮询也会同步更新。"),
+                        new Item(null, null, "功能切换过渡修复", "论坛、点歌台和 GPA 使用带方向的左右进入与退出滑动，支持快速连续切换清理、布局恢复及减少动态效果设置。"),
+                        new Item(null, null, "技术日志中文化", "技术日志编辑器、服务端校验和后台展示统一只使用中文字段，公开用户日志继续保持中英双语。")));
     }
 
     public record Release(String version, LocalDate releaseDate, List<Item> items, List<Item> technicalItems) {
