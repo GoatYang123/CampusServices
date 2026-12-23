@@ -39,6 +39,8 @@ campus:
   hash-secret: ${CAMPUS_HASH_SECRET:}
   admin-username: ${CAMPUS_ADMIN_USERNAME:admin}
   admin-password: ${CAMPUS_ADMIN_PASSWORD:admin123}
+  admin-additional-username: ${CAMPUS_ADMIN_ADDITIONAL_USERNAME:}
+  admin-additional-password: ${CAMPUS_ADMIN_ADDITIONAL_PASSWORD:}
   deepseek:
     api-key: ${DEEPSEEK_API_KEY:}
     base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}

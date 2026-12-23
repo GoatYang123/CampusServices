@@ -144,7 +144,7 @@ cd server
 ./mvnw clean test
 ```
 
-当前包含 **36 项测试**，覆盖：
+当前包含 **37 项测试**，覆盖：
 
 - 学生登录、注册、Turnstile 校验与私密配置。
 - 点歌唯一提交、投票、审核与并发约束。
@@ -173,6 +173,8 @@ java -jar target/campus-melody.jar
 | `CAMPUS_HASH_SECRET` | 学生哈希密钥，至少 32 字符 |
 | `CAMPUS_ADMIN_USERNAME` | 管理员账号 |
 | `CAMPUS_ADMIN_PASSWORD` | 管理员密码 |
+| `CAMPUS_ADMIN_ADDITIONAL_USERNAME` | 可选第二管理员账号，仅通过服务器私密环境配置 |
+| `CAMPUS_ADMIN_ADDITIONAL_PASSWORD` | 可选第二管理员密码，仅通过服务器私密环境配置 |
 | `DEEPSEEK_API_KEY` | DeepSeek 私密密钥 |
 | `DEEPSEEK_MODEL` | 默认 `deepseek-flash` |
 | `DEEPSEEK_TIMEOUT_SECONDS` | AI 请求超时，默认 20 秒 |
