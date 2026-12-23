@@ -252,6 +252,54 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
+    void adminAndStudentSessionsCoexistWithoutLoggingEachOtherOut() throws Exception {
+        Login student = login("张三");
+        MvcResult adminResult = mvc.perform(post("/api/auth/admin/login").session(student.session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "username", "admin", "password", "test-password"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("admin"))
+                .andReturn();
+        MockHttpSession shared = (MockHttpSession) adminResult.getRequest().getSession(false);
+        assertThat(shared.getAttribute("STUDENT_NAME")).isEqualTo("张三");
+        assertThat(shared.getAttribute("ADMIN_NAME")).isEqualTo("admin");
+
+        mvc.perform(get("/api/auth/session").session(shared))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("student"))
+                .andExpect(jsonPath("$.data.name").value("张三"));
+        mvc.perform(get("/api/auth/admin/session").session(shared))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("admin"));
+
+        mvc.perform(post("/api/auth/admin/logout").session(shared)
+                        .header("X-CSRF-Token", shared.getAttribute("CSRF_TOKEN").toString()))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/auth/session").session(shared))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("student"));
+        mvc.perform(get("/api/auth/admin/session").session(shared))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("guest"));
+
+        mvc.perform(post("/api/auth/admin/login").session(shared)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "username", "admin", "password", "test-password"))))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/auth/logout").session(shared)
+                        .header("X-CSRF-Token", shared.getAttribute("CSRF_TOKEN").toString()))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/auth/session").session(shared))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("admin"));
+        mvc.perform(get("/api/auth/admin/session").session(shared))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("admin"));
+    }
+
+    @Test
     void motionAssetsAndReleaseAreAvailableAcrossTheSite() throws Exception {
         for (String path : List.of("/index.html", "/gpa.html", "/admin.html")) {
             String html = mvc.perform(get(path)).andExpect(status().isOk())

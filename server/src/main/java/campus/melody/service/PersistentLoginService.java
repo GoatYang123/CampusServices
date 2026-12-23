@@ -69,7 +69,7 @@ public class PersistentLoginService {
 
     public boolean restore(HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
         HttpSession httpSession = httpServletRequest.getSession(false);
-        if (httpSession != null && (httpSession.getAttribute("STUDENT_HASH") != null || httpSession.getAttribute("ADMIN_NAME") != null)) {
+        if (httpSession != null && httpSession.getAttribute("STUDENT_HASH") != null) {
             return false;
         }
         String string = this.readToken(httpServletRequest);
@@ -88,11 +88,9 @@ public class PersistentLoginService {
             this.clearCookie(httpServletResponse);
             return false;
         }
-        HttpSession httpSession2 = httpServletRequest.getSession(false);
-        if (httpSession2 != null) {
-            httpSession2.invalidate();
-        }
         HttpSession httpSession3 = httpServletRequest.getSession(true);
+        // 恢复学生身份时保留管理员会话，避免后台登录导致主站被踢出。
+        httpServletRequest.changeSessionId();
         httpSession3.setAttribute("STUDENT_HASH", (Object)tokenRecord.studentHash());
         httpSession3.setAttribute("STUDENT_NAME", (Object)optional.get());
         httpSession3.setAttribute("CSRF_TOKEN", (Object)AuthSupport.newCsrfToken());

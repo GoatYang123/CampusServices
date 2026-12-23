@@ -57,7 +57,8 @@ function startAdminSessionMonitor() {
         const currentName = adminState.name;
         if (!currentName) return;
         try {
-            const session = await api("/api/auth/session");
+            const session = await api("/api/auth/admin/session");
+            adminState.csrf = session.csrfToken || adminState.csrf;
             if (session.role !== "admin" || session.name !== currentName) {
                 adminState.csrf = "";
                 showAdminLogin("This account signed in on another device. You have been signed out. / 该账号已在其他设备登录，你已掉线");
@@ -485,7 +486,7 @@ $("#admin-login-form").addEventListener("submit", async (event) => {
 
 $("#admin-logout").addEventListener("click", async () => {
     try {
-        await api("/api/auth/logout", { method: "POST" });
+        await api("/api/auth/admin/logout", { method: "POST" });
         adminState.csrf = "";
         showAdminLogin();
     } catch (error) { handleError(error); }
@@ -588,7 +589,7 @@ $("#update-release-date").value = new Date().toISOString().slice(0, 10);
 
 (async function initialize() {
     try {
-        const session = await api("/api/auth/session");
+        const session = await api("/api/auth/admin/session");
         adminState.csrf = session.csrfToken;
         if (session.role === "admin") await showAdminApp(session);
         else showAdminLogin();

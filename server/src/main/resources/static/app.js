@@ -265,6 +265,8 @@ function startSessionMonitor() {
         if (!currentName) return;
         try {
             const session = await api("/api/auth/session");
+            // 后台登录会轮换 CSRF，同步给主站后续写操作，避免双身份共存时误报。
+            state.csrf = session.csrfToken || state.csrf;
             if (session.role !== "student" || session.name !== currentName) {
                 state.csrf = "";
                 showLogin("This account signed in on another device. You have been signed out. / 该账号已在其他设备登录，你已掉线");

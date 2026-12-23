@@ -97,7 +97,7 @@ public class AuthController {
     }
 
     private Map<String, Object> startStudentSession(String string, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
-        HttpSession httpSession = this.replaceSession(httpServletRequest);
+        HttpSession httpSession = this.renewSession(httpServletRequest);
         String string2 = this.hashes.studentHash(string);
         httpSession.setAttribute("STUDENT_HASH", (Object)string2);
         httpSession.setAttribute("STUDENT_NAME", (Object)string);
@@ -112,11 +112,11 @@ public class AuthController {
         if (!this.admins.authenticate(adminLoginRequest.username(), adminLoginRequest.password())) {
             throw new BusinessException(HttpStatus.UNAUTHORIZED, "\u7ba1\u7406\u5458\u8d26\u53f7\u6216\u5bc6\u7801\u9519\u8bef");
         }
-        this.persistentLogins.revoke(httpServletRequest, httpServletResponse);
-        HttpSession httpSession = this.replaceSession(httpServletRequest);
+        // 管理员与学生允许共存，不能撤销学生持久登录或清除其会话属性。
+        HttpSession httpSession = this.renewSession(httpServletRequest);
         String string = adminLoginRequest.username().strip();
         httpSession.setAttribute("ADMIN_NAME", (Object)string);
-        Map<String, Object> map = this.sessionData(httpSession);
+        Map<String, Object> map = this.adminSessionData(httpSession);
         this.loginSessions.replace("admin:" + NameNormalizer.normalize(string), httpSession);
         return ApiResponse.ok(map);
     }
@@ -126,9 +126,31 @@ public class AuthController {
         this.persistentLogins.revoke(httpServletRequest, httpServletResponse);
         HttpSession httpSession = httpServletRequest.getSession(false);
         if (httpSession != null) {
-            httpSession.invalidate();
+            // 主站退出只清除学生身份，保留同一浏览器中的管理员身份。
+            httpSession.removeAttribute("STUDENT_HASH");
+            httpSession.removeAttribute("STUDENT_NAME");
+            httpSession.setAttribute("CSRF_TOKEN", AuthSupport.newCsrfToken());
         }
         return ApiResponse.ok(Map.of("loggedOut", true));
+    }
+
+    @PostMapping(value={"/admin/logout"})
+    public Map<String, Object> adminLogout(HttpServletRequest httpServletRequest) {
+        HttpSession httpSession = httpServletRequest.getSession(false);
+        if (httpSession != null) {
+            // 后台退出只清除管理员身份，不影响主站学生登录。
+            httpSession.removeAttribute("ADMIN_NAME");
+            httpSession.setAttribute("CSRF_TOKEN", AuthSupport.newCsrfToken());
+        }
+        return ApiResponse.ok(Map.of("loggedOut", true));
+    }
+
+    @GetMapping(value={"/admin/session"})
+    public Map<String, Object> adminSession(HttpSession httpSession) {
+        if (httpSession.getAttribute("CSRF_TOKEN") == null) {
+            httpSession.setAttribute("CSRF_TOKEN", AuthSupport.newCsrfToken());
+        }
+        return ApiResponse.ok(this.adminSessionData(httpSession));
     }
 
     @GetMapping(value={"/session"})
@@ -145,8 +167,8 @@ public class AuthController {
         String string2 = (String)httpSession.getAttribute("STUDENT_HASH");
         String string3 = (String)httpSession.getAttribute("ADMIN_NAME");
         linkedHashMap.put("authenticated", string != null || string3 != null);
-        linkedHashMap.put("role", string3 != null ? "admin" : (string != null ? "student" : "guest"));
-        linkedHashMap.put("name", string3 != null ? string3 : string);
+        linkedHashMap.put("role", string != null ? "student" : (string3 != null ? "admin" : "guest"));
+        linkedHashMap.put("name", string != null ? string : string3);
         linkedHashMap.put("hasSubmitted", string2 != null && this.songs.hasSubmitted(string2));
         // 客户端据此区分“等待审核”和“审核已通过”，不暴露其他学生的投稿。
         linkedHashMap.put("submissionReviewStatus", string2 == null ? null : this.songs.submissionReviewStatus(string2));
@@ -155,6 +177,16 @@ public class AuthController {
         linkedHashMap.put("avatarUrl", string2 == null ? null : this.media.avatarUrl(string2));
         linkedHashMap.put("csrfToken", httpSession.getAttribute("CSRF_TOKEN"));
         return linkedHashMap;
+    }
+
+    private Map<String, Object> adminSessionData(HttpSession httpSession) {
+        String admin = (String) httpSession.getAttribute("ADMIN_NAME");
+        LinkedHashMap<String, Object> result = new LinkedHashMap<String, Object>();
+        result.put("authenticated", admin != null);
+        result.put("role", admin == null ? "guest" : "admin");
+        result.put("name", admin);
+        result.put("csrfToken", httpSession.getAttribute("CSRF_TOKEN"));
+        return result;
     }
 
     private void requireTurnstile(String string, String string2, HttpServletRequest httpServletRequest) {
@@ -166,14 +198,12 @@ public class AuthController {
         }
     }
 
-    private HttpSession replaceSession(HttpServletRequest httpServletRequest) {
-        HttpSession httpSession = httpServletRequest.getSession(false);
-        if (httpSession != null) {
-            httpSession.invalidate();
-        }
-        HttpSession httpSession2 = httpServletRequest.getSession(true);
-        httpSession2.setAttribute("CSRF_TOKEN", (Object)AuthSupport.newCsrfToken());
-        return httpSession2;
+    private HttpSession renewSession(HttpServletRequest httpServletRequest) {
+        HttpSession httpSession = httpServletRequest.getSession(true);
+        // 仅轮换会话 ID 防止固定会话攻击，保留另一身份所需的属性。
+        httpServletRequest.changeSessionId();
+        httpSession.setAttribute("CSRF_TOKEN", (Object)AuthSupport.newCsrfToken());
+        return httpSession;
     }
 
     public record StudentLoginRequest(@NotBlank(message="\u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") @NotBlank(message="\u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") String name, @Size(max=2048, message="Invalid verification token / \u9a8c\u8bc1\u4ee4\u724c\u65e0\u6548") @Size(max=2048, message="Invalid verification token / \u9a8c\u8bc1\u4ee4\u724c\u65e0\u6548") String turnstileToken) {
