@@ -13,9 +13,15 @@
 .gpa-course-fields label { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 600; }
 .weight-status { flex-shrink: 0; padding: 6px 12px; border-radius: 980px; background: var(--primitive-red-soft); color: var(--primitive-red); font-size: 12px; font-weight: 650; }
 .weight-status.valid { background: var(--primitive-green-soft); color: var(--primitive-green); }
-.assessment-head { display: grid; grid-template-columns: minmax(130px, 1.4fr) minmax(120px, 1fr) 90px 90px 36px; gap: 10px; padding: 0 4px 8px; color: var(--color-muted); font-size: 10px; font-weight: 600; }
+.assessment-head { display: grid; grid-template-columns: 28px minmax(130px, 1.4fr) minmax(120px, 1fr) 90px 90px 36px; gap: 10px; padding: 0 4px 8px; color: var(--color-muted); font-size: 10px; font-weight: 600; }
 .assessment-list { display: grid; gap: 10px; }
-.assessment-row { display: grid; grid-template-columns: minmax(130px, 1.4fr) minmax(120px, 1fr) 90px 90px 36px; gap: 10px; align-items: center; padding: 12px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-background); }
+.assessment-row { position: relative; display: grid; grid-template-columns: 28px minmax(130px, 1.4fr) minmax(120px, 1fr) 90px 90px 36px; gap: 10px; align-items: center; padding: 12px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-background); }
+.assessment-drag-handle { width: 28px; min-height: 44px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: var(--color-muted); cursor: grab; touch-action: none; font-size: 20px; }
+.assessment-drag-handle:hover, .assessment-drag-handle:focus-visible, .assessment-drag-handle[aria-grabbed="true"] { background: var(--primitive-blue-soft); color: var(--color-accent); cursor: grabbing; }
+.assessment-drag-handle span { pointer-events: none; }
+.assessment-row.dragging { opacity: .45; }
+.assessment-row.drag-over-top { box-shadow: 0 -3px var(--color-accent); }
+.assessment-row.drag-over-bottom { box-shadow: 0 3px var(--color-accent); }
 .assessment-row input, .assessment-row select { height: 44px; border-radius: 11px; background: var(--color-surface); font-size: 13px; }
 .assessment-row input { padding: 0 11px; }
 .assessment-row input[type="number"] { padding-right: 5px; }
@@ -98,6 +104,7 @@
     .assessment-weight { grid-column: 1; }
     .assessment-score { grid-column: 2; }
     .remove-assessment { grid-column: 3; grid-row: 1 / 4; align-self: center; }
+    .assessment-drag-handle { grid-column: 3; grid-row: 4; justify-self: center; width: 40px; min-height: 44px; }
     .assessment-actions { align-items: stretch; flex-direction: column; }
     .assessment-actions p { text-align: left; }
     .gpa-results { grid-template-columns: 1fr; }

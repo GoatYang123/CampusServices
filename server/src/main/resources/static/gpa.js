@@ -17,6 +17,7 @@ let csrfToken = "";
 let studentName = "";
 let formDirty = false;
 let turnstileEnabled = false;
+let draggedAssessment = null;
 
 const defaults = [
     { name: "Quiz 1", category: "QUIZ", weight: "10", score: "85" },
@@ -61,6 +62,66 @@ async function requireGpaTurnstile() {
     return token;
 }
 
+function clearAssessmentDragIndicators() {
+    list.querySelectorAll(".drag-over-top, .drag-over-bottom").forEach(row => {
+        row.classList.remove("drag-over-top", "drag-over-bottom");
+    });
+}
+
+function beginAssessmentDrag(row, handle, event) {
+    if (event.button !== 0 || list.children.length < 2) return;
+    event.preventDefault();
+    handle.focus({ preventScroll: true });
+    draggedAssessment = { row, handle, pointerId: event.pointerId, over: null, before: false };
+    row.classList.add("dragging");
+    handle.setAttribute("aria-grabbed", "true");
+}
+
+function updateAssessmentDrag(event) {
+    if (!draggedAssessment || event.pointerId !== draggedAssessment.pointerId) return;
+    event.preventDefault();
+    clearAssessmentDragIndicators();
+    const over = document.elementFromPoint(event.clientX, event.clientY)?.closest(".assessment-row");
+    draggedAssessment.over = over || null;
+    if (!over || over === draggedAssessment.row) return;
+    const rect = over.getBoundingClientRect();
+    draggedAssessment.before = event.clientY < rect.top + rect.height / 2;
+    over.classList.add(draggedAssessment.before ? "drag-over-top" : "drag-over-bottom");
+}
+
+function finishAssessmentDrag(event, cancelled = false) {
+    if (!draggedAssessment || event.pointerId !== draggedAssessment.pointerId) return;
+    const { row, handle, over, before } = draggedAssessment;
+    const moved = !cancelled && over && over !== row;
+    if (moved) list.insertBefore(row, before ? over : over.nextSibling);
+    row.classList.remove("dragging");
+    handle.setAttribute("aria-grabbed", "false");
+    draggedAssessment = null;
+    clearAssessmentDragIndicators();
+    if (moved) markDirty();
+}
+
+// 移动和释放监听放在文档层，指针离开手柄或当前行后仍能完成拖拽。
+document.addEventListener("pointermove", updateAssessmentDrag);
+document.addEventListener("pointerup", event => finishAssessmentDrag(event));
+document.addEventListener("pointercancel", event => finishAssessmentDrag(event, true));
+
+function initializeAssessmentDrag(row, handle) {
+    handle.setAttribute("aria-grabbed", "false");
+    handle.addEventListener("pointerdown", event => beginAssessmentDrag(row, handle, event));
+    // 键盘也可调整顺序，焦点留在当前手柄上便于连续移动。
+    handle.addEventListener("keydown", event => {
+        if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
+        event.preventDefault();
+        const sibling = event.key === "ArrowUp" ? row.previousElementSibling : row.nextElementSibling;
+        if (!sibling) return;
+        if (event.key === "ArrowUp") list.insertBefore(row, sibling);
+        else list.insertBefore(sibling, row);
+        handle.focus({ preventScroll: true });
+        markDirty();
+    });
+}
+
 function addAssessment(data = {}) {
     if (list.children.length >= 100) return;
     const row = document.createElement("div");
@@ -77,6 +138,14 @@ function addAssessment(data = {}) {
         <input class="assessment-weight" type="number" min="0.01" max="100" step="0.01" aria-label="Weight percent / 权重百分比" placeholder="Weight" required>
         <input class="assessment-score" type="number" min="0" max="100" step="0.01" aria-label="Score percent; blank if upcoming / 分数，未考留空" placeholder="Upcoming">
         <button class="remove-assessment" type="button" aria-label="Remove assessment / 删除项目" title="Remove / 删除">×</button>`;
+    const dragHandle = document.createElement("button");
+    dragHandle.type = "button";
+    dragHandle.className = "assessment-drag-handle";
+    dragHandle.setAttribute("aria-label", "Drag to reorder or use arrow keys / 拖拽或用上下方向键排序");
+    dragHandle.title = "Drag to reorder / 拖拽排序";
+    dragHandle.innerHTML = '<span aria-hidden="true">⠿</span>';
+    row.prepend(dragHandle);
+    initializeAssessmentDrag(row, dragHandle);
     row.querySelector(".assessment-name").value = data.name || `Quiz ${document.querySelectorAll('.assessment-category option[value="QUIZ"]:checked').length + 1}`;
     row.querySelector(".assessment-category").value = data.category || "QUIZ";
     row.querySelector(".assessment-weight").value = data.weight ?? "";
