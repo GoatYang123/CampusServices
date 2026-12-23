@@ -239,6 +239,16 @@ CREATE INDEX IF NOT EXISTS idx_volunteer_tasks_date ON volunteer_tasks(service_d
 
 ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS volunteer_graduation_hours DECIMAL(10,2) NOT NULL DEFAULT 40;
 
+-- 四个栏目的欢迎区主标题与副标题，均可由管理员后台独立修改。
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS forum_title VARCHAR(120) NOT NULL DEFAULT 'Build Pride, Be Pride!';
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS forum_subtitle VARCHAR(240) NOT NULL DEFAULT '铸就骄傲，成为骄傲！';
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS melody_title VARCHAR(120) NOT NULL DEFAULT 'Your song, your story！';
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS melody_subtitle VARCHAR(240) NOT NULL DEFAULT '你的歌，你的故事！';
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS volunteer_title VARCHAR(120) NOT NULL DEFAULT 'Serve. Share. Grow.';
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS volunteer_subtitle VARCHAR(240) NOT NULL DEFAULT '用志愿服务连接校园。';
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS gpa_title VARCHAR(120) NOT NULL DEFAULT 'Every mark. Every weight.';
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS gpa_subtitle VARCHAR(240) NOT NULL DEFAULT '每一项成绩，都有它自己的分量。';
+
 -- 自定义奖励保存用户输入的实际文本，并兼容已有任务。
 ALTER TABLE volunteer_tasks ALTER COLUMN reward VARCHAR(120);
 
