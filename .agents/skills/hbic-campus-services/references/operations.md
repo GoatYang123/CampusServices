@@ -1,0 +1,146 @@
+# 测试、发布与排障
+
+## 目录
+
+1. 项目事实
+2. 本地构建与测试
+3. 功能验证矩阵
+4. Workbench 发布
+5. 常见故障
+6. 交付检查
+
+## 1. 项目事实
+
+- 后端：Java 17、Spring Boot、Spring MVC、Spring JDBC、Jakarta Validation。
+- 数据：H2 文件数据库和 TXT 学生名单，私密值由环境变量注入。
+- 前端：`server/src/main/resources/static/` 下的原生 HTML、CSS、JavaScript，无框架运行时。
+- 测试：`server/src/test/`，使用 Maven Wrapper。
+- 音乐：本机 NeteaseCloudMusicApi 默认监听 `127.0.0.1:7300`，主服务通过 `NETEASE_API_ROOT` 连接。
+- 生产：systemd 运行 `campus-melody` 与 `campus-netease`，反向代理到主服务；以服务器当前 unit 和 README 为准。
+- 单机 `local-java/` 仅用于课堂演示，不用于多人生产部署。
+
+## 2. 本地构建与测试
+
+Windows：
+
+```bat
+cd server
+mvnw.cmd clean test
+mvnw.cmd clean package
+```
+
+macOS / Linux：
+
+```bash
+cd server
+./mvnw clean test
+./mvnw clean package
+```
+
+前端语法检查：
+
+```bash
+node --check src/main/resources/static/app.js
+```
+
+需要 Kimi Work 预览时使用：
+
+```bash
+cd server
+npm run dev -- --host 0.0.0.0 --port 7100
+```
+
+该命令仍启动 Java 服务。迭代验证后停止进程，不把临时开发服务器留给用户。
+
+### 隔离要求
+
+- 使用独立 H2 数据库、测试名单、测试管理员和空媒体目录。
+- 测试网易云使用本机 API，关闭通用 unblock，不把真实账号 Cookie 写入测试源码。
+- 重复回归前重建隔离数据库，避免“每名学生只能点歌一次”等既有数据造成假失败。
+- 不把 409 等业务约束一律当成代码故障；先核对测试数据状态。
+
+## 3. 功能验证矩阵
+
+### 公开与认证
+
+- 游客读取论坛、待播、历史和公开更新日志成功。
+- 游客搜索、点歌、播放、歌词、网易云账号和二维码创建返回 401。
+- 学生登录、退出、持久登录恢复和 CSRF 写操作符合预期。
+- 管理后台仍需独立管理员认证，学生导航无入口。
+
+### 音乐
+
+- 搜索返回权威标题、歌手、封面、时长，提交点歌时服务端重新读取详情。
+- 免费歌曲返回官方 CDN 地址并实际取得音频字节，不只是 JSON 中有 URL。
+- VIP 匿名场景明确显示官方试听；连接账号后才按该账号权限判断完整播放。
+- 播放地址过期刷新、一次临时失败重试、暂停继续和进度拖动有效。
+- 歌词时间有序，当前行随音频更新，点击可跳转；无歌词不阻塞播放。
+- 二维码创建和 801／802／803／800 状态处理正确；803 后凭证只写服务端会话。
+- 切换论坛、点歌台和 GPA 后播放器仍固定底部且继续播放。
+
+### 媒体与界面
+
+- 图片 2M、头像 1M 限制和服务端压缩有效，帖子图默认预览且可放大。
+- 未授权视频按钮显示权限提示；授权上传显示进度，超过 100M 拒绝，不触发转码。
+- 桌面和 375px 手机视口无横向溢出，底部控件至少 44px，弹窗可关闭并支持键盘。
+- 冷启动检查 HTML、JS、CSS 和 API 请求，无新增 404 或未处理脚本错误。
+
+## 4. Workbench 发布
+
+1. 确认当前版本与更新日志，运行完整测试并生成 `target/campus-melody.jar`。
+2. 备份当前 JAR、`students.txt`、`data/` 和私密环境文件；不得用仓库文件覆盖生产数据。
+3. 优先在侧边栏浏览器的 Workbench 文件管理器上传到 `/home/admin`，等待上传与服务器写入全部完成。
+4. 用 `stat -c '%s'` 和 `sha256sum` 比对本地产物与远端文件。浏览器显示“上传成功”但服务器无文件时，不上线。
+5. 先安装到同目录临时文件，再原子移动：
+
+```bash
+sudo install -o root -g root -m 0644 /home/admin/campus-melody.jar /opt/campus-melody/campus-melody.jar.new
+sudo mv /opt/campus-melody/campus-melody.jar.new /opt/campus-melody/campus-melody.jar
+sudo systemctl restart campus-melody
+```
+
+6. 检查：
+
+```bash
+systemctl is-active campus-melody
+systemctl is-active campus-netease
+curl -fsS http://127.0.0.1:7100/api/settings/public
+curl -fsS http://127.0.0.1:7100/api/updates/latest
+curl -fsS https://hbicdg.xin/api/updates/latest
+```
+
+7. 再查公开静态资源、游客 401、最新用户日志和后台技术日志。正式站不做测试账号或内容写入。
+8. 删除上传临时 JAR 和测试响应，保留旧版回滚包。停止本地测试进程并记录剩余磁盘空间。
+9. 未经用户明确要求，不提交或推送 Git 变更；发布标签只在完整测试后按用户指定版本创建。
+
+## 5. 常见故障
+
+### 海外服务器搜索正常但播放地址为空
+
+- 检查 NeteaseCloudMusicApi 的 `anonymous_token`、xeapi 初始化和上游响应，不只看 systemd `active`。
+- 当前部署可使用项目自带 `ENABLE_RANDOM_CN_IP=true` 处理官方接口连通性；保持 `ENABLE_GENERAL_UNBLOCK=false`。这不等于会员权限，也不能把空地址改写成第三方音源。
+- 分别验证免费歌曲和 VIP 官方试听，确认返回字段与真实音频响应。
+
+### 替换后短暂 502
+
+- 先用内网健康接口等待 Spring Boot 完成初始化，再查公网。
+- 持续失败时读取 `systemctl status` 和 `journalctl`，确认端口、数据库和配置，不盲目连续重启。
+
+### 前端看似旧版
+
+- 核对 HTML 中 JS/CSS 的版本和缓存参数，再确认浏览器实际下载内容包含新功能。
+- 检查播放器是否挂在 `main` 内或切换服务时调用了停止函数；全局播放器应位于 `body` 级固定容器。
+
+### 网易云授权异常
+
+- 检查 803 响应中的白名单 Cookie 和会话保存，不输出凭证。
+- 账号 Cookie 用 JSON POST 发给本机 API，避免 URL 与访问日志泄露。
+- 二维码失败允许刷新和有限轮询重试；关闭弹窗、换码或退出登录时使旧轮询失效。
+
+## 6. 交付检查
+
+- 说明版本是否变化及原因。
+- 列出用户可感知变化和后台技术变化。
+- 列出 Maven、接口、真实浏览器、手机视口和正式站检查的实际结果。
+- 单独说明未真实扫码、未验证会员账号或其他未覆盖场景。
+- 给出一个最相关的下一步，不附无依据的“全部正常”结论。
