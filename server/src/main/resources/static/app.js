@@ -570,8 +570,14 @@ async function searchNeteaseTracks() {
 
 function updateVolunteerAccess() {
     const allowed = Boolean(state.user?.canVolunteer);
+    const teacher = state.user?.role === "teacher";
+    // 教师与获权学生使用发布区；普通学生和游客只查看报名指南与项目列表。
+    $("#volunteer-publisher-layout").classList.toggle("hidden", !allowed);
     $("#volunteer-form").classList.toggle("hidden", !allowed);
-    $("#volunteer-guest-prompt").classList.toggle("hidden", allowed);
+    $("#volunteer-teacher-tips").classList.toggle("hidden", !teacher);
+    $("#volunteer-student-guide").classList.toggle("hidden", allowed);
+    // 游客可从报名指南直接登录，已登录学生不再显示登录按钮。
+    $("#volunteer-student-login").classList.toggle("hidden", Boolean(state.user));
 }
 
 function volunteerReward(reward) {

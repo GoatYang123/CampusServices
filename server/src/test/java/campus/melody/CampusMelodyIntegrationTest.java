@@ -312,7 +312,10 @@ class CampusMelodyIntegrationTest {
             assertThat(html).contains("motion.js?v=1.3.5");
             if (path.equals("/index.html")) {
                 assertThat(html).contains("id=\"account-profile-button\"", "id=\"profile-dialog\"",
-                        "id=\"profile-birth-date\"", "id=\"profile-signature\"");
+                        "id=\"profile-birth-date\"", "id=\"profile-signature\"",
+                        "id=\"volunteer-publisher-layout\"", "id=\"volunteer-teacher-tips\"",
+                        "id=\"volunteer-student-guide\"", "id=\"volunteer-student-login\"")
+                        .doesNotContain("id=\"volunteer-guest-prompt\"");
             }
             if (!path.equals("/admin.html")) {
                 assertThat(html).contains("id=\"mobile-menu-toggle\"", "id=\"primary-navigation\"",
@@ -328,7 +331,7 @@ class CampusMelodyIntegrationTest {
         String css = mvc.perform(get("/styles.css")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(css).contains("motion-ripple", "motion-view-enter", "prefers-reduced-motion",
-                ".header-actions.mobile-open", ".mobile-menu-toggle");
+                ".header-actions.mobile-open", ".mobile-menu-toggle", ".volunteer-student-guide-steps");
         String navigation = mvc.perform(get("/navigation.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(navigation).contains("mobile-open", "Escape", "aria-expanded");

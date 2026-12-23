@@ -193,6 +193,18 @@ input:disabled, textarea:disabled { background: var(--color-background); }
 .volunteer-task-reward { align-self: start; padding: 6px 11px; border-radius: 980px; background: var(--primitive-blue-soft); color: var(--color-accent); font-size: 11px; white-space: nowrap; }
 .volunteer-task-past { filter: grayscale(1); background: oklch(0.94 0.005 260); color: var(--color-muted); }
 .volunteer-task-past .volunteer-task-reward { background: var(--color-border); color: var(--color-muted); }
+.volunteer-student-guide { margin-bottom: 30px; padding: 32px; }
+.volunteer-student-guide-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 28px; }
+.volunteer-student-guide-heading h2 { margin: 0; font-size: 32px; line-height: 1.2; letter-spacing: -.035em; }
+.volunteer-student-guide-heading p:last-child { margin: 12px 0 0; color: var(--color-muted); font-size: 14px; line-height: 1.7; }
+.volunteer-student-guide-heading p span { font-size: 13px; }
+.volunteer-student-guide-heading .secondary-button { flex-shrink: 0; }
+.volunteer-student-guide-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 26px 0 0; padding: 0; list-style: none; }
+.volunteer-student-guide-steps li { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 18px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-background); }
+.volunteer-student-guide-steps li > span { flex-shrink: 0; color: var(--color-accent); font-size: 11px; font-weight: 700; }
+.volunteer-student-guide-steps strong { display: block; font-size: 14px; }
+.volunteer-student-guide-steps p { margin: 5px 0 0; color: var(--color-muted); font-size: 12px; line-height: 1.6; }
+.volunteer-student-guide-steps small { display: block; margin-top: 3px; font-size: 11px; }
 .volunteer-task-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .volunteer-signup, .volunteer-participants-button { min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: 980px; background: var(--primitive-ink); color: var(--primitive-surface); font-size: 11px; white-space: nowrap; }
 .volunteer-signup:hover:not(:disabled), .volunteer-participants-button:hover:not(:disabled) { background: var(--color-accent); }
@@ -635,6 +647,11 @@ body:has(.music-player:not(.hidden)) .update-toast { bottom: 120px; }
     .tab { padding: 0 13px; font-size: 12px; }
     .tab-panel { padding-top: 22px; }
     .request-card { padding: 24px 18px; }
+    .volunteer-student-guide { padding: 24px 18px; }
+    .volunteer-student-guide-heading { flex-direction: column; gap: 18px; }
+    .volunteer-student-guide-heading h2 { font-size: 27px; }
+    .volunteer-student-guide-heading .secondary-button { width: 100%; }
+    .volunteer-student-guide-steps { grid-template-columns: 1fr; margin-top: 22px; }
     .section-heading h2, .list-heading h2, .rules-dialog h2 { font-size: 26px; }
     .section-heading { flex-wrap: wrap; }
     .form-two-columns, .request-aside { grid-template-columns: 1fr; }

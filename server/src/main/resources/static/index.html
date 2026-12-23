@@ -7,13 +7,13 @@
     <meta name="description" content="HBIC Campus Services — campus tools and song requests in one place. HBIC校园服务，校园工具与点歌服务一站可达。">
     <title>HBIC校园服务 · HBIC Campus Services</title>
     <link rel="icon" href="/favicon.svg?v=1.3.5" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css?v=1.3.5&amp;r=20261223-mobile-nav">
+    <link rel="stylesheet" href="/styles.css?v=1.3.5&amp;r=20261223-volunteer-roles">
     <link rel="stylesheet" href="/gpa.css?v=1.3.5">
     <script src="/turnstile.js?v=1.3.5" defer></script>
     <script src="/gpa.js?v=1.3.5" defer></script>
     <script src="/motion.js?v=1.3.5&amp;r=20261223-signup" defer></script>
     <script src="/navigation.js?v=1.3.5&amp;r=20261223-mobile-nav" defer></script>
-    <script src="/app.js?v=1.3.5&amp;r=20261223-teacher-tab" defer></script>
+    <script src="/app.js?v=1.3.5&amp;r=20261223-volunteer-roles" defer></script>
     <script src="/background.js?v=1.3.5" defer></script>
 </head>
 <body class="student-page">
@@ -302,13 +302,9 @@
                 <article><strong id="volunteer-task-count">0</strong><div><span>Service projects</span><small>志愿服务项目</small></div></article>
                 <article><strong id="volunteer-reward-count">0</strong><div><span>Reward options</span><small>奖励选项</small></div></article>
             </section>
-            <div class="request-grid">
-                <article class="card request-card">
+            <div class="request-grid hidden" id="volunteer-publisher-layout">
+                <article class="card request-card" id="volunteer-publish-card">
                     <div class="section-heading"><div><p class="eyebrow">VOLUNTEER SERVICE</p><h2>Plan a service project</h2><p class="section-zh">发布志愿服务项目</p></div></div>
-                    <div id="volunteer-guest-prompt" class="guest-action-prompt">
-                        <div><strong>Teacher or authorized student access required</strong><p>仅教师和被授权的学生可以发布或删除志愿任务，其他用户可以浏览项目。</p></div>
-                        <button class="secondary-button login-required" type="button">Sign in to continue <span class="button-zh">登录后操作</span></button>
-                    </div>
                     <form id="volunteer-form" class="stack-form hidden">
                         <label for="volunteer-title">Project title <span class="label-zh">服务项目 *</span></label>
                         <input id="volunteer-title" maxlength="120" required placeholder="e.g. Campus cleanup / 例如校园环境维护">
@@ -329,9 +325,23 @@
                 </article>
                 <aside class="request-aside">
                     <section class="quote-card"><p>“Small acts. Lasting impact.”</p><small>每一份善意，都让校园更美好。</small></section>
-                    <section class="card tips-card"><h3>Before you publish <span class="section-zh">发布前请注意</span></h3><ul><li><span>01</span><div>Choose a clear project and service date.<small>明确服务项目与日期。</small></div></li><li><span>02</span><div>Record the approved volunteer hours.<small>填写实际志愿时长。</small></div></li><li><span>03</span><div>Rewards are optional.<small>奖励可选择自定义或无奖励。</small></div></li></ul></section>
+                    <section class="card tips-card" id="volunteer-teacher-tips"><h3>Before you publish <span class="section-zh">发布前请注意</span></h3><ul><li><span>01</span><div>Choose a clear project and service date.<small>明确服务项目与日期。</small></div></li><li><span>02</span><div>Record the approved volunteer hours.<small>填写实际志愿时长。</small></div></li><li><span>03</span><div>Rewards are optional.<small>奖励可选择自定义或无奖励。</small></div></li></ul></section>
                 </aside>
             </div>
+            <section class="card volunteer-student-guide" id="volunteer-student-guide" aria-labelledby="volunteer-student-guide-title">
+                <div class="volunteer-student-guide-heading">
+                    <div><p class="eyebrow">BEFORE YOU SIGN UP</p><h2 id="volunteer-student-guide-title">Make your time count.</h2><p class="section-zh">报名前请注意</p><p>Choose a project that fits your schedule, then join a confirmed place or the ordered waitlist.<br><span>请选择时间合适的项目，确认服务日期、时长与奖励后再报名或加入候补。</span></p></div>
+                    <button id="volunteer-student-login" class="secondary-button login-required" type="button">Sign in to join <span class="button-zh">登录后报名</span></button>
+                </div>
+                <ol class="volunteer-student-guide-steps">
+                    <li><span>01</span><div><strong>Check the project</strong><p>Review the service project and date.<small>确认服务项目与服务日期。</small></p></div></li>
+                    <li><span>02</span><div><strong>Hours and rewards</strong><p>Review Canadian hours and the custom reward.<small>查看加拿大义工时长与自定义奖励。</small></p></div></li>
+                    <li><span>03</span><div><strong>Confirmed places</strong><p>Places are assigned on a first-come, first-served basis.<small>正式名额按先到先得分配，请尽早报名。</small></p></div></li>
+                    <li><span>04</span><div><strong>Ordered waitlist</strong><p>When full, join the waitlist for automatic promotion in order.<small>名额已满时可加入候补，空位将按顺序自动转正。</small></p></div></li>
+                    <li><span>05</span><div><strong>Cancellation rules</strong><p>Cancel confirmed participation once every 180 days; waitlist requests can be cancelled anytime.<small>每 180 天可取消一次正式参与，候补可随时取消。</small></p></div></li>
+                    <li><span>06</span><div><strong>Past projects</strong><p>Past projects appear in grey at the bottom and cannot accept sign-ups.<small>过期项目显示为灰色并置于列表底部，不能再报名。</small></p></div></li>
+                </ol>
+            </section>
             <div class="list-heading"><div><p class="eyebrow">UPCOMING SERVICE</p><h2>Service projects</h2><p class="section-zh">志愿服务项目</p></div><button id="volunteer-refresh" class="secondary-button" type="button">Refresh <span class="button-zh">刷新</span></button></div>
             <div id="volunteer-list" class="song-list" aria-live="polite"></div>
         </div>
