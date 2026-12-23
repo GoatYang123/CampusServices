@@ -105,6 +105,10 @@ ALTER TABLE forum_posts ADD COLUMN IF NOT EXISTS moderated_by VARCHAR(80) NULL;
 ALTER TABLE forum_posts ADD COLUMN IF NOT EXISTS deleted BOOLEAN NULL;
 ALTER TABLE forum_posts ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP NULL;
 ALTER TABLE forum_posts ADD COLUMN IF NOT EXISTS deleted_by VARCHAR(80) NULL;
+ALTER TABLE forum_posts ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE forum_posts ADD COLUMN IF NOT EXISTS pinned_at TIMESTAMP NULL;
+ALTER TABLE forum_posts ADD COLUMN IF NOT EXISTS pinned_by VARCHAR(80) NULL;
+CREATE INDEX IF NOT EXISTS idx_forum_posts_pinned ON forum_posts(pinned, pinned_at);
 UPDATE forum_posts SET moderation_status = 'APPROVED', moderated_by = 'Legacy migration'
     WHERE moderation_status IS NULL;
 UPDATE forum_posts SET deleted = FALSE WHERE deleted IS NULL;

@@ -133,6 +133,13 @@ public class ForumService {
         return this.get(l, string);
     }
 
+    public ForumPost pin(long id, String operatorName, boolean pinned) {
+        requirePost(id);
+        if (!forum.updatePinned(id, pinned, operatorName)) throw notFound();
+        logs.add(operatorName, pinned ? "置顶论坛帖子" : "取消置顶论坛帖子", "#" + id);
+        return get(id, "");
+    }
+
     public void delete(long l, String string) {
         if (!this.forum.softDelete(l, string)) {
             throw this.notFound();

@@ -1342,9 +1342,15 @@ function postVideoElement(url, authorName) {
     return wrapper;
 }
 
+function canPinForumPosts() {
+    const name = (state.user?.name || "").trim().replace(/\s+/g, " ").toLowerCase();
+    return ["yang goat", "yangding", "jaychen"].includes(name);
+}
+
 function forumPostElement(post) {
     const article = document.createElement("article");
     article.className = "card forum-post";
+    article.classList.toggle("forum-post-pinned", post.pinned);
     article.dataset.postId = post.id;
 
     const header = document.createElement("header");
@@ -1359,6 +1365,12 @@ function forumPostElement(post) {
     time.textContent = formatTime(post.createdAt);
     authorBlock.append(author, time);
     header.append(avatar, authorBlock);
+    if (post.pinned) {
+        const pinned = document.createElement("span");
+        pinned.className = "forum-pinned-badge";
+        pinned.textContent = "Pinned / 置顶";
+        header.append(pinned);
+    }
     article.append(header);
 
     if (post.content) {
@@ -1402,6 +1414,30 @@ function forumPostElement(post) {
     const repostButton = forumAction("repost", "Repost / 转发", post.reposts);
     repostButton.setAttribute("aria-expanded", "false");
     actions.append(commentButton, likeButton, repostButton);
+    if (canPinForumPosts()) {
+        const pinButton = document.createElement("button");
+        pinButton.type = "button";
+        pinButton.className = "forum-action forum-pin-action";
+        pinButton.textContent = post.pinned ? "Unpin / 取消置顶" : "Pin / 置顶";
+        pinButton.setAttribute("aria-pressed", String(post.pinned));
+        pinButton.setAttribute("aria-label", `${post.pinned ? "Unpin" : "Pin"} post ${post.id} / ${post.pinned ? "取消置顶" : "置顶"}帖子 ${post.id}`);
+        pinButton.addEventListener("click", async () => {
+            pinButton.disabled = true;
+            try {
+                await api(`/api/forum/posts/${post.id}/pin`, {
+                    method: "PATCH",
+                    body: JSON.stringify({ pinned: !post.pinned })
+                });
+                await loadForum();
+                toast(post.pinned ? "Post unpinned / 已取消置顶" : "Post pinned / 帖子已置顶");
+            } catch (error) {
+                handleError(error);
+            } finally {
+                pinButton.disabled = false;
+            }
+        });
+        actions.append(pinButton);
+    }
     if (state.user?.forumModerator) {
         const deleteButton = document.createElement("button");
         deleteButton.type = "button";

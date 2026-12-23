@@ -334,6 +334,10 @@ body:has(.music-player:not(.hidden)) .update-toast { bottom: 120px; }
 .forum-feed-heading .eyebrow { margin-bottom: 8px; }
 .forum-feed { display: grid; gap: 16px; }
 .forum-post { padding: 24px; box-shadow: none; }
+.forum-post-pinned { border-color: oklch(0.52 0.19 256 / .34); }
+.forum-pinned-badge { margin-left: auto; padding: 5px 10px; border-radius: 980px; background: var(--primitive-blue-soft); color: var(--color-accent); font-size: 11px; font-weight: 650; white-space: nowrap; }
+.forum-pin-action { color: var(--color-accent); }
+.forum-pin-action[aria-pressed="true"] { background: var(--primitive-blue-soft); }
 .forum-post-header { display: flex; align-items: center; gap: 12px; }
 .forum-post-header .avatar { width: 40px; height: 40px; flex-shrink: 0; font-size: 14px; }
 .forum-post-author { min-width: 0; display: flex; flex-direction: column; }

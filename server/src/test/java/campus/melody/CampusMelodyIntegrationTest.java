@@ -337,7 +337,8 @@ class CampusMelodyIntegrationTest {
         assertThat(navigation).contains("mobile-open", "Escape", "aria-expanded");
         String app = mvc.perform(get("/app.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(app).contains("$(\"#teacher-tab\").addEventListener(\"click\", () => switchAuthPanel(\"teacher\"))");
+        assertThat(app).contains("$(\"#teacher-tab\").addEventListener(\"click\", () => switchAuthPanel(\"teacher\"))",
+                "forum-pin-action", "yangding", "jaychen");
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.version").value("1.3.5"))
@@ -609,6 +610,61 @@ class CampusMelodyIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM forum_posts", Long.class)).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM forum_post_likes", Long.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM forum_comments", Long.class)).isEqualTo(1);
+    }
+
+    @Test
+    void onlyDesignatedOperatorsCanPinAnyPostAndPinnedPostsAppearFirst() throws Exception {
+        Login author = login("张三");
+        long firstPost = objectMapper.readTree(mvc.perform(multipart("/api/forum/posts")
+                        .param("content", "第一篇普通帖子").session(author.session)
+                        .header("X-CSRF-Token", author.csrf))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+        long secondPost = objectMapper.readTree(mvc.perform(multipart("/api/forum/posts")
+                        .param("content", "第二篇普通帖子").session(author.session)
+                        .header("X-CSRF-Token", author.csrf))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        Login ordinary = login("李四");
+        mvc.perform(patch("/api/forum/posts/{id}/pin", firstPost).session(ordinary.session)
+                        .header("X-CSRF-Token", ordinary.csrf).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pinned\":true}"))
+                .andExpect(status().isForbidden());
+
+        Login admin = adminLogin();
+        for (String name : java.util.List.of("Yang Goat", "YangDing", "Jaychen")) {
+            mvc.perform(post("/api/admin/students").session(admin.session)
+                            .header("X-CSRF-Token", admin.csrf).contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(java.util.Map.of("name", name))))
+                    .andExpect(status().isOk());
+        }
+        Login yangGoat = login("Yang Goat");
+        mvc.perform(patch("/api/forum/posts/{id}/pin", firstPost).session(yangGoat.session)
+                        .header("X-CSRF-Token", yangGoat.csrf).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pinned\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pinned").value(true))
+                .andExpect(jsonPath("$.data.pinnedAt").isNotEmpty());
+        Login yangDing = login("YangDing");
+        mvc.perform(patch("/api/forum/posts/{id}/pin", secondPost).session(yangDing.session)
+                        .header("X-CSRF-Token", yangDing.csrf).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pinned\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pinned").value(true));
+        Login jaychen = login("Jaychen");
+        mvc.perform(patch("/api/forum/posts/{id}/pin", firstPost).session(jaychen.session)
+                        .header("X-CSRF-Token", jaychen.csrf).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pinned\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pinned").value(false));
+
+        mvc.perform(get("/api/forum/posts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].id").value(secondPost))
+                .andExpect(jsonPath("$.data[0].pinned").value(true))
+                .andExpect(jsonPath("$.data[1].id").value(firstPost))
+                .andExpect(jsonPath("$.data[1].pinned").value(false));
     }
 
     @Test

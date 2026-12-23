@@ -23,12 +23,14 @@ package campus.melody.web;
 import campus.melody.service.ForumModeratorService;
 import campus.melody.service.ForumService;
 import campus.melody.service.MediaStorageService;
+import campus.melody.service.NameNormalizer;
 import campus.melody.web.ApiResponse;
 import campus.melody.web.AuthSupport;
 import campus.melody.web.BusinessException;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -114,6 +116,12 @@ public class ForumController {
         return ApiResponse.ok(this.forum.repost(l, studentIdentity.hash(), studentIdentity.name(), repostRequest.content()));
     }
 
+    @PatchMapping(value={"/posts/{id}/pin"})
+    public Map<String, Object> pin(@PathVariable("id") long id, @Valid @RequestBody PinRequest request, HttpSession session) {
+        AuthSupport.StudentIdentity operator = requireForumPinOperator(session);
+        return ApiResponse.ok(this.forum.pin(id, operator.name(), request.pinned()));
+    }
+
     @GetMapping(value={"/moderation/queue"})
     public Map<String, Object> moderationQueue(HttpSession httpSession) {
         AuthSupport.StudentIdentity studentIdentity = this.requireModerator(httpSession);
@@ -133,6 +141,16 @@ public class ForumController {
         return ApiResponse.ok(Map.of("id", l, "deleted", true));
     }
 
+    private AuthSupport.StudentIdentity requireForumPinOperator(HttpSession session) {
+        AuthSupport.StudentIdentity student = AuthSupport.requireStudent(session);
+        String normalizedName = NameNormalizer.normalize(student.name());
+        // 置顶权限只授予三名指定维护人员，与论坛审核员权限相互独立。
+        if (!java.util.Set.of("yang goat", "yangding", "jaychen").contains(normalizedName)) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Only designated operators can pin posts / 仅指定维护人员可以置顶帖子");
+        }
+        return student;
+    }
+
     private AuthSupport.StudentIdentity requireModerator(HttpSession httpSession) {
         AuthSupport.StudentIdentity studentIdentity = AuthSupport.requireStudent(httpSession);
         // 教师默认拥有学生审核员权限，其他学生仍需单独授权。
@@ -140,6 +158,9 @@ public class ForumController {
             this.moderators.requireModerator(studentIdentity.hash());
         }
         return studentIdentity;
+    }
+
+    public record PinRequest(@NotNull(message="Pinned state is required / 请指定置顶状态") Boolean pinned) {
     }
 
     public record CommentRequest(@NotBlank(message="Write a comment first / \u8bc4\u8bba\u5185\u5bb9\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=500, message="Comments are limited to 500 characters / \u8bc4\u8bba\u6700\u591a 500 \u4e2a\u5b57\u7b26") @NotBlank(message="Write a comment first / \u8bc4\u8bba\u5185\u5bb9\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=500, message="Comments are limited to 500 characters / \u8bc4\u8bba\u6700\u591a 500 \u4e2a\u5b57\u7b26") String content) {
