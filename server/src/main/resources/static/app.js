@@ -1992,6 +1992,7 @@ $("#avatar-form").addEventListener("submit", async (event) => {
 
 $("#login-tab").addEventListener("click", () => switchAuthPanel("login"));
 $("#register-tab").addEventListener("click", () => switchAuthPanel("register"));
+$("#teacher-tab").addEventListener("click", () => switchAuthPanel("teacher"));
 const localToday = new Date();
 localToday.setMinutes(localToday.getMinutes() - localToday.getTimezoneOffset());
 $("#register-birth-date").max = localToday.toISOString().slice(0, 10);
