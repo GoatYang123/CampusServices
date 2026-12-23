@@ -7,9 +7,9 @@
     <meta name="description" content="HBIC Campus Services station console. HBIC校园服务广播站管理后台。">
     <title>Station Console · HBIC校园服务</title>
     <link rel="icon" href="/favicon.svg?v=1.3.5" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css?v=1.3.5&amp;r=20261223-forum-pin">
-    <script src="/motion.js?v=1.3.5&amp;r=20261223-signup" defer></script>
-    <script src="/admin.js?v=1.3.5&amp;r=20261223-signup" defer></script>
+    <link rel="stylesheet" href="/styles.css?v=1.3.5&amp;r=20261223-segmented-controls">
+    <script src="/motion.js?v=1.3.5&amp;r=20261223-segmented-controls" defer></script>
+    <script src="/admin.js?v=1.3.5&amp;r=20261223-segmented-controls" defer></script>
     <script src="/admin-bulk.js?v=1.3.5" defer></script>
     <script src="/background.js?v=1.3.5" defer></script>
 </head>
@@ -37,7 +37,7 @@
     <section id="admin-app-view" class="hidden">
         <div class="admin-title-row"><div><p class="eyebrow">STATION OVERVIEW</p><h1>Station console</h1><p class="section-zh">校园广播站管理</p><p class="muted">Manage songs, students, site settings and release history in one place. / 统一管理歌曲、学生、网站设置与更新记录。</p></div><button id="admin-logout" class="secondary-button" type="button">Sign out <span class="button-zh">退出登录</span></button></div>
         <section class="stats-row admin-stats"><article><strong id="admin-review-count">0</strong><div><span>Awaiting review</span><small>待审核</small></div></article><article><strong id="admin-pending-count">0</strong><div><span>Up Next</span><small>待播歌曲</small></div></article><article><strong id="admin-played-count">0</strong><div><span>Played</span><small>已播歌曲</small></div></article><article><strong id="admin-student-count">0</strong><div><span>Students</span><small>名单学生</small></div></article></section>
-        <div class="content-tabs admin-tabs" role="tablist" aria-label="Console sections / 后台功能"><button class="tab active" data-admin-panel="songs" type="button">Requests <span class="tab-zh">审核与歌曲</span></button><button class="tab" data-admin-panel="students" type="button">Students <span class="tab-zh">学生管理</span></button><button class="tab" data-admin-panel="settings" type="button">Settings <span class="tab-zh">网站与开放设置</span></button><button class="tab" data-admin-panel="logs" type="button">Activity <span class="tab-zh">操作日志</span></button><button class="tab" data-admin-panel="updates" type="button">Updates <span class="tab-zh">更新记录</span></button></div>
+        <div class="content-tabs admin-tabs" role="tablist" aria-label="Console sections / 后台功能"><span class="segmented-indicator" aria-hidden="true"></span><button class="tab active" data-admin-panel="songs" type="button">Requests <span class="tab-zh">审核与歌曲</span></button><button class="tab" data-admin-panel="students" type="button">Students <span class="tab-zh">学生管理</span></button><button class="tab" data-admin-panel="settings" type="button">Settings <span class="tab-zh">网站与开放设置</span></button><button class="tab" data-admin-panel="logs" type="button">Activity <span class="tab-zh">操作日志</span></button><button class="tab" data-admin-panel="updates" type="button">Updates <span class="tab-zh">更新记录</span></button></div>
 
         <section id="admin-panel-songs" class="admin-panel">
             <div class="list-heading compact"><div><p class="eyebrow">MODERATION & PLAYLIST</p><h2>Song requests</h2><p class="section-zh">歌曲审核与管理</p></div></div>

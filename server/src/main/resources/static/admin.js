@@ -47,6 +47,7 @@ async function showAdminApp(session) {
     adminState.name = session.name;
     $("#admin-login-view").classList.add("hidden");
     $("#admin-app-view").classList.remove("hidden");
+    CampusMotion.segmented($(".admin-tabs"), $(".admin-tabs .tab.active"), false);
     await Promise.all([loadSummary(), loadSongs(), loadSettings(), loadStudents(), loadTeacherList()]);
     startAdminSessionMonitor();
 }
@@ -682,6 +683,7 @@ $$('[data-admin-panel]').forEach((tab) => tab.addEventListener("click", () => {
         item.setAttribute("aria-selected", String(item === tab));
     });
     $$(".admin-panel").forEach((panel) => panel.classList.toggle("hidden", panel.id !== `admin-panel-${adminState.panel}`));
+    CampusMotion.segmented($(".admin-tabs"), tab);
     CampusMotion.view($(`#admin-panel-${adminState.panel}`));
     if (adminState.panel === "logs") loadLogs();
     if (adminState.panel === "updates") loadUpdates();

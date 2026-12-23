@@ -14,6 +14,39 @@ window.CampusMotion = (() => {
     }
 
     let activeSlideCleanup = null;
+    const segmentedAnimations = new WeakMap();
+
+    function segmented(container, tab, animate = true) {
+        const indicator = container?.querySelector(":scope > .segmented-indicator");
+        if (!container || !tab || !indicator || getComputedStyle(indicator).display === "none") return;
+        const padding = Number.parseFloat(getComputedStyle(container).paddingLeft) || 0;
+        const next = `translateX(${Math.max(0, tab.offsetLeft - padding)}px)`;
+        const width = `${tab.offsetWidth}px`;
+        if (indicator.style.transform === next && indicator.style.width === width) return;
+        const previous = getComputedStyle(indicator).transform;
+        segmentedAnimations.get(container)?.cancel();
+        indicator.style.width = width;
+        indicator.style.transform = next;
+        if (!animate || reduced() || !indicator.animate) return;
+        // 所有分段选项卡共用同一套滑动逻辑，快速切换从当前位置继续。
+        const animation = indicator.animate([
+            { transform: previous },
+            { transform: next }
+        ], { duration: 280, easing: "cubic-bezier(.2, .8, .2, 1)" });
+        segmentedAnimations.set(container, animation);
+        animation.addEventListener("finish", () => {
+            animation.cancel();
+            if (segmentedAnimations.get(container) === animation) segmentedAnimations.delete(container);
+        }, { once: true });
+    }
+
+    function refreshSegmented(animate = false) {
+        document.querySelectorAll(".auth-switch, .content-tabs, .header-actions").forEach((container) => {
+            segmented(container, container.querySelector(".active"), animate);
+        });
+    }
+
+    window.addEventListener("resize", () => refreshSegmented(false));
 
     function slide(outgoing, incoming, direction = 1) {
         // 快速连续切换时先完成上一次清理，避免多个页面同时保持可见。
@@ -120,7 +153,8 @@ window.CampusMotion = (() => {
         window.setTimeout(() => ripple.remove(), 420);
     }, { passive: true });
 
-    return { reduced, slide, view, list, page };
+    return { reduced, slide, view, list, page, segmented, refreshSegmented };
 })();
 
 window.CampusMotion.page();
+window.CampusMotion.refreshSegmented(false);

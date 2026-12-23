@@ -67,9 +67,15 @@ function toast(message, isError = false) {
     toast.timer = setTimeout(() => element.classList.remove("show"), 3600);
 }
 
+function moveAuthIndicator(tab, animate = true) {
+    window.CampusMotion?.segmented($(".auth-switch"), tab, animate);
+}
+
 function switchAuthPanel(panel) {
     const selected = ["login", "register", "teacher"].includes(panel) ? panel : "login";
+    $(".auth-switch").dataset.active = selected;
     const tabs = { login: "#login-tab", register: "#register-tab", teacher: "#teacher-tab" };
+    moveAuthIndicator($(tabs[selected]));
     const inputs = { login: "#student-name", register: "#register-name", teacher: "#teacher-name" };
     for (const name of Object.keys(tabs)) {
         const active = name === selected;
@@ -251,6 +257,7 @@ function switchService(service) {
         if (selected) button.setAttribute("aria-current", "page");
         else button.removeAttribute("aria-current");
     });
+    CampusMotion.segmented($("#primary-navigation"), $(`#${active}-nav`));
     $("#service-eyebrow").textContent = forum
         ? "HBIC FORUM · HBIC论坛"
         : melody ? "HBIC CAMPUS RADIO · 让校园听见你的声音"
@@ -266,6 +273,7 @@ function switchService(service) {
     if (forum) {
         if (!state.forumLoaded) loadForum();
     } else if (melody) {
+        CampusMotion.segmented($(".content-tabs"), $(".content-tabs .tab.active"), false);
         Promise.all([loadSettings(), loadSongs("pending"), loadSongs("played")]).catch(handleError);
     } else if (active === "volunteer") {
         Promise.all([loadSettings(), loadVolunteerTasks()]).catch(handleError);
@@ -1248,6 +1256,7 @@ function switchPanel(panel) {
         tab.setAttribute("aria-selected", String(active));
     });
     $$(".tab-panel").forEach((element) => element.classList.toggle("hidden", element.id !== `panel-${panel}`));
+    CampusMotion.segmented($(".content-tabs"), $(".content-tabs .tab.active"));
     CampusMotion.view($(`#panel-${panel}`));
     if (panel === "pending" || panel === "played") {
         loadSongs(panel);

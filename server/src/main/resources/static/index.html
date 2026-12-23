@@ -7,13 +7,13 @@
     <meta name="description" content="HBIC Campus Services — campus tools and song requests in one place. HBIC校园服务，校园工具与点歌服务一站可达。">
     <title>HBIC校园服务 · HBIC Campus Services</title>
     <link rel="icon" href="/favicon.svg?v=1.3.5" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css?v=1.3.5&amp;r=20261223-forum-pin">
+    <link rel="stylesheet" href="/styles.css?v=1.3.5&amp;r=20261223-segmented-controls">
     <link rel="stylesheet" href="/gpa.css?v=1.3.5">
     <script src="/turnstile.js?v=1.3.5" defer></script>
     <script src="/gpa.js?v=1.3.5" defer></script>
-    <script src="/motion.js?v=1.3.5&amp;r=20261223-signup" defer></script>
+    <script src="/motion.js?v=1.3.5&amp;r=20261223-segmented-controls" defer></script>
     <script src="/navigation.js?v=1.3.5&amp;r=20261223-mobile-nav" defer></script>
-    <script src="/app.js?v=1.3.5&amp;r=20261223-forum-pin" defer></script>
+    <script src="/app.js?v=1.3.5&amp;r=20261223-segmented-controls" defer></script>
     <script src="/background.js?v=1.3.5" defer></script>
 </head>
 <body class="student-page">
@@ -25,6 +25,7 @@
             <span><strong data-site-name>HBIC校园服务</strong><small>HBIC Campus Services</small></span>
         </a>
         <nav class="header-actions" id="primary-navigation" aria-label="Quick navigation / 快捷导航">
+            <span class="segmented-indicator top-nav-indicator" aria-hidden="true"></span>
             <button class="text-button service-nav-button hidden active" id="forum-nav" type="button" aria-current="page">Forum <span class="nav-zh">HBIC论坛</span></button>
             <button class="text-button service-nav-button hidden" id="melody-nav" type="button">Melody <span class="nav-zh">校园点歌台</span></button>
             <button class="text-button service-nav-button hidden" id="volunteer-nav" type="button">Volunteer <span class="nav-zh">志愿服务</span></button>
@@ -59,6 +60,7 @@
         <div class="login-card card">
             <p class="eyebrow">STUDENT ACCESS</p>
             <div class="auth-switch" role="tablist" aria-label="Student access / 学生登录与注册">
+                <span class="auth-switch-indicator segmented-indicator" aria-hidden="true"></span>
                 <button id="login-tab" class="auth-tab active" type="button" role="tab" aria-selected="true" aria-controls="login-panel">Sign in <span class="tab-zh">登录</span></button>
                 <button id="register-tab" class="auth-tab" type="button" role="tab" aria-selected="false" aria-controls="register-panel">Register <span class="tab-zh">注册</span></button>
                 <button id="teacher-tab" class="auth-tab" type="button" role="tab" aria-selected="false" aria-controls="teacher-panel">Teacher <span class="tab-zh">教师</span></button>
@@ -210,6 +212,7 @@
         </section>
 
         <div class="content-tabs" role="tablist" aria-label="Request features / 点歌功能">
+            <span class="segmented-indicator" aria-hidden="true"></span>
             <button id="tab-request" class="tab active" type="button" role="tab" aria-selected="true" data-panel="request">Request <span class="tab-zh">我要点歌</span></button>
             <button id="tab-pending" class="tab" type="button" role="tab" aria-selected="false" data-panel="pending">Up Next <span class="tab-zh">待播清单</span><span id="tab-pending-count" class="tab-count">0</span></button>
             <button id="tab-played" class="tab" type="button" role="tab" aria-selected="false" data-panel="played">History <span class="tab-zh">播放历史</span></button>
