@@ -435,6 +435,18 @@ $("#teacher-import-form").addEventListener("submit", async (event) => {
     }
 });
 
+const SLOGAN_FIELDS = [
+    "forumTitle", "forumSubtitle", "melodyTitle", "melodySubtitle",
+    "volunteerTitle", "volunteerSubtitle", "gpaTitle", "gpaSubtitle"
+];
+
+function populateSloganInputs(settings) {
+    SLOGAN_FIELDS.forEach(field => {
+        const id = `#setting-${field.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`;
+        $(id).value = settings[field] || "";
+    });
+}
+
 async function loadSettings() {
     try {
         const settings = await api("/api/admin/settings");
@@ -445,6 +457,7 @@ async function loadSettings() {
         $("#setting-announcement").value = settings.announcement;
         $("#setting-rules").value = settings.rules;
         $("#setting-volunteer-graduation-hours").value = settings.volunteerGraduationHours ?? 40;
+        populateSloganInputs(settings);
         $("#setting-registration-open").checked = settings.registrationOpen;
         $("#setting-requests-open").checked = settings.requestsOpen;
         $("#setting-votes-open").checked = settings.votesOpen;
@@ -711,7 +724,11 @@ $("#settings-form").addEventListener("submit", async (event) => {
                 registrationOpen: $("#setting-registration-open").checked,
                 requestsOpen: $("#setting-requests-open").checked,
                 votesOpen: $("#setting-votes-open").checked,
-                volunteerGraduationHours: Number($("#setting-volunteer-graduation-hours").value)
+                volunteerGraduationHours: Number($("#setting-volunteer-graduation-hours").value),
+                ...Object.fromEntries(SLOGAN_FIELDS.map(field => {
+                    const id = `#setting-${field.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`;
+                    return [field, $(id).value.trim()];
+                }))
             })
         });
         document.title = `Station Console · ${settings.siteName}`;

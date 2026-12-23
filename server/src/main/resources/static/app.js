@@ -221,6 +221,20 @@ async function showApp(session) {
     startSessionMonitor();
 }
 
+const SERVICE_SLOGAN_DEFAULTS = {
+    forum: { title: "Build Pride, Be Pride!", subtitle: "铸就骄傲，成为骄傲！" },
+    melody: { title: "Your song, your story！", subtitle: "你的歌，你的故事！" },
+    volunteer: { title: "Serve. Share. Grow.", subtitle: "用志愿服务连接校园。" },
+    gpa: { title: "Every mark. Every weight.", subtitle: "每一项成绩，都有它自己的分量。" }
+};
+
+function applyServiceSlogans(settings = state.settings) {
+    const active = SERVICE_SLOGAN_DEFAULTS[state.activeService] ? state.activeService : "forum";
+    const defaults = SERVICE_SLOGAN_DEFAULTS[active];
+    $("#service-title").textContent = settings?.[`${active}Title`]?.trim() || defaults.title;
+    $("#service-description").textContent = settings?.[`${active}Subtitle`]?.trim() || defaults.subtitle;
+}
+
 function switchService(service) {
     const services = ["forum", "melody", "volunteer", "gpa"];
     const active = services.includes(service) ? service : "forum";
@@ -262,14 +276,7 @@ function switchService(service) {
         ? "HBIC FORUM · HBIC论坛"
         : melody ? "HBIC CAMPUS RADIO · 让校园听见你的声音"
         : active === "volunteer" ? "HBIC VOLUNTEER · 校园志愿服务" : "OSSD GRADE PLANNER · 成绩计算器";
-    $("#service-title").textContent = forum
-        ? "Every voice, connected."
-        : melody ? "Your song, your story！"
-        : active === "volunteer" ? "Serve. Share. Grow." : "Every mark. Every weight.";
-    $("#service-description").textContent = forum
-        ? "分享校园里的此刻，听见彼此的声音。"
-        : melody ? "你的歌，你的故事！"
-        : active === "volunteer" ? "用志愿服务连接校园。" : "每一项成绩，都有它自己的分量。";
+    applyServiceSlogans();
     if (forum) {
         if (!state.forumLoaded) loadForum();
     } else if (melody) {
@@ -344,6 +351,7 @@ function applySiteIdentity(settings) {
     $('meta[name="description"]').setAttribute("content", siteDescription.replace(/\s+/g, " "));
     CampusTurnstile.configure(settings);
     $("#volunteer-graduation-hours").textContent = `${settings.volunteerGraduationHours ?? 40}h`;
+    applyServiceSlogans(settings);
 }
 
 async function loadSettings() {
