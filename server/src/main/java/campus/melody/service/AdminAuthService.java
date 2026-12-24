@@ -38,6 +38,9 @@ public class AdminAuthService {
 
     @PostConstruct
     void checkConfiguration() {
+        if (this.password == null || this.password.isBlank()) {
+            throw new IllegalStateException("CAMPUS_ADMIN_PASSWORD must be configured before startup");
+        }
         if ("admin123".equals(this.password)) {
             log.warn("\u6b63\u5728\u4f7f\u7528\u9ed8\u8ba4\u7ba1\u7406\u5458\u5bc6\u7801\uff0c\u4ec5\u9650\u672c\u5730\u4f53\u9a8c\uff1b\u90e8\u7f72\u524d\u5fc5\u987b\u8bbe\u7f6e CAMPUS_ADMIN_PASSWORD");
         }

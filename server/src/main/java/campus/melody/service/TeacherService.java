@@ -1,6 +1,7 @@
 package campus.melody.service;
 
 import campus.melody.web.BusinessException;
+import jakarta.annotation.PostConstruct;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -18,9 +19,16 @@ public class TeacherService {
     private final JdbcTemplate jdbc;
     private final String defaultPassword;
 
-    public TeacherService(JdbcTemplate jdbc, @Value("${campus.teacher.password:hbic@5201314}") String defaultPassword) {
+    public TeacherService(JdbcTemplate jdbc, @Value("${campus.teacher.password:}") String defaultPassword) {
         this.jdbc = jdbc;
         this.defaultPassword = defaultPassword;
+    }
+
+    @PostConstruct
+    void checkConfiguration() {
+        if (this.defaultPassword == null || this.defaultPassword.isBlank()) {
+            throw new IllegalStateException("CAMPUS_TEACHER_PASSWORD must be configured before startup");
+        }
     }
 
     public Optional<String> authenticate(String name, String password) {

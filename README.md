@@ -124,7 +124,7 @@ chmod +x mvnw
 - 管理后台：`http://localhost:7100/admin.html`
 - GPA 独立页面：`http://localhost:7100/gpa.html`
 
-本地默认管理员为 `admin / admin123`，**部署前必须通过环境变量修改**。
+本地预览命令 `npm run dev` 会提供仅用于本机体验的管理员 `admin / admin123` 和教师密码 `local-teacher-password`。直接运行 JAR 时不再提供默认密码，必须显式设置 `CAMPUS_ADMIN_PASSWORD` 与 `CAMPUS_TEACHER_PASSWORD`；**部署前必须使用独立的私密值**。
 
 ### 可选预览命令
 
@@ -153,7 +153,7 @@ cd server
 ./mvnw clean test
 ```
 
-当前包含 **45 项测试**，覆盖：
+当前包含 **46 项测试**，覆盖：
 
 - 学生登录、注册、Turnstile 校验与私密配置。
 - 点歌唯一提交、投票、审核与并发约束。
@@ -188,10 +188,10 @@ java -jar target/campus-melody.jar
 | `CAMPUS_DATA_DIR` | H2 与媒体数据目录，默认 `./data` |
 | `CAMPUS_HASH_SECRET` | 学生哈希密钥，至少 32 字符 |
 | `CAMPUS_ADMIN_USERNAME` | 管理员账号 |
-| `CAMPUS_ADMIN_PASSWORD` | 管理员密码 |
+| `CAMPUS_ADMIN_PASSWORD` | 管理员密码，生产必填，无默认值 |
 | `CAMPUS_ADMIN_ADDITIONAL_USERNAME` | 可选第二管理员账号，仅通过服务器私密环境配置 |
 | `CAMPUS_ADMIN_ADDITIONAL_PASSWORD` | 可选第二管理员密码，仅通过服务器私密环境配置 |
-| `CAMPUS_TEACHER_PASSWORD` | 教师统一登录密码，生产环境通过私密环境配置 |
+| `CAMPUS_TEACHER_PASSWORD` | 教师统一登录密码，生产必填，无默认值，通过私密环境配置 |
 | `DEEPSEEK_API_KEY` | DeepSeek 私密密钥 |
 | `DEEPSEEK_MODEL` | 默认 `deepseek-flash` |
 | `DEEPSEEK_TIMEOUT_SECONDS` | AI 请求超时，默认 20 秒 |
@@ -204,7 +204,7 @@ java -jar target/campus-melody.jar
 | `CAMPUS_MEDIA_FFMPEG_PATH` | FFmpeg 路径，默认 `ffmpeg` |
 | `CAMPUS_MEDIA_FFPROBE_PATH` | FFprobe 路径，默认 `ffprobe` |
 
-未配置 Turnstile 时，相关组件自动隐藏；未配置 DeepSeek 时，新文本帖子直接转人工审核，不会直接公开。
+- 未配置 Turnstile 时，相关组件自动隐藏；未配置 DeepSeek 时，新文本帖子直接转人工审核，不会直接公开。管理员或教师密码为空时服务拒绝启动，生产配置不包含默认密码。
 
 ## 6. 部署
 

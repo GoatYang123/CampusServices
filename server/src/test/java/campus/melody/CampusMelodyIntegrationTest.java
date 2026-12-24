@@ -354,6 +354,16 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
+    void productionConfigurationRequiresPrivatePasswords() throws Exception {
+        String configuration = Files.readString(Path.of("src/main/resources/application.yml"), StandardCharsets.UTF_8);
+        assertThat(configuration).contains("admin-password: ${CAMPUS_ADMIN_PASSWORD:}",
+                "password: ${CAMPUS_TEACHER_PASSWORD:}")
+                .doesNotContain("admin-password: ${CAMPUS_ADMIN_PASSWORD:admin123}");
+        String preview = Files.readString(Path.of("scripts/dev.mjs"), StandardCharsets.UTF_8);
+        assertThat(preview).contains("仅本地预览", "local-teacher-password");
+    }
+
+    @Test
     void motionAssetsAndReleaseAreAvailableAcrossTheSite() throws Exception {
         for (String path : List.of("/index.html", "/gpa.html", "/admin.html")) {
             String html = mvc.perform(get(path)).andExpect(status().isOk())
@@ -1128,7 +1138,7 @@ class CampusMelodyIntegrationTest {
         mvc.perform(post("/api/auth/teacher/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
-                                "name", "王老师", "password", "hbic@5201314"))))
+                                "name", "王老师", "password", "test-teacher-password"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value("teacher"))
                 .andExpect(jsonPath("$.data.forumModerator").value(true))
@@ -1137,7 +1147,7 @@ class CampusMelodyIntegrationTest {
         MvcResult loginResult = mvc.perform(post("/api/auth/teacher/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
-                                "name", "王老师", "password", "hbic@5201314"))))
+                                "name", "王老师", "password", "test-teacher-password"))))
                 .andExpect(status().isOk()).andReturn();
         MockHttpSession teacher = (MockHttpSession) loginResult.getRequest().getSession(false);
         mvc.perform(get("/api/forum/moderation/queue").session(teacher))
@@ -1238,7 +1248,7 @@ class CampusMelodyIntegrationTest {
         MvcResult teacherLogin = mvc.perform(post("/api/auth/teacher/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
-                                "name", "王老师", "password", "hbic@5201314"))))
+                                "name", "王老师", "password", "test-teacher-password"))))
                 .andExpect(status().isOk()).andReturn();
         MockHttpSession teacher = (MockHttpSession) teacherLogin.getRequest().getSession(false);
         MvcResult created = mvc.perform(post("/api/volunteer/tasks").session(teacher)
@@ -1253,7 +1263,7 @@ class CampusMelodyIntegrationTest {
         MvcResult otherTeacherLogin = mvc.perform(post("/api/auth/teacher/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
-                                "name", "李老师", "password", "hbic@5201314"))))
+                                "name", "李老师", "password", "test-teacher-password"))))
                 .andExpect(status().isOk()).andReturn();
         MockHttpSession otherTeacher = (MockHttpSession) otherTeacherLogin.getRequest().getSession(false);
         String otherTeacherCsrf = otherTeacher.getAttribute("CSRF_TOKEN").toString();
@@ -1300,7 +1310,7 @@ class CampusMelodyIntegrationTest {
         MvcResult teacherLogin = mvc.perform(post("/api/auth/teacher/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
-                                "name", "王老师", "password", "hbic@5201314"))))
+                                "name", "王老师", "password", "test-teacher-password"))))
                 .andExpect(status().isOk()).andReturn();
         MockHttpSession teacher = (MockHttpSession) teacherLogin.getRequest().getSession(false);
         MvcResult created = mvc.perform(post("/api/volunteer/tasks").session(teacher)
