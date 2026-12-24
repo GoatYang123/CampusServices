@@ -9,6 +9,8 @@ campus:
   hash-secret: test-only-secret-key-with-at-least-32-characters
   admin-username: admin
   admin-password: test-password
+  admin-additional-username: YangDing
+  admin-additional-password: test-super-password
   turnstile:
     site-key: 1x00000000000000000000AA
     secret-key: 1x0000000000000000000000000000000AA

@@ -1069,7 +1069,7 @@ body[data-skin="SPRING_FESTIVAL"] .welcome-guide-button > span:first-child { col
 
 
 /* Liquid glass pass (v4): all five skins, admin console, dialogs and login surfaces.
-   Frosted tint, liquid rim, inner highlight; LIGHT/admin use a white rim and 86% ink. */
+   Frosted tint, liquid rim, inner highlight; LIGHT uses a white rim and 86% ink. */
 :is(body[data-skin], body.admin-page) {
     --glass-blur: blur(22px) saturate(155%);
     --glass-tint: color-mix(in srgb, var(--color-surface) 60%, transparent);
@@ -1118,8 +1118,9 @@ body[data-skin="SPRING_FESTIVAL"] #app-view .welcome-row {
 }
 
 
-/* v4: LIGHT + admin use the glass language too, with a white rim on light surfaces. */
-:is(body[data-skin="LIGHT"], body.admin-page) {
+/* LIGHT uses the glass language too, with a white rim on light surfaces.
+   暗色后台不再被 admin-page 强制套回浅色材质。 */
+body[data-skin="LIGHT"] {
     --glass-ink: color-mix(in srgb, var(--primitive-ink) 86%, transparent);
     --glass-edge: rgba(255, 255, 255, .72);
     --glass-edge-strong: rgba(255, 255, 255, .9);

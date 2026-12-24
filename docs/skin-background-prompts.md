@@ -16,7 +16,7 @@
 ```text
 你是资深网页视觉设计师 + 创意前端工程师。请为 HBIC Campus Services 的现有网站设计「可切换皮肤」的动态背景，并封装为管理员后台可选择的 siteSkin。
 
-现在的站点是原生 HTML + CSS + JavaScript，使用蓝色主按钮、圆角 24px 的卡片、双语文案、响应式布局。学生端包含论坛、点歌台、志愿服务、内嵌 GPA，另有独立 gpa.html。管理员后台 /admin.html 不参与 siteSkin 主题色切换，但同样使用液态玻璃。
+现在的站点是原生 HTML + CSS + JavaScript，使用蓝色主按钮、圆角 24px 的卡片、双语文案、响应式布局。学生端包含论坛、点歌台、志愿服务、内嵌 GPA，另有独立 gpa.html。管理员后台 /admin.html 随当前 siteSkin 同步换肤并使用液态玻璃；皮肤配置入口和修改权限仅属于超级管理员 YangDing，其他管理员保持普通后台能力。
 
 请只改皮肤主题和背景渲染，不改信息架构、文案、字号体系、间距和原有功能。做 5 个值：LIGHT（原始浅色，现有 WebGL 极光不动）、DARK（深夜观星）、CHRISTMAS（常青雪夜）、SPRING_FESTIVAL（红金灯火）、SPRING_EQUINOX（柳岸春水）。
 

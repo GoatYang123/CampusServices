@@ -282,12 +282,16 @@ public class AdminController {
     public Map<String, Object> updateSettings(@Valid @RequestBody SettingsRequest settingsRequest, HttpSession httpSession) {
         String string = AuthSupport.requireAdmin(httpSession);
         AppSettings current = this.settings.get();
+        String requestedSkin = textOrDefault(settingsRequest.siteSkin(), current.siteSkin()).toUpperCase(java.util.Locale.ROOT);
+        // 普通管理员可保存其他设置，但只有超级管理员能实际改变皮肤。
+        if (!requestedSkin.equals(current.siteSkin())) {
+            AuthSupport.requireSuperAdmin(httpSession);
+        }
         this.settings.update(settingsRequest.siteName().strip(), settingsRequest.siteDescription().strip(), settingsRequest.announcement().strip(), settingsRequest.rules().strip(), settingsRequest.registrationOpen(), settingsRequest.requestsOpen(), settingsRequest.votesOpen(), settingsRequest.volunteerGraduationHours() == null ? 40 : settingsRequest.volunteerGraduationHours(),
             textOrDefault(settingsRequest.forumTitle(), current.forumTitle()), textOrDefault(settingsRequest.forumSubtitle(), current.forumSubtitle()),
             textOrDefault(settingsRequest.melodyTitle(), current.melodyTitle()), textOrDefault(settingsRequest.melodySubtitle(), current.melodySubtitle()),
             textOrDefault(settingsRequest.volunteerTitle(), current.volunteerTitle()), textOrDefault(settingsRequest.volunteerSubtitle(), current.volunteerSubtitle()),
-            textOrDefault(settingsRequest.gpaTitle(), current.gpaTitle()), textOrDefault(settingsRequest.gpaSubtitle(), current.gpaSubtitle()),
-            textOrDefault(settingsRequest.siteSkin(), current.siteSkin()).toUpperCase(java.util.Locale.ROOT));
+            textOrDefault(settingsRequest.gpaTitle(), current.gpaTitle()), textOrDefault(settingsRequest.gpaSubtitle(), current.gpaSubtitle()), requestedSkin);
         this.logs.add(string, "\u66f4\u65b0\u7f51\u7ad9\u4e0e\u5f00\u653e\u8bbe\u7f6e / Updated site settings", "System settings / \u7cfb\u7edf\u8bbe\u7f6e");
         return ApiResponse.ok(this.settings.get());
     }

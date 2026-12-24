@@ -305,6 +305,55 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
+    void onlyYangDingCanChangeSkinWhileAllAdminsReceiveCurrentTheme() throws Exception {
+        Login ordinary = adminLogin();
+        mvc.perform(get("/api/auth/admin/session").session(ordinary.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("admin"))
+                .andExpect(jsonPath("$.data.superAdmin").value(false));
+        mvc.perform(get("/api/admin/settings").session(ordinary.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.siteSkin").value("LIGHT"));
+
+        var requiredSettings = java.util.Map.of(
+                "siteName", "HBIC校园服务", "siteDescription", "Campus services, all in one place.",
+                "announcement", "Welcome", "rules", "Be kind",
+                "registrationOpen", true, "requestsOpen", true, "votesOpen", true);
+        var skinChange = new java.util.LinkedHashMap<String, Object>(requiredSettings);
+        skinChange.put("siteSkin", "DARK");
+        mvc.perform(patch("/api/admin/settings").session(ordinary.session)
+                        .header("X-CSRF-Token", ordinary.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(skinChange)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/settings/public"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.siteSkin").value("LIGHT"));
+
+        // 未修改皮肤的普通设置保存仍可继续，并保留当前主题。
+        mvc.perform(patch("/api/admin/settings").session(ordinary.session)
+                        .header("X-CSRF-Token", ordinary.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requiredSettings)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.siteSkin").value("LIGHT"));
+
+        Login superAdmin = adminLogin("YangDing", "test-super-password");
+        mvc.perform(get("/api/auth/admin/session").session(superAdmin.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.superAdmin").value(true));
+        mvc.perform(patch("/api/admin/settings").session(superAdmin.session)
+                        .header("X-CSRF-Token", superAdmin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(skinChange)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.siteSkin").value("DARK"));
+        mvc.perform(get("/api/settings/public"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.siteSkin").value("DARK"));
+    }
+
+    @Test
     void motionAssetsAndReleaseAreAvailableAcrossTheSite() throws Exception {
         for (String path : List.of("/index.html", "/gpa.html", "/admin.html")) {
             String html = mvc.perform(get(path)).andExpect(status().isOk())
@@ -329,7 +378,8 @@ class CampusMelodyIntegrationTest {
             if (path.equals("/admin.html")) {
                 assertThat(html).contains("admin-bulk.js?v=1.3.6", "class=\"segmented-indicator\"",
                         "setting-forum-title", "setting-melody-subtitle", "setting-volunteer-title", "setting-gpa-subtitle",
-                        "setting-site-skin", "data-skin-choice=\"DARK\"", "skin-choice-swatch-dark",
+                        "setting-site-skin", "class=\"skin-settings-card hidden\"", "data-skin-choice=\"DARK\"", "skin-choice-swatch-dark",
+                        "skin.js?v=1.3.6", "data-skin=\"LIGHT\"",
                         "DARK", "CHRISTMAS", "SPRING_FESTIVAL", "SPRING_EQUINOX");
             }
         }
@@ -340,13 +390,16 @@ class CampusMelodyIntegrationTest {
                 ".segmented-indicator", ".teacher-checkbox", ".slogan-settings-grid",
                 "data-skin=\"DARK\"", "data-skin=\"CHRISTMAS\"", "data-skin=\"SPRING_FESTIVAL\"", "data-skin=\"SPRING_EQUINOX\"",
                 "Liquid glass pass (v4)", "backdrop-filter", "--glass-tint", "--glass-ink",
-                ":is(body[data-skin], body.admin-page)", ":is(body[data-skin=\"LIGHT\"], body.admin-page)",
+                ":is(body[data-skin], body.admin-page)", "body[data-skin=\"LIGHT\"] {",
                 "dialog.rules-dialog", "dialog.auth-dialog", ".login-intro", ".update-toast", ".cookie-banner",
                 ".header-profile", ".music-player", ".song-item, .gpa-hero", "body.admin-page", "body[data-skin=\"SPRING_EQUINOX\"]:not([data-skin=\"LIGHT\"])");
         String skin = mvc.perform(get("/skin.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(skin).contains("window.CampusSkin", "makeDark", "makeChristmas", "makeFestival", "makeEquinox",
                 "requestAnimationFrame", "prefers-reduced-motion", "skin-canvas");
+        String adminScript = mvc.perform(get("/admin.js")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(adminScript).contains("session.superAdmin", "CampusSkin?.apply", "skin-settings-card", "/api/settings/public");
         String gpaScript = mvc.perform(get("/gpa.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(gpaScript).contains("initializeAssessmentDrag", "pointerdown", "ArrowUp", "markDirty",
@@ -1146,8 +1199,9 @@ class CampusMelodyIntegrationTest {
                         .header("X-CSRF-Token", student.csrf))
                 .andExpect(status().isOk());
 
-        mvc.perform(patch("/api/admin/settings").session(admin.session)
-                        .header("X-CSRF-Token", admin.csrf)
+        Login superAdmin = adminLogin("YangDing", "test-super-password");
+        mvc.perform(patch("/api/admin/settings").session(superAdmin.session)
+                        .header("X-CSRF-Token", superAdmin.csrf)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(java.util.Map.ofEntries(
                                 java.util.Map.entry("siteName", "HBIC校园服务"), java.util.Map.entry("siteDescription", "Campus services, all in one place."),
@@ -1409,10 +1463,14 @@ class CampusMelodyIntegrationTest {
     }
 
     private Login adminLogin() throws Exception {
+        return adminLogin("admin", "test-password");
+    }
+
+    private Login adminLogin(String username, String password) throws Exception {
         MvcResult result = mvc.perform(post("/api/auth/admin/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
-                                "username", "admin", "password", "test-password"))))
+                                "username", username, "password", password))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value("admin"))
                 .andReturn();

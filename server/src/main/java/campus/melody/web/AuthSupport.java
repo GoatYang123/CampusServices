@@ -46,6 +46,20 @@ public final class AuthSupport {
         return admin;
     }
 
+    // YangDing 是唯一的超级管理员；其他管理员保留普通后台能力。
+    public static boolean isSuperAdmin(HttpSession session) {
+        String admin = (String)session.getAttribute(ADMIN_NAME);
+        return admin != null && "YangDing".equalsIgnoreCase(admin.strip());
+    }
+
+    public static String requireSuperAdmin(HttpSession session) {
+        String admin = requireAdmin(session);
+        if (!isSuperAdmin(session)) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "仅超级管理员 YangDing 可以修改网站皮肤");
+        }
+        return admin;
+    }
+
     public static String newCsrfToken() {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);

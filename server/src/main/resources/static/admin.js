@@ -1,6 +1,6 @@
 "use strict";
 
-const adminState = { csrf: "", panel: "songs", students: [], name: null };
+const adminState = { csrf: "", panel: "songs", students: [], name: null, superAdmin: false };
 let adminSessionMonitor = null;
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -38,6 +38,8 @@ function showAdminLogin(message = "") {
     clearInterval(adminSessionMonitor);
     adminSessionMonitor = null;
     adminState.name = null;
+    adminState.superAdmin = false;
+    $(".skin-settings-card")?.classList.add("hidden");
     $("#admin-app-view").classList.add("hidden");
     $("#admin-login-view").classList.remove("hidden");
     $("#admin-login-error").textContent = message;
@@ -45,6 +47,9 @@ function showAdminLogin(message = "") {
 
 async function showAdminApp(session) {
     adminState.name = session.name;
+    adminState.superAdmin = session.superAdmin === true;
+    // 皮肤配置入口只向超级管理员展示，普通管理员继续使用原后台功能。
+    $(".skin-settings-card")?.classList.toggle("hidden", !adminState.superAdmin);
     $("#admin-login-view").classList.add("hidden");
     $("#admin-app-view").classList.remove("hidden");
     CampusMotion.segmented($(".admin-tabs"), $(".admin-tabs .tab.active"), false);
@@ -450,6 +455,8 @@ function populateSloganInputs(settings) {
 async function loadSettings() {
     try {
         const settings = await api("/api/admin/settings");
+        // 所有管理员界面跟随当前网站皮肤，但配置权限仍只属超级管理员。
+        window.CampusSkin?.apply(settings.siteSkin || "LIGHT");
         $("#setting-site-name").value = settings.siteName;
         $("#setting-site-description").value = settings.siteDescription;
         document.title = `Station Console · ${settings.siteName}`;
@@ -734,6 +741,7 @@ $("#settings-form").addEventListener("submit", async (event) => {
                 }))
             })
         });
+        window.CampusSkin?.apply(settings.siteSkin || "LIGHT");
         document.title = `Station Console · ${settings.siteName}`;
         $(".brand small").textContent = `${settings.siteName} · 广播站后台`;
         $("#settings-message").textContent = "Saved. Changes are live on the student site. / 设置已保存，并立即在学生端生效。";
@@ -765,7 +773,12 @@ syncSkinChoices();
 
 (async function initialize() {
     try {
-        const session = await api("/api/auth/admin/session");
+        // 登录页同样需要当前皮肤；公开配置不包含任何管理员私有信息。
+        const [session, publicSettings] = await Promise.all([
+            api("/api/auth/admin/session"),
+            api("/api/settings/public").catch(() => ({ siteSkin: "LIGHT" }))
+        ]);
+        window.CampusSkin?.apply(publicSettings.siteSkin || "LIGHT");
         adminState.csrf = session.csrfToken;
         if (session.role === "admin") await showAdminApp(session);
         else showAdminLogin();

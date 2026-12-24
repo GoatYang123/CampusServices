@@ -208,6 +208,7 @@ public class AuthController {
         result.put("authenticated", admin != null);
         result.put("role", admin == null ? "guest" : "admin");
         result.put("name", admin);
+        result.put("superAdmin", admin != null && AuthSupport.isSuperAdmin(httpSession));
         result.put("csrfToken", httpSession.getAttribute("CSRF_TOKEN"));
         return result;
     }
