@@ -23,7 +23,7 @@ package campus.melody.web;
 import campus.melody.service.ForumModeratorService;
 import campus.melody.service.ForumService;
 import campus.melody.service.MediaStorageService;
-import campus.melody.service.NameNormalizer;
+import campus.melody.service.DeploymentPrivileges;
 import campus.melody.web.ApiResponse;
 import campus.melody.web.AuthSupport;
 import campus.melody.web.BusinessException;
@@ -51,11 +51,13 @@ public class ForumController {
     private final ForumService forum;
     private final ForumModeratorService moderators;
     private final MediaStorageService media;
+    private final DeploymentPrivileges privileges;
 
-    public ForumController(ForumService forumService, ForumModeratorService forumModeratorService, MediaStorageService mediaStorageService) {
+    public ForumController(ForumService forumService, ForumModeratorService forumModeratorService, MediaStorageService mediaStorageService, DeploymentPrivileges deploymentPrivileges) {
         this.forum = forumService;
         this.moderators = forumModeratorService;
         this.media = mediaStorageService;
+        this.privileges = deploymentPrivileges;
     }
 
     @GetMapping(value={"/posts"})
@@ -143,9 +145,8 @@ public class ForumController {
 
     private AuthSupport.StudentIdentity requireForumPinOperator(HttpSession session) {
         AuthSupport.StudentIdentity student = AuthSupport.requireStudent(session);
-        String normalizedName = NameNormalizer.normalize(student.name());
-        // 置顶权限只授予三名指定维护人员，与论坛审核员权限相互独立。
-        if (!java.util.Set.of("yang goat", "yangding", "jaychen").contains(normalizedName)) {
+        // 置顶维护人员由服务器私密环境配置，与论坛审核员权限相互独立。
+        if (!this.privileges.canPinForum(student.name())) {
             throw new BusinessException(HttpStatus.FORBIDDEN, "Only designated operators can pin posts / 仅指定维护人员可以置顶帖子");
         }
         return student;
@@ -163,7 +164,7 @@ public class ForumController {
     public record PinRequest(@NotNull(message="Pinned state is required / 请指定置顶状态") Boolean pinned) {
     }
 
-    public record CommentRequest(@NotBlank(message="Write a comment first / \u8bc4\u8bba\u5185\u5bb9\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=500, message="Comments are limited to 500 characters / \u8bc4\u8bba\u6700\u591a 500 \u4e2a\u5b57\u7b26") @NotBlank(message="Write a comment first / \u8bc4\u8bba\u5185\u5bb9\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=500, message="Comments are limited to 500 characters / \u8bc4\u8bba\u6700\u591a 500 \u4e2a\u5b57\u7b26") String content) {
+    public record CommentRequest(@NotBlank(message="Write a comment first / \u8bf4\u8bba\u5185\u5bb9\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=500, message="Comments are limited to 500 characters / \u8bc4\u8bba\u6700\u591a 500 \u4e2a\u5b57\u7b26") @NotBlank(message="Write a comment first / \u8bf4\u8bba\u5185\u5bb9\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=500, message="Comments are limited to 500 characters / \u8bc4\u8bba\u6700\u591a 500 \u4e2a\u5b57\u7b26") String content) {
     }
 
     public record RepostRequest(@Size(max=500, message="Repost messages are limited to 500 characters / \u8f6c\u53d1\u7559\u8a00\u6700\u591a 500 \u4e2a\u5b57\u7b26") @Size(max=500, message="Repost messages are limited to 500 characters / \u8f6c\u53d1\u7559\u8a00\u6700\u591a 500 \u4e2a\u5b57\u7b26") String content) {

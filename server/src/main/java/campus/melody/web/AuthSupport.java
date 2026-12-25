@@ -7,20 +7,30 @@
  */
 package campus.melody.web;
 
+import campus.melody.service.DeploymentPrivileges;
 import campus.melody.web.BusinessException;
 import jakarta.servlet.http.HttpSession;
 import java.security.SecureRandom;
 import java.util.Base64;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
 
+@Component
 public final class AuthSupport {
     public static final String STUDENT_HASH = "STUDENT_HASH";
     public static final String STUDENT_NAME = "STUDENT_NAME";
     public static final String ADMIN_NAME = "ADMIN_NAME";
     public static final String CSRF_TOKEN = "CSRF_TOKEN";
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static DeploymentPrivileges deploymentPrivileges;
 
-    private AuthSupport() {
+    public AuthSupport() {
+    }
+
+    @Autowired
+    public void setDeploymentPrivileges(DeploymentPrivileges privileges) {
+        AuthSupport.deploymentPrivileges = privileges;
     }
 
     public static StudentIdentity requireStudent(HttpSession session) {
@@ -46,16 +56,16 @@ public final class AuthSupport {
         return admin;
     }
 
-    // YangDing 是唯一的超级管理员；其他管理员保留普通后台能力。
+    // 超级管理员由服务器私密环境配置，其他管理员保留普通后台能力。
     public static boolean isSuperAdmin(HttpSession session) {
         String admin = (String)session.getAttribute(ADMIN_NAME);
-        return admin != null && "YangDing".equalsIgnoreCase(admin.strip());
+        return admin != null && deploymentPrivileges != null && deploymentPrivileges.isSuperAdmin(admin);
     }
 
     public static String requireSuperAdmin(HttpSession session) {
         String admin = requireAdmin(session);
         if (!isSuperAdmin(session)) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, "仅超级管理员 YangDing 可以修改网站皮肤");
+            throw new BusinessException(HttpStatus.FORBIDDEN, "仅指定超级管理员可以修改网站皮肤");
         }
         return admin;
     }

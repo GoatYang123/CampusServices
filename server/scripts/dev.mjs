@@ -17,6 +17,9 @@ const env = { ...process.env, SERVER_PORT: port, SERVER_ADDRESS: host };
 // 仅本地预览提供体验账号；生产直接运行 JAR 时必须显式配置私密密码。
 env.CAMPUS_ADMIN_PASSWORD ||= "admin123";
 env.CAMPUS_TEACHER_PASSWORD ||= "local-teacher-password";
+env.CAMPUS_SUPER_ADMIN_USERNAME ||= "admin";
+env.CAMPUS_FORUM_PIN_OPERATORS ||= "张三,李四";
+env.CAMPUS_VOLUNTEER_MAINTAINERS ||= "张三";
 
 if (!env.JAVA_HOME) {
     const localJdkRoot = resolve(projectDir, "../.tools/jdk");

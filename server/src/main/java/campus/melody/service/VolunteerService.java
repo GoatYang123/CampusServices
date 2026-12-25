@@ -23,13 +23,15 @@ public class VolunteerService {
     private final StudentService students;
     private final HashService hashes;
     private final OperationLogRepository logs;
+    private final DeploymentPrivileges privileges;
 
     public VolunteerService(VolunteerRepository volunteers, StudentService students,
-        HashService hashes, OperationLogRepository logs) {
+        HashService hashes, OperationLogRepository logs, DeploymentPrivileges deploymentPrivileges) {
         this.volunteers = volunteers;
         this.students = students;
         this.hashes = hashes;
         this.logs = logs;
+        this.privileges = deploymentPrivileges;
     }
 
     public List<VolunteerTask> list(HttpSession session) {
@@ -79,8 +81,8 @@ public class VolunteerService {
         if (task == null) {
             throw new BusinessException(HttpStatus.NOT_FOUND, "Volunteer task not found / 未找到志愿任务");
         }
-        boolean developer = "yang goat".equals(NameNormalizer.normalize(operator.name()));
-        // 发布者可删除本人任务，Yang Goat 作为开发者可维护全部任务。
+        boolean developer = this.privileges.canMaintainAnyVolunteerTask(operator.name());
+        // 发布者可删除本人任务，指定维护人员可维护全部任务。
         if (!developer && !operator.hash().equals(task.authorHash())) {
             throw new BusinessException(HttpStatus.FORBIDDEN, "You can only delete tasks you created / 你只能删除自己创建的志愿任务");
         }
@@ -150,7 +152,7 @@ public class VolunteerService {
     private void requireOwnTeacherTask(HttpSession session, long taskId) {
         AuthSupport.StudentIdentity teacher = requireStudentParticipantAsTeacher(session);
         VolunteerTask task = volunteers.findById(taskId);
-        if (task == null) throw new BusinessException(HttpStatus.NOT_FOUND, "Volunteer task not found / 未找到志愿任务");
+        if (task == null) throw new BusinessException(HttpStatus.NOT_FOUND, "未找到志愿任务");
         if (!teacher.hash().equals(task.authorHash())) {
             throw new BusinessException(HttpStatus.FORBIDDEN, "You can only manage participants in your own projects / 你只能管理本人项目的报名名单");
         }
