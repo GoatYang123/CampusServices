@@ -1,4 +1,4 @@
-/* HBIC Campus Services dynamic seasonal skins.
+/* Campus Services dynamic seasonal skins.
  *
  * LIGHT keeps the original ambient WebGL background. The other four skins
  * paint a procedural canvas scene behind the page. Everything is generated

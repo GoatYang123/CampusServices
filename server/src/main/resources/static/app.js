@@ -1,8 +1,8 @@
 "use strict";
 
 const state = { csrf: "", user: null, settings: null, activePanel: "request", activeService: "forum", forumLoaded: false, latestUpdate: null, postImage: null, postVideo: null, avatarImage: null, selectedTrack: null, currentTrack: null, currentPlaybackExpiresAt: 0, currentLyrics: [], currentLyricIndex: -1, neteaseAccount: { connected: false, nickname: "" } };
-const UPDATE_STORAGE_KEY = "hbic-campus-services:seen-updates";
-const COOKIE_CONSENT_STORAGE_KEY = "hbic-campus-services:cookie-consent";
+const UPDATE_STORAGE_KEY = "campus-services:seen-updates";
+const COOKIE_CONSENT_STORAGE_KEY = "campus-services:cookie-consent";
 let sessionMonitor = null;
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -224,7 +224,7 @@ async function showApp(session) {
 }
 
 const SERVICE_SLOGAN_DEFAULTS = {
-    forum: { title: "Build Pride, Be Pride!", subtitle: "铸就骄傲，成为骄傲！" },
+    forum: { title: "Share ideas, build community!", subtitle: "分享想法，共建社区！" },
     melody: { title: "Your song, your story！", subtitle: "你的歌，你的故事！" },
     volunteer: { title: "Serve. Share. Grow.", subtitle: "用志愿服务连接校园。" },
     gpa: { title: "Every mark. Every weight.", subtitle: "每一项成绩，都有它自己的分量。" }
@@ -285,9 +285,9 @@ function switchService(service) {
     });
     CampusMotion.segmented($("#primary-navigation"), $(`#${active}-nav`));
     $("#service-eyebrow").textContent = forum
-        ? "HBIC FORUM · HBIC论坛"
-        : melody ? "HBIC CAMPUS RADIO · 让校园听见你的声音"
-        : active === "volunteer" ? "HBIC VOLUNTEER · 校园志愿服务" : "OSSD GRADE PLANNER · 成绩计算器";
+        ? "CAMPUS FORUM · 校园论坛"
+        : melody ? "CAMPUS RADIO · 让校园听见你的声音"
+        : active === "volunteer" ? "CAMPUS VOLUNTEER · 校园志愿服务" : "OSSD GRADE PLANNER · 成绩计算器";
     applyServiceSlogans();
     if (forum) {
         if (!state.forumLoaded) loadForum();
@@ -357,12 +357,12 @@ function updateRequestState() {
 }
 
 function applySiteIdentity(settings) {
-    const siteName = settings.siteName?.trim() || "HBIC校园服务";
+    const siteName = settings.siteName?.trim() || "校园服务";
     const siteDescription = settings.siteDescription?.trim() || "Campus services, all in one place. / 校园服务，一站可达。";
     $$('[data-site-name]').forEach((element) => element.textContent = siteName);
     $$('[data-site-description]').forEach((element) => element.textContent = siteDescription);
-    document.title = `${siteName} · HBIC Campus Services`;
-    $(".brand").setAttribute("aria-label", `${siteName}首页 / HBIC Campus Services home`);
+    document.title = `${siteName} · Campus Services`;
+    $(".brand").setAttribute("aria-label", `${siteName}首页 / Campus Services home`);
     $('meta[name="description"]').setAttribute("content", siteDescription.replace(/\s+/g, " "));
     CampusTurnstile.configure(settings);
     $("#volunteer-graduation-hours").textContent = `${settings.volunteerGraduationHours ?? 40}h`;
@@ -395,7 +395,7 @@ function saveCookieConsent(choice) {
     try { localStorage.setItem(COOKIE_CONSENT_STORAGE_KEY, JSON.stringify(consent)); } catch { /* 浏览器禁用存储时仅在当前页面生效。 */ }
     document.documentElement.dataset.cookieConsent = choice;
     // 广告分类仅作接入预留；当前没有也不加载任何第三方跟踪或广告脚本。
-    window.HBICAdvertisingCookieSlot = Object.freeze({ reserved: choice === "all", enabled: false });
+    window.CampusAdvertisingCookieSlot = Object.freeze({ reserved: choice === "all", enabled: false });
     $("#cookie-banner").classList.add("hidden");
 }
 
@@ -1627,7 +1627,7 @@ function forumPostElement(post) {
             repostInput.value = "";
             await loadForum();
             if (repost.moderationStatus === "APPROVED") {
-                toast("AI approved. Reposted to HBIC Forum / AI 审核通过，已转发到 HBIC 论坛");
+                toast("AI approved. Reposted to Campus Forum / AI 审核通过，已转发到 校园论坛");
             } else if (repost.moderationStatus === "REJECTED") {
                 toast(`Repost not published. ${repost.moderationReason}`, true);
             } else {
@@ -2237,7 +2237,7 @@ $("#post-form").addEventListener("submit", async (event) => {
         $("#post-length").textContent = "0";
         await loadForum();
         if (post.moderationStatus === "APPROVED") {
-            toast("AI approved. Posted to HBIC Forum / AI 审核通过，帖子已发布");
+            toast("AI approved. Posted to Campus Forum / AI 审核通过，帖子已发布");
         } else if (post.moderationStatus === "REJECTED") {
             toast(`Not published: ${post.moderationReason} / 帖子未发布`, true);
         } else {

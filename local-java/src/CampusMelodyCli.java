@@ -25,7 +25,7 @@ import java.util.Scanner;
 import java.util.Set;
 
 /**
- * HBIC 校园服务单机命令行版，仅依赖 JDK 17。
+ * 校园服务单机命令行版，仅依赖 JDK 17。
  * 点歌、志愿报名与候补、论坛置顶均使用本地 TSV 文件持久化。
  */
 public final class CampusMelodyCli {
@@ -66,7 +66,7 @@ public final class CampusMelodyCli {
         ForumStore forum = ForumStore.load(forumFile);
 
         println("======================================");
-        println("       HBIC 校园服务 · 单机 Java 版");
+        println("       校园服务 · 单机 Java 版");
         println("======================================");
         println("学生名单：" + studentsFile.toAbsolutePath());
         println("本地数据：" + songFile.toAbsolutePath().getParent());
@@ -127,7 +127,7 @@ public final class CampusMelodyCli {
         LinkedHashMap<String, MenuAction> actions = new LinkedHashMap<>();
         actions.put("1", MenuAction.of("查看待播清单", () -> printSongs(songs.songs(false), "待播清单")));
         actions.put("2", MenuAction.of("查看播放历史", () -> printSongs(songs.songs(true), "播放历史")));
-        actions.put("3", MenuAction.of("浏览 HBIC 论坛", () -> printForum(forum)));
+        actions.put("3", MenuAction.of("浏览 校园论坛", () -> printForum(forum)));
         actions.put("4", MenuAction.of("浏览志愿服务项目", () -> printVolunteerTasks(volunteers)));
         runMenu(actions, "返回");
     }
@@ -138,7 +138,7 @@ public final class CampusMelodyCli {
             if (!session.teacher()) actions.put("1", MenuAction.of("提交点歌（每人仅一次）", () -> submitSong(songs, session)));
             actions.put("2", MenuAction.of("查看待播清单", () -> printSongs(songs.songs(false), "待播清单")));
             actions.put("3", MenuAction.of("查看播放历史", () -> printSongs(songs.songs(true), "播放历史")));
-            actions.put("4", MenuAction.of("浏览 HBIC 论坛", () -> printForum(forum)));
+            actions.put("4", MenuAction.of("浏览 校园论坛", () -> printForum(forum)));
             if (!session.teacher()) actions.put("5", MenuAction.of("发布论坛帖子", () -> createForumPost(forum, session)));
             if (isPinOperator(session.name())) actions.put("6", MenuAction.of("置顶或取消置顶帖子", () -> toggleForumPin(forum, session)));
             if (!session.teacher()) {
@@ -229,7 +229,7 @@ public final class CampusMelodyCli {
     }
 
     private static void printForum(ForumStore forum) {
-        println("\n--- HBIC 论坛 ---");
+        println("\n--- 校园论坛 ---");
         List<ForumPost> posts = forum.list();
         if (posts.isEmpty()) {
             println("暂无帖子。");

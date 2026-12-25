@@ -39,7 +39,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class PersistentLoginService {
-    public static final String COOKIE_NAME = "HBIC_AUTH";
+    public static final String COOKIE_NAME = "CAMPUS_AUTH";
     public static final Duration LOGIN_LIFETIME = Duration.ofDays(14L);
     private static final SecureRandom RANDOM = new SecureRandom();
     private final JdbcTemplate jdbc;

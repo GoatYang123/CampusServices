@@ -11,7 +11,7 @@
 
 ## 报告安全漏洞
 
-如果你发现安全漏洞，请优先使用 GitHub 的[私密漏洞报告功能](https://github.com/GoatYang123/HBIC_CampusServices/security/advisories/new)提交报告。
+如果你发现安全漏洞，请优先使用 GitHub 的[私密漏洞报告功能](https://github.com/GoatYang123/CampusServices/security/advisories/new)提交报告。
 
 **请不要通过公开 Issue、Pull Request、讨论区或论坛披露漏洞细节。** 如果私密报告入口不可用，可以创建不包含漏洞细节、利用代码或敏感数据的联系请求，等待维护者提供私密沟通渠道。
 

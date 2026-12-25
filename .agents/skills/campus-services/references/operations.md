@@ -128,7 +128,7 @@ systemctl is-active campus-melody
 systemctl is-active campus-netease
 curl -fsS http://127.0.0.1:7100/api/settings/public
 curl -fsS http://127.0.0.1:7100/api/updates/latest
-curl -fsS https://hbicdg.xin/api/updates/latest
+curl -fsS https://example.com/api/updates/latest
 ```
 
 7. 再查公开静态资源、游客 401、最新用户日志和后台技术日志。正式站不做测试账号或内容写入。

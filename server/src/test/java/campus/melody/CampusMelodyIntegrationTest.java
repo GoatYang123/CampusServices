@@ -102,7 +102,7 @@ class CampusMelodyIntegrationTest {
         jdbc.update("DELETE FROM teachers");
         jdbc.update("DELETE FROM student_profiles");
         jdbc.update("DELETE FROM student_registrations");
-        jdbc.update("UPDATE app_settings SET site_name = 'HBIC校园服务', site_description = 'Campus services, all in one place.', registration_open = TRUE, requests_open = TRUE, votes_open = TRUE, volunteer_graduation_hours = 40, site_skin = 'LIGHT' WHERE id = 1");
+        jdbc.update("UPDATE app_settings SET site_name = '校园服务', site_description = 'Campus services, all in one place.', registration_open = TRUE, requests_open = TRUE, votes_open = TRUE, volunteer_graduation_hours = 40, site_skin = 'LIGHT' WHERE id = 1");
     }
 
     @AfterEach
@@ -317,7 +317,7 @@ class CampusMelodyIntegrationTest {
                 .andExpect(jsonPath("$.data.siteSkin").value("LIGHT"));
 
         var requiredSettings = java.util.Map.of(
-                "siteName", "HBIC校园服务", "siteDescription", "Campus services, all in one place.",
+                "siteName", "校园服务", "siteDescription", "Campus services, all in one place.",
                 "announcement", "Welcome", "rules", "Be kind",
                 "registrationOpen", true, "requestsOpen", true, "votesOpen", true);
         var skinChange = new java.util.LinkedHashMap<String, Object>(requiredSettings);
@@ -522,7 +522,7 @@ class CampusMelodyIntegrationTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(app).contains("$(\"#teacher-tab\").addEventListener(\"click\", () => switchAuthPanel(\"teacher\"))",
                 "forum-pin-action", "canPinForum", "canMaintainAnyVolunteerTask", "moveAuthIndicator",
-                "Build Pride, Be Pride!", "applyServiceSlogans", "window.CampusGpa?.applySlogans",
+                "Share ideas, build community!", "applyServiceSlogans", "window.CampusGpa?.applySlogans",
                 "/api/song-moderation/songs", "songModerator", "updateSongModeratorAccess");
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
@@ -530,14 +530,6 @@ class CampusMelodyIntegrationTest {
                 .andExpect(jsonPath("$.data.items.length()").value(1))
                 .andExpect(jsonPath("$.data.items[0].titleEn").value("Appearance improvements"))
                 .andExpect(jsonPath("$.data.items[0].titleZh").value("优化了外观"));
-    }
-
-    @Test
-    void wechatOwnerVerificationFileIsServedFromTheSiteRoot() throws Exception {
-        mvc.perform(get("/70aa8318a5e365d7ac6d7c6175cd946d.txt"))
-                .andExpect(status().isOk())
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
-                        .string("c988d73d4249430d8001f893116b6fa34877cab9"));
     }
 
     @Test
@@ -552,9 +544,9 @@ class CampusMelodyIntegrationTest {
                     .andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", "no-cache, must-revalidate"))
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-            assertThat(html).contains("HBIC校园服务", "HBIC Campus Services",
-                            "<footer class=\"site-footer\">", "京ICP备2026088999号", "1.3.6")
-                    .doesNotContain("HBIC校园点歌网站");
+            assertThat(html).contains("校园服务", "Campus Services",
+                            "<footer class=\"site-footer\">", "1.3.6")
+                    .doesNotContain("ICP备");
 
             if (path.equals("/admin.html")) {
                 assertThat(html).contains("class=\"brand admin-brand\"")
@@ -583,11 +575,11 @@ class CampusMelodyIntegrationTest {
                 .andExpect(header().string("Cache-Control", "no-cache, must-revalidate"));
 
         String home = mvc.perform(get("/index.html")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(home).contains("Your campus.", "Made simple.", "CAMPUS SERVICES", "Build Pride, Be Pride!", "铸就骄傲，成为骄傲！",
+        assertThat(home).contains("Your campus.", "Made simple.", "CAMPUS SERVICES", "Share ideas, build community!", "分享想法，共建社区！",
                         "id=\"forum-view\"", "id=\"post-form\"", "id=\"melody-view\"", "id=\"updates-dialog\"", "id=\"update-toast\"", "版本更新",
                         "id=\"forum-moderation-link\"", "id=\"moderation-dialog\"", "id=\"moderation-list\"",
-                        "你的投稿已通过，静候佳音", "1.3.6", "京ICP备2026088999号")
-                .doesNotContain("Your song.", "Your story.", "Share a melody.");
+                        "你的投稿已通过，静候佳音", "1.3.6")
+                .doesNotContain("Your song.", "Your story.", "Share a melody.", "ICP备");
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.siteVersion").value("1.3.6"));
@@ -762,12 +754,12 @@ class CampusMelodyIntegrationTest {
                 .andExpect(status().isOk());
 
         Login author = login("张三");
-        MvcResult created = mvc.perform(multipart("/api/forum/posts").param("content", "Welcome to the HBIC Forum! <b>Plain text</b>")
+        MvcResult created = mvc.perform(multipart("/api/forum/posts").param("content", "Welcome to the Campus Forum! <b>Plain text</b>")
                         .session(author.session)
                         .header("X-CSRF-Token", author.csrf))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.authorName").value("张三"))
-                .andExpect(jsonPath("$.data.content").value("Welcome to the HBIC Forum! <b>Plain text</b>"))
+                .andExpect(jsonPath("$.data.content").value("Welcome to the Campus Forum! <b>Plain text</b>"))
                 .andExpect(jsonPath("$.data.likes").value(0))
                 .andReturn();
         long postId = objectMapper.readTree(created.getResponse().getContentAsString())
@@ -802,7 +794,7 @@ class CampusMelodyIntegrationTest {
                 .andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].content").value("Sharing with my class"))
                 .andExpect(jsonPath("$.data[0].originalPost.content")
-                        .value("Welcome to the HBIC Forum! <b>Plain text</b>"))
+                        .value("Welcome to the Campus Forum! <b>Plain text</b>"))
                 .andExpect(jsonPath("$.data[1].likes").value(1))
                 .andExpect(jsonPath("$.data[1].comments").value(1))
                 .andExpect(jsonPath("$.data[1].reposts").value(1))
@@ -1128,7 +1120,7 @@ class CampusMelodyIntegrationTest {
     void adminCanUpdateWebsiteNameAndIntroduction() throws Exception {
         Login admin = adminLogin();
         var payload = java.util.Map.of(
-                "siteName", "HBIC校园服务",
+                "siteName", "校园服务",
                 "siteDescription", "Share your melody.\n让校园听见你的心意。",
                 "announcement", "Station announcement / 广播站公告",
                 "rules", "One song per student. / 每位学生一首歌曲。",
@@ -1141,13 +1133,13 @@ class CampusMelodyIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(payload)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.siteName").value("HBIC校园服务"))
+                .andExpect(jsonPath("$.data.siteName").value("校园服务"))
                 .andExpect(jsonPath("$.data.siteDescription").value("Share your melody.\n让校园听见你的心意。"))
                 .andExpect(jsonPath("$.data.registrationOpen").value(false));
 
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.siteName").value("HBIC校园服务"))
+                .andExpect(jsonPath("$.data.siteName").value("校园服务"))
                 .andExpect(jsonPath("$.data.siteDescription").value("Share your melody.\n让校园听见你的心意。"))
                 .andExpect(jsonPath("$.data.announcement").value("Station announcement / 广播站公告"))
                 .andExpect(jsonPath("$.data.registrationOpen").value(false));
@@ -1317,10 +1309,10 @@ class CampusMelodyIntegrationTest {
                         .header("X-CSRF-Token", superAdmin.csrf)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(java.util.Map.ofEntries(
-                                java.util.Map.entry("siteName", "HBIC校园服务"), java.util.Map.entry("siteDescription", "Campus services, all in one place."),
+                                java.util.Map.entry("siteName", "校园服务"), java.util.Map.entry("siteDescription", "Campus services, all in one place."),
                                 java.util.Map.entry("announcement", "Welcome"), java.util.Map.entry("rules", "Be kind"),
                                 java.util.Map.entry("registrationOpen", true), java.util.Map.entry("requestsOpen", true), java.util.Map.entry("votesOpen", true),
-                                java.util.Map.entry("forumTitle", "Build Pride, Be Pride!"), java.util.Map.entry("forumSubtitle", "铸就骄傲，成为骄傲！"),
+                                java.util.Map.entry("forumTitle", "Share ideas, build community!"), java.util.Map.entry("forumSubtitle", "分享想法，共建社区！"),
                                 java.util.Map.entry("melodyTitle", "Melody custom title"), java.util.Map.entry("melodySubtitle", "点歌台自定义副标题"),
                                 java.util.Map.entry("volunteerTitle", "Volunteer custom title"), java.util.Map.entry("volunteerSubtitle", "志愿自定义副标题"),
                                 java.util.Map.entry("gpaTitle", "GPA custom title"), java.util.Map.entry("gpaSubtitle", "成绩自定义副标题"),
@@ -1332,8 +1324,8 @@ class CampusMelodyIntegrationTest {
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.volunteerGraduationHours").value(48.5))
-                .andExpect(jsonPath("$.data.forumTitle").value("Build Pride, Be Pride!"))
-                .andExpect(jsonPath("$.data.forumSubtitle").value("铸就骄傲，成为骄傲！"))
+                .andExpect(jsonPath("$.data.forumTitle").value("Share ideas, build community!"))
+                .andExpect(jsonPath("$.data.forumSubtitle").value("分享想法，共建社区！"))
                 .andExpect(jsonPath("$.data.melodyTitle").value("Melody custom title"))
                 .andExpect(jsonPath("$.data.volunteerSubtitle").value("志愿自定义副标题"))
                 .andExpect(jsonPath("$.data.gpaTitle").value("GPA custom title"))

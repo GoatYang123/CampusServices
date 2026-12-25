@@ -38,7 +38,7 @@ public class TurnstileService {
     private final boolean validateAction;
     private final Duration timeout;
 
-    public TurnstileService(ObjectMapper objectMapper, @Value(value="${campus.turnstile.site-key:}") String siteKey, @Value(value="${campus.turnstile.secret-key:}") String secretKey, @Value(value="${campus.turnstile.site-verify-url:https://challenges.cloudflare.com/turnstile/v0/siteverify}") String siteVerifyUrl, @Value(value="${campus.turnstile.expected-hostname:hbicdg.xin}") String expectedHostname, @Value(value="${campus.turnstile.validate-action:true}") boolean validateAction, @Value(value="${campus.turnstile.timeout-seconds:10}") int timeoutSeconds) {
+    public TurnstileService(ObjectMapper objectMapper, @Value(value="${campus.turnstile.site-key:}") String siteKey, @Value(value="${campus.turnstile.secret-key:}") String secretKey, @Value(value="${campus.turnstile.site-verify-url:https://challenges.cloudflare.com/turnstile/v0/siteverify}") String siteVerifyUrl, @Value(value="${campus.turnstile.expected-hostname:}") String expectedHostname, @Value(value="${campus.turnstile.validate-action:true}") boolean validateAction, @Value(value="${campus.turnstile.timeout-seconds:10}") int timeoutSeconds) {
         this.objectMapper = objectMapper;
         this.siteKey = siteKey.strip();
         this.secretKey = secretKey.strip();

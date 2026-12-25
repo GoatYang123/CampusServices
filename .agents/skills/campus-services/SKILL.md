@@ -1,9 +1,9 @@
 ---
-name: hbic-campus-services
-description: 维护、调试、测试和部署 HBIC Campus Services（GoatYang123/hbic-campus-services，hbicdg.xin）。用于校园论坛、Melody 点歌台、网易云搜索/播放/歌词/扫码登录、GPA、学生个人资料、管理后台、媒体上传、登录与 Cookie、版本更新日志、阿里云 Workbench 发布或回滚等任务；也用于核对该仓库是否遵循既有产品、安全和界面要求。
+name: campus-services
+description: 维护、调试、测试和部署 Campus Services 通用发行版。用于校园论坛、Melody 点歌台、网易云搜索/播放/歌词/扫码登录、GPA、学生个人资料、管理后台、媒体上传、登录与 Cookie、版本更新日志及部署验证等任务；也用于核对该仓库是否遵循既有产品、安全和界面要求。
 ---
 
-# HBIC Campus Services
+# Campus Services
 
 ## 先对齐仓库现状
 

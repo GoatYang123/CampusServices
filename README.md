@@ -1,14 +1,16 @@
-# HBIC Campus Services / HBIC 校园服务
+# Campus Services / 校园服务
 
 一个以 **Java 17 + Spring Boot** 为后端的校园综合服务平台，提供校园论坛、点歌、网易云播放与歌词、GPA 计算、学生个人资料和管理后台。
 
 当前版本：**1.3.6**
 
-线上地址：`https://hbic.com.cn`
+线上地址：`https://example.com`
 
-测试版地址：`https://hbicdg.xin`
+测试版地址：`https://example.com`
 
-管理员后台地址：`https://hbicdg.xin/admin.html`
+管理员后台地址：`https://example.com/admin.html`
+
+本仓库是通用发行版。学校或组织的品牌、域名、备案信息、搜索站长验证文件及实际部署特权配置，均由部署方在私有仓库和生产环境中维护。
 
 实际部署特权配置与运维说明：仅保存在私有仓库，不纳入本公开仓库。
 
@@ -41,11 +43,11 @@
 - **点歌审核授权**：管理员可单独或批量授予、收回学生的点歌审核权限；教师默认具备该权限，普通学生与游客看不到主站审核入口。
 - 论坛审核员管理待审帖子。
 - 网站名称、公告、规则及开放开关设置。
-- 论坛、点歌台、志愿服务和 GPA 的主标题与副标题均可在后台独立修改，主站内嵌 GPA 与独立 gpa.html 同步显示；论坛默认标语为 Build Pride, Be Pride! / 铸就骄傲，成为骄傲！
+- 论坛、点歌台、志愿服务和 GPA 的主标题与副标题均可在后台独立修改，主站内嵌 GPA 与独立 gpa.html 同步显示；论坛默认标语为 Share ideas, build community! / 分享想法，共建社区！
 - 超级管理员可在后台切换默认浅色、黑夜、圣诞、春节和春分皮肤，配有五张可点击的预览卡和当前皮肤下拉框；每套皮肤含完整配色与全屏 Canvas 动态背景：黑夜为星月、星云与流星，圣诞为极光、飘雪、松林与暖光，春节为烟花、福字灯笼、孔明灯与金尘，春分为柳岸、石桥、流水、花瓣与燕子；LIGHT 保留原 WebGL 极光。背景在 prefers-reduced-motion 下停在静态构图，主站与独立 GPA 页同步；三套夜色皮肤采用 background < well < surface 的三层表面，并以更清晰的边框、强调色和正文层级提升可读性（正文/表面 ≥10:1、弱文字/表面 ≥7:1、边框/表面 ≥2.3:1）v3 起非 LIGHT 皮肤的主要表面（hero、报价卡、卡片、统计卡、内容切换条、歌曲条、次按钮等）叠加液态玻璃：半透明 tint、22px backdrop-filter、1px 高光描边、内顶高光与柔和 sheen，深底 hero 与引用卡用 ink 系玻璃保住浅字对比；v4 将同款玻璃扩展到 LIGHT 和全站：所有 dialog、登录入口、管理员登录页与后台（管理页同步应用当前 siteSkin）、header 登录按钮/用户胶囊、音乐条等，LIGHT 用白边与 86% ink 玻璃。设计提示词见 `docs/skin-background-prompts.md`。
 - **超级管理员**：仅私密环境配置的超级管理员可见并使用皮肤配置入口；其他管理员保持普通后台能力，服务端会拦截其皮肤变更请求。后台登录页与控制台同步应用当前网站皮肤。
 - 操作日志与完整版本更新记录管理。
-- `hbic.com.cn` 作为正式版域名，测试期间首页仅显示“测试未结束，结束后主站将会出现在这里”，并同步当前网站皮肤与动态背景。
+- `example.com` 作为正式版域名，测试期间首页仅显示“测试未结束，结束后主站将会出现在这里”，并同步当前网站皮肤与动态背景。
 
 ## 2. 技术结构
 
@@ -156,7 +158,7 @@ cd server
 ./mvnw clean test
 ```
 
-当前包含 **47 项测试**，覆盖：
+当前包含 **46 项测试**，覆盖：
 
 - 学生登录、注册、Turnstile 校验与私密配置。
 - 点歌唯一提交、投票、审核与并发约束。
@@ -203,7 +205,7 @@ java -jar target/campus-melody.jar
 | `DEEPSEEK_TIMEOUT_SECONDS` | AI 请求超时，默认 20 秒 |
 | `TURNSTILE_SITE_KEY` | Cloudflare Turnstile 公开 Site key |
 | `TURNSTILE_SECRET_KEY` | Turnstile 私密 Secret key |
-| `TURNSTILE_EXPECTED_HOSTNAME` | 默认 `hbicdg.xin` |
+| `TURNSTILE_EXPECTED_HOSTNAME` | 无默认值，启用时按实际部署域名配置 |
 | `TURNSTILE_VALIDATE_ACTION` | 是否校验登录／注册 action |
 | `NETEASE_API_ROOT` | 网易云 API 服务地址，默认本机 `7300` |
 | `SESSION_COOKIE_SECURE` | HTTPS 下应为 `true` |
