@@ -132,8 +132,8 @@ public class AuthController {
 
     @PostMapping(value={"/admin/login"})
     public Map<String, Object> adminLogin(@Valid @RequestBody AdminLoginRequest adminLoginRequest, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
-        if (!this.admins.authenticate(adminLoginRequest.username(), adminLoginRequest.password())) {
-            throw new BusinessException(HttpStatus.UNAUTHORIZED, "\u7ba1\u7406\u5458\u8d26\u53f7\u6216\u5bc6\u7801\u9519\u8bef");
+        if (!this.admins.authenticate(adminLoginRequest.username())) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "姓名不在管理员白名单中");
         }
         // 管理员与学生允许共存，不能撤销学生持久登录或清除其会话属性。
         HttpSession httpSession = this.renewSession(httpServletRequest);
@@ -246,6 +246,6 @@ public class AuthController {
     public record TeacherLoginRequest(@NotBlank(message="Teacher name is required / 请输入教师姓名") @Size(max=80, message="Teacher names are limited to 80 characters / 教师姓名最多 80 个字符") String name, @NotBlank(message="Teacher password is required / 请输入教师密码") @Size(max=200, message="Invalid teacher password / 教师密码无效") String password) {
     }
 
-    public record AdminLoginRequest(@NotBlank(message="\u8bf7\u8f93\u5165\u7ba1\u7406\u5458\u8d26\u53f7") @Size(max=80) @NotBlank(message="\u8bf7\u8f93\u5165\u7ba1\u7406\u5458\u8d26\u53f7") @Size(max=80) String username, @NotBlank(message="\u8bf7\u8f93\u5165\u7ba1\u7406\u5458\u5bc6\u7801") @Size(max=200) @NotBlank(message="\u8bf7\u8f93\u5165\u7ba1\u7406\u5458\u5bc6\u7801") @Size(max=200) String password) {
+    public record AdminLoginRequest(@NotBlank(message="请输入管理员姓名") @Size(max=80) String username) {
     }
 }

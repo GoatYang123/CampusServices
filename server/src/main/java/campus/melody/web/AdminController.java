@@ -293,7 +293,7 @@ public class AdminController {
         String string = AuthSupport.requireAdmin(httpSession);
         AppSettings current = this.settings.get();
         String requestedSkin = textOrDefault(settingsRequest.siteSkin(), current.siteSkin()).toUpperCase(java.util.Locale.ROOT);
-        // 普通管理员可保存其他设置，但只有超级管理员能实际改变皮肤。
+        // 所有白名单管理员拥有相同的皮肤配置权限。
         if (!requestedSkin.equals(current.siteSkin())) {
             AuthSupport.requireSuperAdmin(httpSession);
         }

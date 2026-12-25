@@ -7,17 +7,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AdminAuthServiceTest {
 
     @Test
-    void acceptsEitherConfiguredAdminWithoutAcceptingInvalidCredentials() {
-        AdminAuthService service = new AdminAuthService(
-            "primary", "primary-password", "secondary", "secondary-password");
+    void acceptsOnlyConfiguredNamesWithoutPasswords() {
+        AdminAuthService service = new AdminAuthService("primary, Secondary Name");
 
-        assertThat(service.authenticate("primary", "primary-password")).isTrue();
-        assertThat(service.authenticate("secondary", "secondary-password")).isTrue();
-        assertThat(service.authenticate("secondary", "primary-password")).isFalse();
-        assertThat(service.authenticate("unknown", "secondary-password")).isFalse();
-        assertThat(service.authenticate(null, null)).isFalse();
+        assertThat(service.authenticate("primary")).isTrue();
+        assertThat(service.authenticate(" Primary ")).isTrue();
+        assertThat(service.authenticate("secondary name")).isTrue();
+        assertThat(service.authenticate("unknown")).isFalse();
+        assertThat(service.authenticate("")).isFalse();
+        assertThat(service.authenticate(null)).isFalse();
 
-        AdminAuthService primaryOnly = new AdminAuthService("primary", "primary-password", "", "");
-        assertThat(primaryOnly.authenticate("", "")).isFalse();
+        AdminAuthService primaryOnly = new AdminAuthService("primary");
+        assertThat(primaryOnly.authenticate("Secondary Name")).isFalse();
     }
 }
