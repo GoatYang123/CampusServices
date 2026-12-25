@@ -37,11 +37,7 @@ campus:
   students-file: ${CAMPUS_STUDENTS_FILE:./students.txt}
   data-dir: ${CAMPUS_DATA_DIR:./data}
   hash-secret: ${CAMPUS_HASH_SECRET:}
-  admin-username: ${CAMPUS_ADMIN_USERNAME:admin}
-  admin-password: ${CAMPUS_ADMIN_PASSWORD:}
-  admin-additional-username: ${CAMPUS_ADMIN_ADDITIONAL_USERNAME:}
-  admin-additional-password: ${CAMPUS_ADMIN_ADDITIONAL_PASSWORD:}
-  super-admin-username: ${CAMPUS_SUPER_ADMIN_USERNAME:}
+
   forum-pin-operators: ${CAMPUS_FORUM_PIN_OPERATORS:}
   volunteer-maintainers: ${CAMPUS_VOLUNTEER_MAINTAINERS:}
   teacher:

@@ -14,10 +14,8 @@ function argument(name, fallback) {
 const port = argument("--port", process.env.PORT || "7100");
 const host = argument("--host", "0.0.0.0");
 const env = { ...process.env, SERVER_PORT: port, SERVER_ADDRESS: host };
-// 仅本地预览提供体验账号；生产直接运行 JAR 时必须显式配置私密密码。
-env.CAMPUS_ADMIN_PASSWORD ||= "admin123";
+// 管理员仅使用 JayChen 或 YangDing 姓名登录，教师密码仅本地预览使用。
 env.CAMPUS_TEACHER_PASSWORD ||= "local-teacher-password";
-env.CAMPUS_SUPER_ADMIN_USERNAME ||= "admin";
 env.CAMPUS_FORUM_PIN_OPERATORS ||= "张三,李四";
 env.CAMPUS_VOLUNTEER_MAINTAINERS ||= "张三";
 
