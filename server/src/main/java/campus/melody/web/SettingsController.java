@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping(value={"/api/settings"})
 public class SettingsController {
-    public static final String SITE_VERSION = "1.3.6";
+    public static final String SITE_VERSION = "1.3.6.1225V2";
     private final SettingsRepository settings;
     private final SongRepository songs;
     private final StudentService students;

@@ -416,7 +416,7 @@ function readSeenUpdates() {
 }
 
 function currentSiteVersion() {
-    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.6";
+    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.6.1225V2";
 }
 
 function markCurrentUpdateSeen() {

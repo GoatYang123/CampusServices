@@ -53,7 +53,8 @@ public class UpdateLogService {
         this.insertOrUpgradeSeed(this.releaseExperienceRelease());
         this.insertOrUpgradeSeed(this.volunteerRelease());
         this.insertOrUpgradeSeed(this.appearanceRelease());
-        this.publishDeveloperRelease(this.appearanceRelease());
+        this.insertOrUpgradeSeed(this.genericDistributionRelease());
+        this.publishDeveloperRelease(this.genericDistributionRelease());
     }
 
     public PublicRelease latest() {
@@ -118,7 +119,8 @@ public class UpdateLogService {
         Release release2 = this.read((String)list.get(0));
         if (release2.technicalItems() == null || release2.technicalItems().isEmpty()
                 || "1.3.3.1220".equals(release.version()) || "1.3.4.1222".equals(release.version())
-                || "1.3.5".equals(release.version()) || "1.3.6".equals(release.version())) {
+                || "1.3.5".equals(release.version()) || "1.3.6".equals(release.version())
+                || "1.3.6.1225V2".equals(release.version())) {
             try {
                 this.jdbc.update("UPDATE update_logs SET payload = ? WHERE version = ?", new Object[]{this.mapper.writeValueAsString((Object)release), release.version()});
             }
@@ -244,6 +246,18 @@ public class UpdateLogService {
                         new Item(null, null, "动态皮肤渲染", "新增原生 Canvas 2D 动态背景，分别绘制星月流星、极光飘雪、烟花灯笼和柳树小桥流水；动画按约三十帧节流，像素比上限为一点五，切换时清理旧画布与动画循环，减少动态效果模式使用稳定静帧。"),
                         new Item(null, null, "后台皮肤配置", "app_settings 新增 site_skin 字段，旧数据默认升级为 LIGHT；管理后台提供五张预览卡和下拉框双向联动，公开设置接口同步返回当前皮肤，主站与独立 GPA 共用配置。"),
                         new Item(null, null, "响应式与发布资源", "核验桌面与手机布局、表单可读性、画布清理和减少动态效果回退，更新静态资源版本号及完整项目文档。")));
+    }
+
+    private Release genericDistributionRelease() {
+        return new Release("1.3.6.1225V2", LocalDate.of(2026, 12, 25),
+                List.of(new Item("Open-source, ready to adapt",
+                        "Campus Services now uses neutral branding, while organization-specific settings stay private.",
+                        "通用开源发行版",
+                        "公开发行版使用通用品牌，学校或组织的个性化配置由部署方私有维护。")),
+                List.of(
+                        new Item(null, null, "通用品牌与隐私边界", "公开代码移除学校或组织专属名称、域名、备案信息、联系方式、口号和搜索站长验证文件，统一使用 Campus Services 通用品牌。"),
+                        new Item(null, null, "部署特权与生产源码分离", "真实维护身份、教师密码和完整学校生产源码仅保存在私有仓库；公开版只通过私密环境变量注入部署权限，未配置时默认不授予特权。"),
+                        new Item(null, null, "发行验证", "通用发行版通过四十六项 Maven 测试、前端语法检查和单机自检，发布包再次扫描个性化配置与真实部署资产。")));
     }
 
     public record Release(String version, LocalDate releaseDate, List<Item> items, List<Item> technicalItems) {

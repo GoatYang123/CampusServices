@@ -460,7 +460,7 @@ class CampusMelodyIntegrationTest {
         for (String path : List.of("/index.html", "/gpa.html", "/admin.html")) {
             String html = mvc.perform(get(path)).andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-            assertThat(html).contains("motion.js?v=1.3.6");
+            assertThat(html).contains("motion.js?v=1.3.6.1225V2");
             if (path.equals("/index.html")) {
                 assertThat(html).contains("id=\"account-profile-button\"", "id=\"profile-dialog\"",
                         "id=\"profile-birth-date\"", "id=\"profile-signature\"",
@@ -473,16 +473,16 @@ class CampusMelodyIntegrationTest {
             }
             if (!path.equals("/admin.html")) {
                 assertThat(html).contains("id=\"mobile-menu-toggle\"", "id=\"primary-navigation\"",
-                        "aria-controls=\"primary-navigation\"", "navigation.js?v=1.3.6");
+                        "aria-controls=\"primary-navigation\"", "navigation.js?v=1.3.6.1225V2");
             }
             if (path.equals("/gpa.html")) {
                 assertThat(html).contains("href=\"/?view=volunteer\"");
             }
             if (path.equals("/admin.html")) {
-                assertThat(html).contains("admin-bulk.js?v=1.3.6", "class=\"segmented-indicator\"",
+                assertThat(html).contains("admin-bulk.js?v=1.3.6.1225V2", "class=\"segmented-indicator\"",
                         "setting-forum-title", "setting-melody-subtitle", "setting-volunteer-title", "setting-gpa-subtitle",
                         "setting-site-skin", "class=\"skin-settings-card hidden\"", "data-skin-choice=\"DARK\"", "skin-choice-swatch-dark",
-                        "skin.js?v=1.3.6", "data-skin=\"LIGHT\"",
+                        "skin.js?v=1.3.6.1225V2", "data-skin=\"LIGHT\"",
                         "DARK", "CHRISTMAS", "SPRING_FESTIVAL", "SPRING_EQUINOX")
                         .doesNotContain("id=\"admin-panel-songs\"");
             }
@@ -526,10 +526,10 @@ class CampusMelodyIntegrationTest {
                 "/api/song-moderation/songs", "songModerator", "updateSongModeratorAccess");
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.version").value("1.3.6"))
+                .andExpect(jsonPath("$.data.version").value("1.3.6.1225V2"))
                 .andExpect(jsonPath("$.data.items.length()").value(1))
-                .andExpect(jsonPath("$.data.items[0].titleEn").value("Appearance improvements"))
-                .andExpect(jsonPath("$.data.items[0].titleZh").value("优化了外观"));
+                .andExpect(jsonPath("$.data.items[0].titleEn").value("Open-source, ready to adapt"))
+                .andExpect(jsonPath("$.data.items[0].titleZh").value("通用开源发行版"));
     }
 
     @Test
@@ -545,7 +545,7 @@ class CampusMelodyIntegrationTest {
                     .andExpect(header().string("Cache-Control", "no-cache, must-revalidate"))
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             assertThat(html).contains("校园服务", "Campus Services",
-                            "<footer class=\"site-footer\">", "1.3.6")
+                            "<footer class=\"site-footer\">", "1.3.6.1225V2")
                     .doesNotContain("ICP备");
 
             if (path.equals("/admin.html")) {
@@ -578,11 +578,11 @@ class CampusMelodyIntegrationTest {
         assertThat(home).contains("Your campus.", "Made simple.", "CAMPUS SERVICES", "Share ideas, build community!", "分享想法，共建社区！",
                         "id=\"forum-view\"", "id=\"post-form\"", "id=\"melody-view\"", "id=\"updates-dialog\"", "id=\"update-toast\"", "版本更新",
                         "id=\"forum-moderation-link\"", "id=\"moderation-dialog\"", "id=\"moderation-list\"",
-                        "你的投稿已通过，静候佳音", "1.3.6")
+                        "你的投稿已通过，静候佳音", "1.3.6.1225V2")
                 .doesNotContain("Your song.", "Your story.", "Share a melody.", "ICP备");
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.siteVersion").value("1.3.6"));
+                .andExpect(jsonPath("$.data.siteVersion").value("1.3.6.1225V2"));
     }
 
     @Test
@@ -1521,7 +1521,7 @@ class CampusMelodyIntegrationTest {
                             .header("X-CSRF-Token", admin.csrf)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
-                                {"version":"test-chinese-only-logs","releaseDate":"2026-12-24",
+                                {"version":"test-chinese-only-logs","releaseDate":"2099-01-01",
                                 "items":[{"titleEn":"Fixed known issues","descriptionEn":"Fixed known issues.",
                                 "titleZh":"修复了已知问题","descriptionZh":"修复了已知问题"}],
                                 "technicalItems":[{"titleEn":null,"descriptionEn":null,
