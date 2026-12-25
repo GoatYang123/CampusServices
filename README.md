@@ -270,3 +270,5 @@ Windows 运行 `run.bat`；macOS / Linux 执行 `chmod +x run.sh && ./run.sh`。
 ## 10. 参考与致谢
 
 本项目的网易云音乐相关功能参考并使用了 [NeteaseCloudMusicApi](https://github.com/laoshuikaixue/NeteaseCloudMusicApi)，用于对接音乐搜索、播放、歌词及账号授权等接口。感谢该项目作者及贡献者。
+
+本项目的部分设计与方法应用仅参考了 [VoiceHub](https://github.com/laoshuikaixue/VoiceHub)（[GPL-3.0 许可证](https://github.com/laoshuikaixue/VoiceHub?tab=GPL-3.0-1-ov-file)），未直接复制、集成或使用其源代码。感谢该项目作者及贡献者。
