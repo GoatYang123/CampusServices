@@ -263,7 +263,7 @@ class CampusMelodyIntegrationTest {
         MvcResult adminResult = mvc.perform(post("/api/auth/admin/login").session(student.session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
-                                "username", "admin", "password", "test-password"))))
+                                "username", "admin"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value("admin"))
                 .andReturn();
@@ -292,7 +292,7 @@ class CampusMelodyIntegrationTest {
         mvc.perform(post("/api/auth/admin/login").session(shared)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
-                                "username", "admin", "password", "test-password"))))
+                                "username", "admin"))))
                 .andExpect(status().isOk());
         mvc.perform(post("/api/auth/logout").session(shared)
                         .header("X-CSRF-Token", shared.getAttribute("CSRF_TOKEN").toString()))
@@ -306,13 +306,13 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
-    void onlyConfiguredSuperAdminCanChangeSkinWhileAllAdminsReceiveCurrentTheme() throws Exception {
-        Login ordinary = adminLogin();
-        mvc.perform(get("/api/auth/admin/session").session(ordinary.session))
+    void allConfiguredAdminsCanChangeSkinAndReceiveCurrentTheme() throws Exception {
+        Login first = adminLogin();
+        mvc.perform(get("/api/auth/admin/session").session(first.session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value("admin"))
-                .andExpect(jsonPath("$.data.superAdmin").value(false));
-        mvc.perform(get("/api/admin/settings").session(ordinary.session))
+                .andExpect(jsonPath("$.data.superAdmin").value(true));
+        mvc.perform(get("/api/admin/settings").session(first.session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.siteSkin").value("LIGHT"));
 
@@ -322,34 +322,24 @@ class CampusMelodyIntegrationTest {
                 "registrationOpen", true, "requestsOpen", true, "votesOpen", true);
         var skinChange = new java.util.LinkedHashMap<String, Object>(requiredSettings);
         skinChange.put("siteSkin", "DARK");
-        mvc.perform(patch("/api/admin/settings").session(ordinary.session)
-                        .header("X-CSRF-Token", ordinary.csrf)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(skinChange)))
-                .andExpect(status().isForbidden());
-        mvc.perform(get("/api/settings/public"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.siteSkin").value("LIGHT"));
-
-        // 未修改皮肤的普通设置保存仍可继续，并保留当前主题。
-        mvc.perform(patch("/api/admin/settings").session(ordinary.session)
-                        .header("X-CSRF-Token", ordinary.csrf)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(requiredSettings)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.siteSkin").value("LIGHT"));
-
-        Login superAdmin = adminLogin("test-super-admin", "test-super-password");
-        mvc.perform(get("/api/auth/admin/session").session(superAdmin.session))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.superAdmin").value(true));
-        mvc.perform(patch("/api/admin/settings").session(superAdmin.session)
-                        .header("X-CSRF-Token", superAdmin.csrf)
+        mvc.perform(patch("/api/admin/settings").session(first.session)
+                        .header("X-CSRF-Token", first.csrf)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(skinChange)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.siteSkin").value("DARK"));
         mvc.perform(get("/api/settings/public"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.siteSkin").value("DARK"));
+
+        Login second = adminLogin("test-second-admin");
+        mvc.perform(get("/api/auth/admin/session").session(second.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.superAdmin").value(true));
+        mvc.perform(patch("/api/admin/settings").session(second.session)
+                        .header("X-CSRF-Token", second.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requiredSettings)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.siteSkin").value("DARK"));
     }
@@ -446,13 +436,14 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
-    void productionConfigurationRequiresPrivatePasswords() throws Exception {
+    void productionConfigurationDoesNotRequireAdminPasswords() throws Exception {
         String configuration = Files.readString(Path.of("src/main/resources/application.yml"), StandardCharsets.UTF_8);
-        assertThat(configuration).contains("admin-password: ${CAMPUS_ADMIN_PASSWORD:}",
+        assertThat(configuration).contains("admin-names: ${CAMPUS_ADMIN_NAMES:}",
                 "password: ${CAMPUS_TEACHER_PASSWORD:}")
-                .doesNotContain("admin-password: ${CAMPUS_ADMIN_PASSWORD:admin123}");
+                .doesNotContain("CAMPUS_ADMIN_PASSWORD", "CAMPUS_ADMIN_ADDITIONAL_PASSWORD", "CAMPUS_SUPER_ADMIN_USERNAME");
         String preview = Files.readString(Path.of("scripts/dev.mjs"), StandardCharsets.UTF_8);
-        assertThat(preview).contains("仅本地预览", "local-teacher-password");
+        assertThat(preview).contains("仅本地预览", "local-teacher-password")
+                .doesNotContain("CAMPUS_ADMIN_PASSWORD", "CAMPUS_SUPER_ADMIN_USERNAME");
     }
 
     @Test
@@ -1304,7 +1295,7 @@ class CampusMelodyIntegrationTest {
                         .header("X-CSRF-Token", student.csrf))
                 .andExpect(status().isOk());
 
-        Login superAdmin = adminLogin("test-super-admin", "test-super-password");
+        Login superAdmin = adminLogin("test-second-admin");
         mvc.perform(patch("/api/admin/settings").session(superAdmin.session)
                         .header("X-CSRF-Token", superAdmin.csrf)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -1568,14 +1559,14 @@ class CampusMelodyIntegrationTest {
     }
 
     private Login adminLogin() throws Exception {
-        return adminLogin("admin", "test-password");
+        return adminLogin("admin");
     }
 
-    private Login adminLogin(String username, String password) throws Exception {
+    private Login adminLogin(String username) throws Exception {
         MvcResult result = mvc.perform(post("/api/auth/admin/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
-                                "username", username, "password", password))))
+                                "username", username))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value("admin"))
                 .andReturn();

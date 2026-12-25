@@ -48,7 +48,7 @@ function showAdminLogin(message = "") {
 async function showAdminApp(session) {
     adminState.name = session.name;
     adminState.superAdmin = session.superAdmin === true;
-    // 皮肤配置入口只向超级管理员展示，普通管理员继续使用原后台功能。
+    // 所有白名单管理员均可使用皮肤配置。
     $(".skin-settings-card")?.classList.toggle("hidden", !adminState.superAdmin);
     $("#admin-login-view").classList.add("hidden");
     $("#admin-app-view").classList.remove("hidden");
@@ -474,7 +474,7 @@ function populateSloganInputs(settings) {
 async function loadSettings() {
     try {
         const settings = await api("/api/admin/settings");
-        // 所有管理员界面跟随当前网站皮肤，但配置权限仍只属超级管理员。
+        // 所有管理员界面跟随当前网站皮肤，所有白名单管理员均可修改。
         window.CampusSkin?.apply(settings.siteSkin || "LIGHT");
         $("#setting-site-name").value = settings.siteName;
         $("#setting-site-description").value = settings.siteDescription;
@@ -648,7 +648,7 @@ $("#admin-login-form").addEventListener("submit", async (event) => {
     try {
         const session = await api("/api/auth/admin/login", {
             method: "POST",
-            body: JSON.stringify({ username: $("#admin-username").value.trim(), password: $("#admin-password").value })
+            body: JSON.stringify({ username: $("#admin-username").value.trim() })
         });
         adminState.csrf = session.csrfToken;
         $("#admin-login-form").reset();

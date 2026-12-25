@@ -8,22 +8,14 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class DeploymentPrivileges {
-    private final String superAdminUsername;
     private final Set<String> forumPinOperators;
     private final Set<String> volunteerMaintainers;
 
     public DeploymentPrivileges(
-        @Value("${campus.super-admin-username:}") String superAdminUsername,
         @Value("${campus.forum-pin-operators:}") String forumPinOperators,
         @Value("${campus.volunteer-maintainers:}") String volunteerMaintainers) {
-        this.superAdminUsername = superAdminUsername == null ? "" : superAdminUsername.strip();
         this.forumPinOperators = parseNames(forumPinOperators);
         this.volunteerMaintainers = parseNames(volunteerMaintainers);
-    }
-
-    public boolean isSuperAdmin(String candidate) {
-        return !this.superAdminUsername.isBlank() && candidate != null
-            && this.superAdminUsername.equalsIgnoreCase(candidate.strip());
     }
 
     public boolean canPinForum(String candidate) {

@@ -42,8 +42,8 @@
 - 论坛审核员管理待审帖子。
 - 网站名称、公告、规则及开放开关设置。
 - 论坛、点歌台、志愿服务和 GPA 的主标题与副标题均可在后台独立修改，主站内嵌 GPA 与独立 gpa.html 同步显示；论坛默认标语为 Share ideas, build community! / 分享想法，共建社区！
-- 超级管理员可在后台切换默认浅色、黑夜、圣诞、春节和春分皮肤，配有五张可点击的预览卡和当前皮肤下拉框；每套皮肤含完整配色与全屏 Canvas 动态背景：黑夜为星月、星云与流星，圣诞为极光、飘雪、松林与暖光，春节为烟花、福字灯笼、孔明灯与金尘，春分为柳岸、石桥、流水、花瓣与燕子；LIGHT 保留原 WebGL 极光。背景在 prefers-reduced-motion 下停在静态构图，主站与独立 GPA 页同步；三套夜色皮肤采用 background < well < surface 的三层表面，并以更清晰的边框、强调色和正文层级提升可读性（正文/表面 ≥10:1、弱文字/表面 ≥7:1、边框/表面 ≥2.3:1）v3 起非 LIGHT 皮肤的主要表面（hero、报价卡、卡片、统计卡、内容切换条、歌曲条、次按钮等）叠加液态玻璃：半透明 tint、22px backdrop-filter、1px 高光描边、内顶高光与柔和 sheen，深底 hero 与引用卡用 ink 系玻璃保住浅字对比；v4 将同款玻璃扩展到 LIGHT 和全站：所有 dialog、登录入口、管理员登录页与后台（管理页同步应用当前 siteSkin）、header 登录按钮/用户胶囊、音乐条等，LIGHT 用白边与 86% ink 玻璃。设计提示词见 `docs/skin-background-prompts.md`。
-- **超级管理员**：仅私密环境配置的超级管理员可见并使用皮肤配置入口；其他管理员保持普通后台能力，服务端会拦截其皮肤变更请求。后台登录页与控制台同步应用当前网站皮肤。
+- 所有管理员均可在后台切换默认浅色、黑夜、圣诞、春节和春分皮肤，配有五张可点击的预览卡和当前皮肤下拉框；每套皮肤含完整配色与全屏 Canvas 动态背景：黑夜为星月、星云与流星，圣诞为极光、飘雪、松林与暖光，春节为烟花、福字灯笼、孔明灯与金尘，春分为柳岸、石桥、流水、花瓣与燕子；LIGHT 保留原 WebGL 极光。背景在 prefers-reduced-motion 下停在静态构图，主站与独立 GPA 页同步；三套夜色皮肤采用 background < well < surface 的三层表面，并以更清晰的边框、强调色和正文层级提升可读性（正文/表面 ≥10:1、弱文字/表面 ≥7:1、边框/表面 ≥2.3:1）v3 起非 LIGHT 皮肤的主要表面（hero、报价卡、卡片、统计卡、内容切换条、歌曲条、次按钮等）叠加液态玻璃：半透明 tint、22px backdrop-filter、1px 高光描边、内顶高光与柔和 sheen，深底 hero 与引用卡用 ink 系玻璃保住浅字对比；v4 将同款玻璃扩展到 LIGHT 和全站：所有 dialog、登录入口、管理员登录页与后台（管理页同步应用当前 siteSkin）、header 登录按钮/用户胶囊、音乐条等，LIGHT 用白边与 86% ink 玻璃。设计提示词见 `docs/skin-background-prompts.md`。
+- **管理员权限**：仅 `CAMPUS_ADMIN_NAMES` 中配置的姓名可登录，无需管理员密码；所有白名单管理员均可使用皮肤配置。后台登录页与控制台同步应用当前网站皮肤。
 - 操作日志与完整版本更新记录管理。
 - `example.com` 作为正式版域名，测试期间首页仅显示“测试未结束，结束后主站将会出现在这里”，并同步当前网站皮肤与动态背景。
 
@@ -127,7 +127,7 @@ chmod +x mvnw
 - 管理后台：`http://localhost:7100/admin.html`
 - GPA 独立页面：`http://localhost:7100/gpa.html`
 
-本地预览命令 `npm run dev` 会提供仅用于本机体验的管理员 `admin / admin123` 和教师密码 `local-teacher-password`。直接运行 JAR 时不再提供默认密码，必须显式设置 `CAMPUS_ADMIN_PASSWORD` 与 `CAMPUS_TEACHER_PASSWORD`；**部署前必须使用独立的私密值**。
+本地预览命令 `npm run dev` 会提供仅用于本机体验的管理员姓名 `admin` 和教师密码 `local-teacher-password`，管理员无需密码。直接运行 JAR 时必须显式设置 `CAMPUS_ADMIN_NAMES` 与 `CAMPUS_TEACHER_PASSWORD`；**部署前必须使用独立的管理员白名单和私密教师密码**。
 
 ### 可选预览命令
 
@@ -190,11 +190,7 @@ java -jar target/campus-melody.jar
 | `CAMPUS_STUDENTS_FILE` | 学生名单路径，默认 `./students.txt` |
 | `CAMPUS_DATA_DIR` | H2 与媒体数据目录，默认 `./data` |
 | `CAMPUS_HASH_SECRET` | 学生哈希密钥，至少 32 字符 |
-| `CAMPUS_ADMIN_USERNAME` | 管理员账号 |
-| `CAMPUS_ADMIN_PASSWORD` | 管理员密码，生产必填，无默认值 |
-| `CAMPUS_ADMIN_ADDITIONAL_USERNAME` | 可选第二管理员账号，仅通过服务器私密环境配置 |
-| `CAMPUS_ADMIN_ADDITIONAL_PASSWORD` | 可选第二管理员密码，仅通过服务器私密环境配置 |
-| `CAMPUS_SUPER_ADMIN_USERNAME` | 超级管理员账号，仅通过服务器私密环境配置，未配置时不授予超级管理员权限 |
+| `CAMPUS_ADMIN_NAMES` | 管理员姓名白名单，逗号分隔，生产必填，无默认值；管理员无需密码 |
 | `CAMPUS_FORUM_PIN_OPERATORS` | 可置顶或取消置顶帖子的维护人员，逗号分隔，仅通过服务器私密环境配置 |
 | `CAMPUS_VOLUNTEER_MAINTAINERS` | 可维护全部志愿项目的人员，逗号分隔，仅通过服务器私密环境配置 |
 | `CAMPUS_TEACHER_PASSWORD` | 教师统一登录密码，生产必填，无默认值，通过私密环境配置 |
@@ -210,7 +206,7 @@ java -jar target/campus-melody.jar
 | `CAMPUS_MEDIA_FFMPEG_PATH` | FFmpeg 路径，默认 `ffmpeg` |
 | `CAMPUS_MEDIA_FFPROBE_PATH` | FFprobe 路径，默认 `ffprobe` |
 
-- 未配置 Turnstile 时，相关组件自动隐藏；未配置 DeepSeek 时，新文本帖子直接转人工审核，不会直接公开。管理员或教师密码为空时服务拒绝启动，生产配置不包含默认密码。
+- 未配置 Turnstile 时，相关组件自动隐藏；未配置 DeepSeek 时，新文本帖子直接转人工审核，不会直接公开。管理员白名单或教师密码为空时服务拒绝启动，生产配置不包含默认教师密码。
 
 ## 6. 部署
 
@@ -235,7 +231,7 @@ curl -fsS http://127.0.0.1:7100/api/updates/latest
 
 - 学生姓名使用带服务端密钥的 HMAC-SHA-256，避免直接枚举常见姓名。
 - 生日与个性签名仅本人读取和修改，年龄由服务端按 `Asia/Shanghai` 计算。
-- Turnstile Secret key、DeepSeek API key、管理员密码、哈希密钥不得提交。
+- Turnstile Secret key、DeepSeek API key、教师密码、哈希密钥不得提交。
 - 不提交 `students.txt`、`data/`、上传媒体、日志、临时环境文件或部署密钥。
 - 持久登录令牌只保存 SHA-256 哈希，生产 Cookie 使用 Secure、HttpOnly 与 SameSite=Lax。
 - 帖子删除为可审计的软删除；学生删除会清理注册、权限、登录令牌和个人资料。

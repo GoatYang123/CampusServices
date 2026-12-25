@@ -1,18 +1,8 @@
-/*
- * Decompiled with CFR 0.152.
- *
- * Could not load the following classes:
- *  jakarta.servlet.http.HttpSession
- *  org.springframework.http.HttpStatus
- */
 package campus.melody.web;
 
-import campus.melody.service.DeploymentPrivileges;
-import campus.melody.web.BusinessException;
 import jakarta.servlet.http.HttpSession;
 import java.security.SecureRandom;
 import java.util.Base64;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
@@ -23,14 +13,8 @@ public final class AuthSupport {
     public static final String ADMIN_NAME = "ADMIN_NAME";
     public static final String CSRF_TOKEN = "CSRF_TOKEN";
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static DeploymentPrivileges deploymentPrivileges;
 
     public AuthSupport() {
-    }
-
-    @Autowired
-    public void setDeploymentPrivileges(DeploymentPrivileges privileges) {
-        AuthSupport.deploymentPrivileges = privileges;
     }
 
     public static StudentIdentity requireStudent(HttpSession session) {
@@ -56,18 +40,13 @@ public final class AuthSupport {
         return admin;
     }
 
-    // 超级管理员由服务器私密环境配置，其他管理员保留普通后台能力。
+    // 所有白名单管理员拥有相同权限，包括网站皮肤配置。
     public static boolean isSuperAdmin(HttpSession session) {
-        String admin = (String)session.getAttribute(ADMIN_NAME);
-        return admin != null && deploymentPrivileges != null && deploymentPrivileges.isSuperAdmin(admin);
+        return session.getAttribute(ADMIN_NAME) != null;
     }
 
     public static String requireSuperAdmin(HttpSession session) {
-        String admin = requireAdmin(session);
-        if (!isSuperAdmin(session)) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, "仅指定超级管理员可以修改网站皮肤");
-        }
-        return admin;
+        return requireAdmin(session);
     }
 
     public static String newCsrfToken() {
