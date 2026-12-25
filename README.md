@@ -266,3 +266,7 @@ curl -fsS http://127.0.0.1:7100/api/updates/latest
 Windows 运行 `run.bat`；macOS / Linux 执行 `chmod +x run.sh && ./run.sh`。仅要求 JDK 17+。名单、教师密码和记录均留在本机，详见 `local-java/README.md`。
 
 它与服务端 Web 版独立，不包含网页动画、播放器、GPA、媒体上传或多人会话，不用于生产多人部署。
+
+## 10. 参考与致谢
+
+本项目的网易云音乐相关功能参考并使用了 [NeteaseCloudMusicApi](https://github.com/laoshuikaixue/NeteaseCloudMusicApi)，用于对接音乐搜索、播放、歌词及账号授权等接口。感谢该项目作者及贡献者。
