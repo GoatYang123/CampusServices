@@ -109,17 +109,13 @@
     }
 
     setupBulk({
-        key: "songs", zh: "歌曲", tbody: "#admin-song-list", anchor: ".admin-toolbar",
-        dataset: "songId", payload: "ids", endpoint: "/api/admin/songs/bulk",
-        actions: [["APPROVE", "Approve / 批量通过"], ["REJECT", "Reject / 批量拒绝"], ["DELETE", "Delete / 批量删除"]],
-        reload: ["loadSongs", "loadSummary"]
-    });
-    setupBulk({
         key: "students", zh: "学生", tbody: "#admin-student-list", anchor: ".roster-toolbar",
         dataset: "studentName", payload: "names", endpoint: "/api/admin/students/bulk",
         actions: [
             ["FORUM_GRANT", "Grant forum moderator / 授予论坛审核权限"],
             ["FORUM_REVOKE", "Revoke forum moderator / 收回论坛审核权限"],
+            ["SONG_GRANT", "Grant song reviewer / 授予点歌审核权限"],
+            ["SONG_REVOKE", "Revoke song reviewer / 收回点歌审核权限"],
             ["VIDEO_GRANT", "Allow video upload / 授予视频发布权限"],
             ["VIDEO_REVOKE", "Revoke video upload / 收回视频发布权限"],
             ["DELETE", "Delete students / 批量删除学生"]

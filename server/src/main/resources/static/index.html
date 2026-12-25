@@ -13,7 +13,7 @@
     <script src="/gpa.js?v=1.3.6&amp;r=20261223-slogans-gpa" defer></script>
     <script src="/motion.js?v=1.3.6&amp;r=20261223-slogans" defer></script>
     <script src="/navigation.js?v=1.3.6&amp;r=20261223-mobile-nav" defer></script>
-    <script src="/app.js?v=1.3.6&amp;r=20261223-skins" defer></script>
+    <script src="/app.js?v=1.3.6&amp;r=20261225-song-moderation" defer></script>
     <script src="/skin.js?v=1.3.6&amp;r=20261223-skins" defer></script>
     <script src="/background.js?v=1.3.6" defer></script>
 </head>
@@ -285,6 +285,7 @@
                         <h3>Before you submit <span class="section-zh">点歌小贴士</span></h3>
                         <ul><li><span>01</span><div>Check the song and artist names.<small>确认歌曲与歌手名称准确。</small></div></li><li><span>02</span><div>Keep messages campus-friendly.<small>留言健康文明，适合公开广播。</small></div></li><li><span>03</span><div>Wait for administrator approval.<small>审核通过后才会公开显示。</small></div></li></ul>
                     </div>
+                    <button id="song-moderation-link" class="secondary-button forum-moderation-link hidden" type="button">Review songs <span class="button-zh">点歌审核员入口</span><span aria-hidden="true">→</span></button>
                 </aside>
             </div>
         </section>
@@ -580,6 +581,54 @@
         <button id="refresh-moderation" class="secondary-button" type="button">Refresh <span class="button-zh">刷新</span></button>
     </div>
     <div id="moderation-list" class="moderation-list" aria-live="polite"></div>
+</dialog>
+<dialog id="song-moderation-dialog" class="rules-dialog song-moderation-dialog" aria-labelledby="song-moderation-title">
+    <button id="close-song-moderation" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
+    <p class="eyebrow">SONG MODERATION · 点歌审核</p>
+    <h2 id="song-moderation-title">Review and manage songs.</h2>
+    <p class="section-zh">审核点歌、管理播放状态与歌曲记录</p>
+    <div class="moderation-summary">
+        <strong>Authorized reviewers only <span class="label-zh">仅点歌审核员可见</span></strong>
+        <button id="refresh-song-moderation" class="secondary-button" type="button">Refresh <span class="button-zh">刷新</span></button>
+    </div>
+    <div class="admin-toolbar">
+        <div class="filter-group">
+            <select id="song-moderation-filter" aria-label="Song filter / 歌曲筛选">
+                <option value="review">Awaiting review / 待审核</option>
+                <option value="pending">Up Next / 待播放</option>
+                <option value="played">Played / 已播放</option>
+                <option value="rejected">Rejected / 已拒绝</option>
+                <option value="all">All requests / 全部歌曲</option>
+            </select>
+            <input id="song-moderation-search" type="search" maxlength="80" placeholder="Search songs, artists, students / 搜索歌曲、歌手或学生" aria-label="Search songs, artists, students / 搜索歌曲、歌手或学生">
+        </div>
+        <button id="song-moderation-search-button" class="secondary-button" type="button">Search <span class="button-zh">查询</span></button>
+    </div>
+    <div class="bulk-toolbar">
+        <strong id="song-moderation-selected-count">0 selected / 已选 0 项</strong>
+        <select id="song-moderation-bulk-action" aria-label="Bulk action / 歌曲批量操作">
+            <option value="APPROVE">Approve / 批量通过</option>
+            <option value="REJECT">Reject / 批量拒绝</option>
+            <option value="DELETE">Delete / 批量删除</option>
+        </select>
+        <button id="song-moderation-bulk-apply" class="secondary-button" type="button" disabled>Apply / 歌曲批量执行</button>
+        <span class="bulk-toolbar-hint">Select rows to act at once / 勾选后统一操作</span>
+    </div>
+    <div class="table-wrap">
+        <table class="song-table song-moderation-table">
+            <thead><tr>
+                <th class="bulk-select-col"><input id="song-moderation-select-all" class="bulk-checkbox" type="checkbox" aria-label="Select all songs / 全选歌曲"></th>
+                <th>Song <span class="label-zh">歌曲</span></th>
+                <th>Student <span class="label-zh">点歌学生</span></th>
+                <th>Message <span class="label-zh">留言</span></th>
+                <th>Votes <span class="label-zh">票数</span></th>
+                <th>Status <span class="label-zh">状态</span></th>
+                <th>Submitted <span class="label-zh">提交时间</span></th>
+                <th>Actions <span class="label-zh">操作</span></th>
+            </tr></thead>
+            <tbody id="song-moderation-list"></tbody>
+        </table>
+    </div>
 </dialog>
 <dialog id="image-viewer-dialog" class="image-viewer-dialog" aria-labelledby="image-viewer-title">
     <button id="close-image-viewer" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>

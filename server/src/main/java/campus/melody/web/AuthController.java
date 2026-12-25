@@ -195,6 +195,7 @@ public class AuthController {
         // 客户端据此区分“等待审核”和“审核已通过”，不暴露其他学生的投稿。
         linkedHashMap.put("submissionReviewStatus", string2 == null ? null : this.songs.submissionReviewStatus(string2));
         linkedHashMap.put("forumModerator", teacher != null || (string2 != null && this.moderators.isModerator(string2)));
+        linkedHashMap.put("songModerator", teacher != null || (string2 != null && this.moderators.isSongModerator(string2)));
         linkedHashMap.put("videoUploader", teacher != null || (string2 != null && this.moderators.isVideoUploader(string2)));
         linkedHashMap.put("canVolunteer", this.volunteers.canOperate(httpSession));
         linkedHashMap.put("avatarUrl", string2 == null ? null : this.media.avatarUrl(string2));

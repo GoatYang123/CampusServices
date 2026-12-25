@@ -86,6 +86,7 @@ class CampusMelodyIntegrationTest {
         when(forumAiModerator.moderate(anyString())).thenReturn(new ForumAiModerator.Decision(
                 ForumAiModerator.DecisionType.APPROVE, "Safe test content / 测试内容安全", 0.99, "deepseek-flash"));
         jdbc.update("DELETE FROM forum_moderators");
+        jdbc.update("DELETE FROM song_moderators");
         jdbc.update("DELETE FROM forum_comments");
         jdbc.update("DELETE FROM forum_post_likes");
         jdbc.update("DELETE FROM forum_posts");
@@ -354,6 +355,97 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
+    void songModerationPermissionsAndWorkflowWork() throws Exception {
+        Login student = login("张三");
+        mvc.perform(get("/api/auth/session").session(student.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.songModerator").value(false));
+        mvc.perform(get("/api/song-moderation/songs").session(student.session))
+                .andExpect(status().isForbidden());
+
+        Login admin = adminLogin();
+        mvc.perform(patch("/api/admin/students/song-moderator").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "张三", "enabled", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.songModerator").value(true));
+        mvc.perform(get("/api/auth/session").session(student.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.songModerator").value(true));
+
+        submit(student, "独立审核歌曲", "审核歌手");
+        MvcResult pending = mvc.perform(get("/api/song-moderation/songs").session(student.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].songName").value("独立审核歌曲"))
+                .andReturn();
+        long id = objectMapper.readTree(pending.getResponse().getContentAsString()).path("data").path(0).path("id").asLong();
+        mvc.perform(patch("/api/song-moderation/songs/{id}/review", id).session(student.session)
+                        .header("X-CSRF-Token", student.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"APPROVED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewStatus").value("APPROVED"));
+        mvc.perform(get("/api/songs").param("filter", "pending"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].songName").value("独立审核歌曲"));
+        mvc.perform(patch("/api/song-moderation/songs/{id}/played", id).session(student.session)
+                        .header("X-CSRF-Token", student.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"played\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.played").value(true));
+        mvc.perform(get("/api/songs").param("filter", "played"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].songName").value("独立审核歌曲"));
+
+        // 批量通过与删除复用同一独立权限，并保持人数上限与 CSRF 校验。
+        mvc.perform(patch("/api/admin/students/song-moderator").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "李四", "enabled", true))))
+                .andExpect(status().isOk());
+        Login second = login("李四");
+        submit(second, "批量审核歌曲", "批量歌手");
+        long secondId = jdbc.queryForObject("SELECT MAX(id) FROM song_requests", Long.class);
+        mvc.perform(post("/api/song-moderation/songs/bulk").session(second.session)
+                        .header("X-CSRF-Token", second.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("action", "APPROVE", "ids", java.util.List.of(secondId)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.updated").value(1));
+        mvc.perform(post("/api/song-moderation/songs/bulk").session(second.session)
+                        .header("X-CSRF-Token", second.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("action", "DELETE", "ids", java.util.List.of(secondId)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.updated").value(1));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM song_requests WHERE id = ?", Integer.class, secondId)).isZero();
+
+        mvc.perform(patch("/api/admin/students/song-moderator").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "张三", "enabled", false))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.songModerator").value(false));
+        mvc.perform(get("/api/song-moderation/songs").session(student.session))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(multipart("/api/admin/teachers/import").file(new MockMultipartFile("file", "teachers.txt", "text/plain",
+                        "王老师".getBytes(StandardCharsets.UTF_8))).session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf))
+                .andExpect(status().isOk());
+        MvcResult teacher = mvc.perform(post("/api/auth/teacher/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "王老师", "password", "test-teacher-password"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.songModerator").value(true))
+                .andReturn();
+        mvc.perform(get("/api/song-moderation/songs").session((MockHttpSession) teacher.getRequest().getSession(false)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void productionConfigurationRequiresPrivatePasswords() throws Exception {
         String configuration = Files.readString(Path.of("src/main/resources/application.yml"), StandardCharsets.UTF_8);
         assertThat(configuration).contains("admin-password: ${CAMPUS_ADMIN_PASSWORD:}",
@@ -374,6 +466,7 @@ class CampusMelodyIntegrationTest {
                         "id=\"profile-birth-date\"", "id=\"profile-signature\"",
                         "id=\"volunteer-publisher-layout\"", "id=\"volunteer-teacher-tips\"",
                         "id=\"volunteer-student-guide\"", "id=\"volunteer-student-login\"",
+                        "id=\"song-moderation-dialog\"", "id=\"song-moderation-link\"",
                         "auth-switch-indicator segmented-indicator", "class=\"segmented-indicator\"",
                         "top-nav-indicator")
                         .doesNotContain("id=\"volunteer-guest-prompt\"");
@@ -390,9 +483,14 @@ class CampusMelodyIntegrationTest {
                         "setting-forum-title", "setting-melody-subtitle", "setting-volunteer-title", "setting-gpa-subtitle",
                         "setting-site-skin", "class=\"skin-settings-card hidden\"", "data-skin-choice=\"DARK\"", "skin-choice-swatch-dark",
                         "skin.js?v=1.3.6", "data-skin=\"LIGHT\"",
-                        "DARK", "CHRISTMAS", "SPRING_FESTIVAL", "SPRING_EQUINOX");
+                        "DARK", "CHRISTMAS", "SPRING_FESTIVAL", "SPRING_EQUINOX")
+                        .doesNotContain("id=\"admin-panel-songs\"");
             }
         }
+        String official = mvc.perform(get("/official.html")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(official).contains("测试未结束，结束后主站将会出现在这里", "official-welcome", "skin.js", "siteSkin")
+                .doesNotContain("admin.html", "id=\"header-login-button\"");
         String css = mvc.perform(get("/styles.css")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(css).contains("motion-ripple", "motion-view-enter", "prefers-reduced-motion",
@@ -409,7 +507,7 @@ class CampusMelodyIntegrationTest {
                 "requestAnimationFrame", "prefers-reduced-motion", "skin-canvas");
         String adminScript = mvc.perform(get("/admin.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(adminScript).contains("session.superAdmin", "CampusSkin?.apply", "skin-settings-card", "/api/settings/public");
+        assertThat(adminScript).contains("session.superAdmin", "CampusSkin?.apply", "skin-settings-card", "/api/settings/public", "song-moderator");
         String gpaScript = mvc.perform(get("/gpa.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(gpaScript).contains("initializeAssessmentDrag", "pointerdown", "ArrowUp", "markDirty",
@@ -424,7 +522,8 @@ class CampusMelodyIntegrationTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(app).contains("$(\"#teacher-tab\").addEventListener(\"click\", () => switchAuthPanel(\"teacher\"))",
                 "forum-pin-action", "yangding", "jaychen", "moveAuthIndicator",
-                "Build Pride, Be Pride!", "applyServiceSlogans", "window.CampusGpa?.applySlogans");
+                "Build Pride, Be Pride!", "applyServiceSlogans", "window.CampusGpa?.applySlogans",
+                "/api/song-moderation/songs", "songModerator", "updateSongModeratorAccess");
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.version").value("1.3.6"))

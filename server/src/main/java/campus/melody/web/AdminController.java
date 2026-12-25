@@ -194,6 +194,14 @@ public class AdminController {
         return ApiResponse.ok(studentForumAccess);
     }
 
+    @PatchMapping(value={"/students/song-moderator"})
+    public Map<String, Object> setSongModerator(@Valid @RequestBody ModeratorRequest moderatorRequest, HttpSession httpSession) {
+        String string = AuthSupport.requireAdmin(httpSession);
+        ForumModeratorService.StudentForumAccess studentForumAccess = this.moderators.setSongModerator(moderatorRequest.name(), moderatorRequest.enabled(), string);
+        this.logs.add(string, moderatorRequest.enabled() != false ? "授予点歌审核员权限" : "收回点歌审核员权限", studentForumAccess.name());
+        return ApiResponse.ok(studentForumAccess);
+    }
+
     @PatchMapping(value={"/students/video-uploader"})
     public Map<String, Object> setVideoUploader(@Valid @RequestBody VideoUploaderRequest videoUploaderRequest, HttpSession httpSession) {
         String string = AuthSupport.requireAdmin(httpSession);
@@ -233,7 +241,7 @@ public class AdminController {
     public Map<String, Object> bulkStudents(@RequestBody BulkStudentsRequest request, HttpSession session) {
         String admin = AuthSupport.requireAdmin(session);
         String action = request.action() == null ? "" : request.action().strip().toUpperCase(Locale.ROOT);
-        if (!List.of("FORUM_GRANT", "FORUM_REVOKE", "VIDEO_GRANT", "VIDEO_REVOKE", "DELETE").contains(action)) {
+        if (!List.of("FORUM_GRANT", "FORUM_REVOKE", "SONG_GRANT", "SONG_REVOKE", "VIDEO_GRANT", "VIDEO_REVOKE", "DELETE").contains(action)) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Unsupported bulk student action / 不支持的学生批量操作");
         }
         if (request.names() == null || request.names().isEmpty() || request.names().size() > 200) {
@@ -255,6 +263,8 @@ public class AdminController {
             switch (action) {
                 case "FORUM_GRANT" -> moderators.setModerator(name, true, admin);
                 case "FORUM_REVOKE" -> moderators.setModerator(name, false, admin);
+                case "SONG_GRANT" -> moderators.setSongModerator(name, true, admin);
+                case "SONG_REVOKE" -> moderators.setSongModerator(name, false, admin);
                 case "VIDEO_GRANT" -> moderators.setVideoUploader(name, true, admin);
                 case "VIDEO_REVOKE" -> moderators.setVideoUploader(name, false, admin);
                 default -> {

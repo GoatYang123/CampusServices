@@ -1,6 +1,6 @@
 "use strict";
 
-const adminState = { csrf: "", panel: "songs", students: [], name: null, superAdmin: false };
+const adminState = { csrf: "", panel: "students", students: [], name: null, superAdmin: false };
 let adminSessionMonitor = null;
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -53,7 +53,7 @@ async function showAdminApp(session) {
     $("#admin-login-view").classList.add("hidden");
     $("#admin-app-view").classList.remove("hidden");
     CampusMotion.segmented($(".admin-tabs"), $(".admin-tabs .tab.active"), false);
-    await Promise.all([loadSummary(), loadSongs(), loadSettings(), loadStudents(), loadTeacherList()]);
+    await Promise.all([loadSummary(), loadSettings(), loadStudents(), loadTeacherList()]);
     startAdminSessionMonitor();
 }
 
@@ -239,7 +239,7 @@ function renderStudents() {
     if (!filtered.length) {
         const row = document.createElement("tr");
         const empty = cell("No matching students / 没有匹配的学生");
-        empty.colSpan = 5;
+        empty.colSpan = 6;
         empty.className = "table-empty";
         row.append(empty);
         tbody.append(row);
@@ -257,6 +257,11 @@ function renderStudents() {
             student.forumModerator ? "Student moderator" : "Student",
             student.forumModerator ? "学生审核员" : "普通学生",
             student.forumModerator
+        );
+        const songAccess = studentAccessCell(
+            student.songModerator ? "Song reviewer" : "Student",
+            student.songModerator ? "点歌审核员" : "普通学生",
+            student.songModerator
         );
         const videoAccess = studentAccessCell(
             student.videoUploader ? "Allowed" : "Not allowed",
@@ -280,6 +285,20 @@ function renderStudents() {
                     await loadStudents();
                 } catch (error) { handleError(error); } finally { button.disabled = false; }
             }, student.forumModerator ? "收回审核权限" : "授予审核权限"));
+        actionGroup.append(actionButton(
+            student.songModerator ? "Revoke song review" : "Allow song review",
+            student.songModerator ? "danger" : "approve",
+            async (button) => {
+                button.disabled = true;
+                try {
+                    await api("/api/admin/students/song-moderator", {
+                        method: "PATCH",
+                        body: JSON.stringify({ name, enabled: !student.songModerator })
+                    });
+                    toast(student.songModerator ? "Song review permission revoked / 已收回点歌审核权限" : "Song reviewer added / 已授予点歌审核员权限");
+                    await loadStudents();
+                } catch (error) { handleError(error); } finally { button.disabled = false; }
+            }, student.songModerator ? "收回点歌审核" : "授予点歌审核"));
         actionGroup.append(actionButton(
             student.videoUploader ? "Revoke video" : "Allow video",
             student.videoUploader ? "danger" : "approve",
@@ -318,7 +337,7 @@ function renderStudents() {
             } catch (error) { handleError(error); } finally { button.disabled = false; }
         }, "删除"));
         actions.append(actionGroup);
-        row.append(nameCell, access, videoAccess, actions);
+        row.append(nameCell, access, songAccess, videoAccess, actions);
         tbody.append(row);
     });
 }
@@ -693,9 +712,6 @@ $("#admin-student-upload-form").addEventListener("submit", async (event) => {
 });
 
 $("#student-search").addEventListener("input", renderStudents);
-$("#admin-search-button").addEventListener("click", loadSongs);
-$("#admin-filter").addEventListener("change", loadSongs);
-$("#admin-search").addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); loadSongs(); } });
 $("#refresh-logs").addEventListener("click", loadLogs);
 
 $$('[data-admin-panel]').forEach((tab) => tab.addEventListener("click", () => {
@@ -714,7 +730,6 @@ $$('[data-admin-panel]').forEach((tab) => tab.addEventListener("click", () => {
         loadStudents();
         loadTeacherList();
     }
-    if (adminState.panel === "songs") loadSongs();
 }));
 
 $("#settings-form").addEventListener("submit", async (event) => {

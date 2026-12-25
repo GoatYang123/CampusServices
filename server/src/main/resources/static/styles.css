@@ -395,6 +395,9 @@ body:has(.music-player:not(.hidden)) .update-toast { bottom: 120px; }
 .forum-delete-action { margin-left: auto; color: var(--primitive-red); }
 .forum-delete-action:hover:not(:disabled) { background: var(--primitive-red-soft); color: var(--primitive-red); }
 .moderation-dialog { width: min(780px, calc(100% - 32px)); }
+.song-moderation-dialog { width: min(1180px, calc(100% - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; }
+.song-moderation-dialog .bulk-toolbar { margin: 12px 0 16px; }
+.song-moderation-table { min-width: 1080px; }
 .moderation-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 24px 0 16px; }
 .moderation-summary strong { min-width: 0; font-size: 14px; }
 .moderation-summary .secondary-button { flex-shrink: 0; white-space: nowrap; }
@@ -1217,4 +1220,19 @@ body[data-skin="LIGHT"] {
     background: var(--glass-sheen), var(--glass-tint);
     border: 1px solid var(--glass-edge);
     box-shadow: var(--glass-shadow);
+}
+
+/* 正式域名预告页：只展示上线信息，复用全站背景与液态玻璃。 */
+.official-header-inner { justify-content: center; }
+.official-shell { width: min(1180px, calc(100% - 40px)); min-height: calc(100dvh - 220px); margin: 0 auto; display: grid; place-items: center; padding: 48px 0; }
+.official-welcome { width: 100%; text-align: center; }
+.official-welcome .eyebrow { color: var(--color-accent); }
+.official-welcome h1 { font-size: clamp(46px, 7vw, 84px); }
+.official-welcome .hero-zh { margin-top: 24px; font-size: clamp(18px, 2.4vw, 25px); }
+.official-domain { margin: 26px 0 0; color: var(--color-muted); font-size: 13px; letter-spacing: .14em; }
+.official-footer { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 22px; text-align: center; }
+@media (max-width: 640px) {
+    .official-shell { width: calc(100% - 32px); min-height: calc(100dvh - 200px); padding: 30px 0; }
+    .official-welcome h1 { font-size: clamp(40px, 13vw, 58px); }
+    .official-welcome .hero-zh { line-height: 1.8; }
 }

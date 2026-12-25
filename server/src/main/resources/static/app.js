@@ -106,6 +106,8 @@ function updateModeratorAccess() {
     const active = Boolean(state.user?.forumModerator);
     $("#forum-moderation-link").classList.toggle("hidden", !active);
     if (!active && $("#moderation-dialog").open) $("#moderation-dialog").close();
+    // 点歌审核使用独立权限，不继承论坛审核员身份。
+    window.updateSongModeratorAccess?.();
 }
 
 async function prepareTurnstile(panel) {
@@ -314,16 +316,19 @@ function startSessionMonitor() {
                 showLogin("This account signed in on another device. You have been signed out. / 该账号已在其他设备登录，你已掉线");
             } else {
                 const permissionChanged = Boolean(state.user?.forumModerator) !== Boolean(session.forumModerator);
+                const songPermissionChanged = Boolean(state.user?.songModerator) !== Boolean(session.songModerator);
                 const submissionChanged = state.user.hasSubmitted !== session.hasSubmitted
                     || state.user.submissionReviewStatus !== session.submissionReviewStatus;
                 state.user.hasSubmitted = Boolean(session.hasSubmitted);
                 state.user.submissionReviewStatus = session.submissionReviewStatus || null;
                 state.user.forumModerator = Boolean(session.forumModerator);
+                state.user.songModerator = Boolean(session.songModerator);
                 state.user.videoUploader = Boolean(session.videoUploader);
                 updateModeratorAccess();
                 // 管理员审核后，在线用户无需重新登录即可看到通过提示。
                 if (submissionChanged) updateRequestState();
                 if (permissionChanged) await loadForum();
+                if (songPermissionChanged && $("#song-moderation-dialog").open) await loadSongModerationQueue();
             }
         } catch (error) {
             // 网络暂时不可用时保留当前页面，下次继续检查。
@@ -2414,4 +2419,214 @@ $("#cookie-settings-button").addEventListener("click", () => $("#cookie-banner")
         showLogin("Unable to connect. Please refresh and try again. / 系统暂时无法连接，请稍后刷新重试");
         toast(error.message, true);
     }
+})();
+
+// 点歌审核员专用界面：与主站脚本一并加载，避免独立文件初始化时序差异。
+(() => {
+    const moderationState = { songs: [], selected: new Set() };
+
+    function statusElement(song) {
+        const status = document.createElement("span");
+        let state = "review";
+        let text = "Pending review / 待审核";
+        if (song.reviewStatus === "REJECTED") {
+            state = "rejected";
+            text = "Rejected / 已拒绝";
+        } else if (song.reviewStatus === "APPROVED" && song.played) {
+            state = "played";
+            text = "Played / 已播放";
+        } else if (song.reviewStatus === "APPROVED") {
+            state = "approved";
+            text = "Up Next / 待播放";
+        }
+        status.className = `table-status ${state}`;
+        status.textContent = text;
+        return status;
+    }
+
+    function actionButton(label, className, handler) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `table-button ${className || ""}`.trim();
+        button.textContent = label;
+        button.addEventListener("click", () => handler(button));
+        return button;
+    }
+
+    function checkboxCell(song) {
+        const cell = document.createElement("td");
+        cell.className = "bulk-select-col";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "bulk-checkbox";
+        checkbox.dataset.songModerationSelect = String(song.id);
+        checkbox.setAttribute("aria-label", `Select ${song.songName} / 选择 ${song.songName}`);
+        checkbox.checked = moderationState.selected.has(song.id);
+        checkbox.addEventListener("change", () => {
+            if (checkbox.checked) moderationState.selected.add(song.id);
+            else moderationState.selected.delete(song.id);
+            updateBulkState();
+        });
+        cell.append(checkbox);
+        return cell;
+    }
+
+    function songRow(song) {
+        const row = document.createElement("tr");
+        row.dataset.songId = song.id;
+        const songCell = document.createElement("td");
+        const title = document.createElement("strong");
+        title.textContent = song.songName;
+        const artist = document.createElement("small");
+        artist.textContent = song.artist;
+        songCell.append(title, artist);
+        const student = document.createElement("td");
+        const name = document.createElement("strong");
+        name.textContent = song.requesterName;
+        student.append(name);
+        const message = document.createElement("td");
+        message.className = "message-cell";
+        message.textContent = song.message || "—";
+        const votes = document.createElement("td");
+        votes.textContent = String(song.votes);
+        const status = document.createElement("td");
+        status.append(statusElement(song));
+        const submitted = document.createElement("td");
+        submitted.textContent = formatTime(song.createdAt);
+        const actions = document.createElement("td");
+        const group = document.createElement("div");
+        group.className = "table-actions";
+
+        const review = (statusValue, button) => {
+            button.disabled = true;
+            (async () => {
+                try {
+                    await api(`/api/song-moderation/songs/${song.id}/review`, {
+                        method: "PATCH", body: JSON.stringify({ status: statusValue })
+                    });
+                    toast(statusValue === "APPROVED" ? "Approved and added to Up Next / 已通过并加入待播清单" : "Request rejected / 已拒绝该点歌");
+                    await loadSongModerationQueue();
+                } catch (error) { handleError(error); } finally { button.disabled = false; }
+            })();
+        };
+        if (!song.played && song.reviewStatus !== "APPROVED") {
+            group.append(actionButton("Approve / 通过", "approve", (button) => review("APPROVED", button)));
+        }
+        if (!song.played && song.reviewStatus !== "REJECTED") {
+            group.append(actionButton("Reject / 拒绝", "danger", (button) => review("REJECTED", button)));
+        }
+        if (song.reviewStatus === "APPROVED") {
+            group.append(actionButton(song.played ? "Return / 恢复待播" : "Mark played / 标记已播", "", async (button) => {
+                button.disabled = true;
+                try {
+                    await api(`/api/song-moderation/songs/${song.id}/played`, {
+                        method: "PATCH", body: JSON.stringify({ played: !song.played })
+                    });
+                    toast(song.played ? "Returned to Up Next / 已恢复为待播放" : "Marked as played / 已标记为已播放");
+                    await loadSongModerationQueue();
+                } catch (error) { handleError(error); } finally { button.disabled = false; }
+            }));
+        }
+        group.append(actionButton("Delete / 删除", "danger", async (button) => {
+            if (!window.confirm(`Delete “${song.songName}”? This lets the student submit again.\n确定删除这首点歌吗？删除后该学生可以重新点歌。`)) return;
+            button.disabled = true;
+            try {
+                await api(`/api/song-moderation/songs/${song.id}`, { method: "DELETE" });
+                toast("Request deleted / 点歌记录已删除");
+                await loadSongModerationQueue();
+            } catch (error) { handleError(error); } finally { button.disabled = false; }
+        }));
+        actions.append(group);
+        row.append(checkboxCell(song), songCell, student, message, votes, status, submitted, actions);
+        return row;
+    }
+
+    function updateBulkState() {
+        $("#song-moderation-selected-count").textContent = `${moderationState.selected.size} selected / 已选 ${moderationState.selected.size} 项`;
+        $("#song-moderation-bulk-apply").disabled = moderationState.selected.size === 0;
+        const boxes = [...document.querySelectorAll("[data-song-moderation-select]")];
+        const all = boxes.length > 0 && boxes.every((box) => box.checked);
+        $("#song-moderation-select-all").checked = all;
+        $("#song-moderation-select-all").indeterminate = !all && boxes.some((box) => box.checked);
+    }
+
+    async function loadSongModerationQueue() {
+        if (!state.user?.songModerator) return;
+        const filter = $("#song-moderation-filter").value;
+        const query = encodeURIComponent($("#song-moderation-search").value.trim());
+        const tbody = $("#song-moderation-list");
+        tbody.setAttribute("aria-busy", "true");
+        try {
+            const songs = await api(`/api/song-moderation/songs?filter=${filter}&query=${query}`);
+            moderationState.songs = songs;
+            moderationState.selected.clear();
+            tbody.replaceChildren();
+            if (!songs.length) {
+                const row = document.createElement("tr");
+                const empty = document.createElement("td");
+                empty.colSpan = 8;
+                empty.className = "table-empty";
+                empty.textContent = "No matching requests / 没有找到符合条件的点歌记录";
+                row.append(empty);
+                tbody.append(row);
+            } else {
+                songs.forEach((song) => tbody.append(songRow(song)));
+            }
+            updateBulkState();
+        } catch (error) { handleError(error); } finally {
+            tbody.setAttribute("aria-busy", "false");
+        }
+    }
+
+    async function openSongModerationDialog() {
+        if (!state.user?.songModerator) return;
+        if (!$("#song-moderation-dialog").open) $("#song-moderation-dialog").showModal();
+        await loadSongModerationQueue();
+    }
+
+    function updateSongModeratorAccess() {
+        const active = Boolean(state.user?.songModerator);
+        $("#song-moderation-link").classList.toggle("hidden", !active);
+        if (!active && $("#song-moderation-dialog").open) $("#song-moderation-dialog").close();
+    }
+
+    $("#song-moderation-link").addEventListener("click", openSongModerationDialog);
+    $("#close-song-moderation").addEventListener("click", () => $("#song-moderation-dialog").close());
+    $("#song-moderation-dialog").addEventListener("click", (event) => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
+    });
+    $("#refresh-song-moderation").addEventListener("click", loadSongModerationQueue);
+    $("#song-moderation-filter").addEventListener("change", loadSongModerationQueue);
+    $("#song-moderation-search-button").addEventListener("click", loadSongModerationQueue);
+    $("#song-moderation-search").addEventListener("keydown", (event) => {
+        if (event.key === "Enter") { event.preventDefault(); loadSongModerationQueue(); }
+    });
+    $("#song-moderation-select-all").addEventListener("change", (event) => {
+        document.querySelectorAll("[data-song-moderation-select]").forEach((box) => {
+            box.checked = event.target.checked;
+            const id = Number(box.dataset.songModerationSelect);
+            if (box.checked) moderationState.selected.add(id);
+            else moderationState.selected.delete(id);
+        });
+        updateBulkState();
+    });
+    $("#song-moderation-bulk-apply").addEventListener("click", async () => {
+        const action = $("#song-moderation-bulk-action").value;
+        if (!moderationState.selected.size) return;
+        if (action === "DELETE" && !window.confirm(`Delete ${moderationState.selected.size} selected songs?\n确定删除选中的 ${moderationState.selected.size} 首歌曲吗？`)) return;
+        const button = $("#song-moderation-bulk-apply");
+        button.disabled = true;
+        try {
+            const result = await api("/api/song-moderation/songs/bulk", {
+                method: "POST",
+                body: JSON.stringify({ action, ids: [...moderationState.selected] })
+            });
+            toast(`${result.updated} items updated / 已完成 ${result.updated} 项批量操作`);
+            await loadSongModerationQueue();
+        } catch (error) { handleError(error); } finally { button.disabled = false; }
+    });
+
+    window.openSongModerationDialog = openSongModerationDialog;
+    window.loadSongModerationQueue = loadSongModerationQueue;
+    window.updateSongModeratorAccess = updateSongModeratorAccess;
 })();
