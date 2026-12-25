@@ -133,7 +133,7 @@ public class AuthController {
     @PostMapping(value={"/admin/login"})
     public Map<String, Object> adminLogin(@Valid @RequestBody AdminLoginRequest adminLoginRequest, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
         if (!this.admins.authenticate(adminLoginRequest.username())) {
-            throw new BusinessException(HttpStatus.UNAUTHORIZED, "姓名不在管理员白名单中");
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "姓名未通过二次验证");
         }
         // 管理员与学生允许共存，不能撤销学生持久登录或清除其会话属性。
         HttpSession httpSession = this.renewSession(httpServletRequest);

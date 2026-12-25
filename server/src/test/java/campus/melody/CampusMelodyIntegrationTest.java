@@ -475,7 +475,7 @@ class CampusMelodyIntegrationTest {
                         "setting-site-skin", "class=\"skin-settings-card hidden\"", "data-skin-choice=\"DARK\"", "skin-choice-swatch-dark",
                         "skin.js?v=1.3.6.1225V2", "data-skin=\"LIGHT\"",
                         "DARK", "CHRISTMAS", "SPRING_FESTIVAL", "SPRING_EQUINOX")
-                        .doesNotContain("id=\"admin-panel-songs\"");
+                        .doesNotContain("id=\"admin-panel-songs\"", "id=\"admin-password\"", "JayChen 或 YangDing");
             }
         }
         String official = mvc.perform(get("/official.html")).andExpect(status().isOk())
