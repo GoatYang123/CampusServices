@@ -31,7 +31,16 @@ import java.util.Set;
 public final class CampusMelodyCli {
     private static final Scanner SCANNER = new Scanner(System.in, StandardCharsets.UTF_8);
     private static final ZoneId CAMPUS_ZONE = ZoneId.of("Asia/Shanghai");
-    private static final Set<String> PIN_OPERATORS = Set.of("yang goat", "yangding", "jaychen");
+    private static final Set<String> PIN_OPERATORS = configuredNames("CAMPUS_FORUM_PIN_OPERATORS", "demo-owner,demo-admin,demo-reviewer");
+    private static final Set<String> VOLUNTEER_MAINTAINERS = configuredNames("CAMPUS_VOLUNTEER_MAINTAINERS", "demo-owner");
+
+    private static Set<String> configuredNames(String variable, String fallback) {
+        String value = System.getenv().getOrDefault(variable, fallback);
+        return java.util.Arrays.stream(value.split(","))
+            .map(NameNormalizer::normalize)
+            .filter(name -> !name.isBlank())
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
 
     private CampusMelodyCli() {}
 
@@ -336,7 +345,7 @@ public final class CampusMelodyCli {
         expectFailure(() -> volunteers.cancel(thirdTask, b), "一百八十天内第二次取消应被拒绝");
         Session otherTeacher = new Session("Other Teacher", "other-hash", true, true);
         expectFailure(() -> volunteers.delete(firstTask, otherTeacher), "其他教师不能删除本人以外项目");
-        volunteers.delete(thirdTask, new Session("Yang Goat", "developer-hash", false, true));
+        volunteers.delete(thirdTask, new Session("demo-owner", "developer-hash", false, true));
         VolunteerStore reloaded = VolunteerStore.load(directory.resolve("volunteer.tsv"), 40);
         check(reloaded.list().size() == 2, "志愿数据应正确保存并重新加载");
 
@@ -344,10 +353,10 @@ public final class CampusMelodyCli {
         ForumPost firstPost = forum.create("a-hash", "Student A", "First post");
         ForumPost secondPost = forum.create("b-hash", "Student B", "Second post");
         expectFailure(() -> forum.setPinned(firstPost.id(), "Student A", true), "普通学生不能置顶");
-        forum.setPinned(firstPost.id(), "Yang Goat", true);
-        forum.setPinned(secondPost.id(), "YangDing", true);
+        forum.setPinned(firstPost.id(), "demo-owner", true);
+        forum.setPinned(secondPost.id(), "demo-admin", true);
         check(forum.list().get(0).id() == secondPost.id(), "置顶帖子应按置顶时间排序");
-        forum.setPinned(firstPost.id(), "Jaychen", false);
+        forum.setPinned(firstPost.id(), "demo-reviewer", false);
         check(!forum.list().get(1).pinned(), "取消置顶应生效");
         ForumStore forumReloaded = ForumStore.load(directory.resolve("forum.tsv"));
         check(forumReloaded.list().size() == 2, "论坛数据应正确保存并重新加载");
@@ -663,8 +672,8 @@ public final class CampusMelodyCli {
 
         void delete(long taskId, Session operator) throws IOException {
             VolunteerTask task = requireTask(taskId);
-            boolean developer = NameNormalizer.normalize(operator.name()).equals("yang goat");
-            if (!developer && !task.authorHash().equals(operator.hash())) throw new IllegalStateException("你只能删除自己创建的志愿项目，Yang Goat 可执行开发者维护。");
+            boolean developer = VOLUNTEER_MAINTAINERS.contains(NameNormalizer.normalize(operator.name()));
+            if (!developer && !task.authorHash().equals(operator.hash())) throw new IllegalStateException("你只能删除自己创建的志愿项目，指定维护人员可执行维护。");
             tasks.remove(taskId);
             participations.values().removeIf(item -> item.taskId() == taskId);
             save();
@@ -746,7 +755,7 @@ public final class CampusMelodyCli {
         }
 
         void setPinned(long id, String operatorName, boolean pinned) throws IOException {
-            if (!isPinOperator(operatorName)) throw new IllegalStateException("仅 Yang Goat、YangDing、Jaychen 可以置顶或取消置顶。");
+            if (!isPinOperator(operatorName)) throw new IllegalStateException("仅指定维护人员可以置顶或取消置顶。");
             ForumPost post = posts.get(id);
             if (post == null) throw new IllegalArgumentException("未找到该帖子。");
             posts.put(id, post.withPinned(pinned, pinned ? Instant.now() : null));
