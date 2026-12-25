@@ -757,7 +757,7 @@ function volunteerTaskElement(task) {
     } else if (state.user?.role !== "teacher") {
         actions.append(volunteerSignupButton(task));
     }
-    const developer = state.user?.name?.trim().toLowerCase() === "yang goat";
+    const developer = state.user?.canMaintainAnyVolunteerTask === true;
     if (state.user?.canVolunteer && (task.authorName === state.user.name || developer)) {
         const remove = document.createElement("button");
         remove.type = "button";
@@ -1376,8 +1376,7 @@ function postVideoElement(url, authorName) {
 }
 
 function canPinForumPosts() {
-    const name = (state.user?.name || "").trim().replace(/\s+/g, " ").toLowerCase();
-    return ["yang goat", "yangding", "jaychen"].includes(name);
+    return state.user?.canPinForum === true;
 }
 
 function forumPostElement(post) {

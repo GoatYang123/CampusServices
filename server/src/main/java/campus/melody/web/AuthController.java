@@ -21,6 +21,7 @@ package campus.melody.web;
 import campus.melody.repository.SettingsRepository;
 import campus.melody.service.AdminAuthService;
 import campus.melody.service.ForumModeratorService;
+import campus.melody.service.DeploymentPrivileges;
 import campus.melody.service.HashService;
 import campus.melody.service.LoginSessionService;
 import campus.melody.service.MediaStorageService;
@@ -68,8 +69,9 @@ public class AuthController {
     private final PersistentLoginService persistentLogins;
     private final TeacherService teachers;
     private final VolunteerService volunteers;
+    private final DeploymentPrivileges privileges;
 
-    public AuthController(StudentService studentService, AdminAuthService adminAuthService, SongService songService, HashService hashService, LoginSessionService loginSessionService, StudentRegistrationService studentRegistrationService, SettingsRepository settingsRepository, ForumModeratorService forumModeratorService, TurnstileService turnstileService, MediaStorageService mediaStorageService, PersistentLoginService persistentLoginService, TeacherService teacherService, VolunteerService volunteerService) {
+    public AuthController(StudentService studentService, AdminAuthService adminAuthService, SongService songService, HashService hashService, LoginSessionService loginSessionService, StudentRegistrationService studentRegistrationService, SettingsRepository settingsRepository, ForumModeratorService forumModeratorService, TurnstileService turnstileService, MediaStorageService mediaStorageService, PersistentLoginService persistentLoginService, TeacherService teacherService, VolunteerService volunteerService, DeploymentPrivileges deploymentPrivileges) {
         this.students = studentService;
         this.admins = adminAuthService;
         this.songs = songService;
@@ -83,6 +85,7 @@ public class AuthController {
         this.persistentLogins = persistentLoginService;
         this.teachers = teacherService;
         this.volunteers = volunteerService;
+        this.privileges = deploymentPrivileges;
     }
 
     @PostMapping(value={"/student/login"})
@@ -198,6 +201,9 @@ public class AuthController {
         linkedHashMap.put("songModerator", teacher != null || (string2 != null && this.moderators.isSongModerator(string2)));
         linkedHashMap.put("videoUploader", teacher != null || (string2 != null && this.moderators.isVideoUploader(string2)));
         linkedHashMap.put("canVolunteer", this.volunteers.canOperate(httpSession));
+        // 仅返回当前会话的权限布尔值，不向客户端暴露部署名单。
+        linkedHashMap.put("canPinForum", string != null && this.privileges.canPinForum(string));
+        linkedHashMap.put("canMaintainAnyVolunteerTask", string != null && this.privileges.canMaintainAnyVolunteerTask(string));
         linkedHashMap.put("avatarUrl", string2 == null ? null : this.media.avatarUrl(string2));
         linkedHashMap.put("csrfToken", httpSession.getAttribute("CSRF_TOKEN"));
         return linkedHashMap;

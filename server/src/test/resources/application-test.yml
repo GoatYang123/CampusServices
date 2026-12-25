@@ -9,8 +9,11 @@ campus:
   hash-secret: test-only-secret-key-with-at-least-32-characters
   admin-username: admin
   admin-password: test-password
-  admin-additional-username: YangDing
+  admin-additional-username: test-super-admin
   admin-additional-password: test-super-password
+  super-admin-username: test-super-admin
+  forum-pin-operators: Operator One,test-super-admin,Operator Three
+  volunteer-maintainers: Operator One
   teacher:
     password: test-teacher-password
   turnstile:

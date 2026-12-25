@@ -306,7 +306,7 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
-    void onlyYangDingCanChangeSkinWhileAllAdminsReceiveCurrentTheme() throws Exception {
+    void onlyConfiguredSuperAdminCanChangeSkinWhileAllAdminsReceiveCurrentTheme() throws Exception {
         Login ordinary = adminLogin();
         mvc.perform(get("/api/auth/admin/session").session(ordinary.session))
                 .andExpect(status().isOk())
@@ -339,7 +339,7 @@ class CampusMelodyIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.siteSkin").value("LIGHT"));
 
-        Login superAdmin = adminLogin("YangDing", "test-super-password");
+        Login superAdmin = adminLogin("test-super-admin", "test-super-password");
         mvc.perform(get("/api/auth/admin/session").session(superAdmin.session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.superAdmin").value(true));
@@ -521,7 +521,7 @@ class CampusMelodyIntegrationTest {
         String app = mvc.perform(get("/app.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(app).contains("$(\"#teacher-tab\").addEventListener(\"click\", () => switchAuthPanel(\"teacher\"))",
-                "forum-pin-action", "yangding", "jaychen", "moveAuthIndicator",
+                "forum-pin-action", "canPinForum", "canMaintainAnyVolunteerTask", "moveAuthIndicator",
                 "Build Pride, Be Pride!", "applyServiceSlogans", "window.CampusGpa?.applySlogans",
                 "/api/song-moderation/songs", "songModerator", "updateSongModeratorAccess");
         mvc.perform(get("/api/updates/latest"))
@@ -833,28 +833,32 @@ class CampusMelodyIntegrationTest {
                 .andExpect(status().isForbidden());
 
         Login admin = adminLogin();
-        for (String name : java.util.List.of("Yang Goat", "YangDing", "Jaychen")) {
+        for (String name : java.util.List.of("Operator One", "test-super-admin", "Operator Three")) {
             mvc.perform(post("/api/admin/students").session(admin.session)
                             .header("X-CSRF-Token", admin.csrf).contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(java.util.Map.of("name", name))))
                     .andExpect(status().isOk());
         }
-        Login yangGoat = login("Yang Goat");
-        mvc.perform(patch("/api/forum/posts/{id}/pin", firstPost).session(yangGoat.session)
-                        .header("X-CSRF-Token", yangGoat.csrf).contentType(MediaType.APPLICATION_JSON)
+        Login firstOperator = login("Operator One");
+        mvc.perform(get("/api/auth/session").session(firstOperator.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.canPinForum").value(true))
+                .andExpect(jsonPath("$.data.canMaintainAnyVolunteerTask").value(true));
+        mvc.perform(patch("/api/forum/posts/{id}/pin", firstPost).session(firstOperator.session)
+                        .header("X-CSRF-Token", firstOperator.csrf).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"pinned\":true}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.pinned").value(true))
                 .andExpect(jsonPath("$.data.pinnedAt").isNotEmpty());
-        Login yangDing = login("YangDing");
-        mvc.perform(patch("/api/forum/posts/{id}/pin", secondPost).session(yangDing.session)
-                        .header("X-CSRF-Token", yangDing.csrf).contentType(MediaType.APPLICATION_JSON)
+        Login secondOperator = login("test-super-admin");
+        mvc.perform(patch("/api/forum/posts/{id}/pin", secondPost).session(secondOperator.session)
+                        .header("X-CSRF-Token", secondOperator.csrf).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"pinned\":true}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.pinned").value(true));
-        Login jaychen = login("Jaychen");
-        mvc.perform(patch("/api/forum/posts/{id}/pin", firstPost).session(jaychen.session)
-                        .header("X-CSRF-Token", jaychen.csrf).contentType(MediaType.APPLICATION_JSON)
+        Login thirdOperator = login("Operator Three");
+        mvc.perform(patch("/api/forum/posts/{id}/pin", firstPost).session(thirdOperator.session)
+                        .header("X-CSRF-Token", thirdOperator.csrf).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"pinned\":false}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.pinned").value(false));
@@ -1308,7 +1312,7 @@ class CampusMelodyIntegrationTest {
                         .header("X-CSRF-Token", student.csrf))
                 .andExpect(status().isOk());
 
-        Login superAdmin = adminLogin("YangDing", "test-super-password");
+        Login superAdmin = adminLogin("test-super-admin", "test-super-password");
         mvc.perform(patch("/api/admin/settings").session(superAdmin.session)
                         .header("X-CSRF-Token", superAdmin.csrf)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -1338,7 +1342,7 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
-    void onlyPublisherAndYangGoatCanDeleteTasksAndManageTheirParticipants() throws Exception {
+    void onlyPublisherAndConfiguredMaintainerCanDeleteTasksAndManageTheirParticipants() throws Exception {
         Login admin = adminLogin();
         MockMultipartFile file = new MockMultipartFile("file", "teachers.txt", "text/plain", "王老师\n李老师".getBytes(StandardCharsets.UTF_8));
         mvc.perform(multipart("/api/admin/teachers/import").file(file).session(admin.session)
@@ -1385,14 +1389,14 @@ class CampusMelodyIntegrationTest {
         mvc.perform(post("/api/admin/students").session(admin.session)
                         .header("X-CSRF-Token", admin.csrf)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "Yang Goat"))))
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "Operator One"))))
                 .andExpect(status().isOk());
         mvc.perform(patch("/api/admin/students/volunteer").session(admin.session)
                         .header("X-CSRF-Token", admin.csrf)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "Yang Goat", "enabled", true))))
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "Operator One", "enabled", true))))
                 .andExpect(status().isOk());
-        Login developer = login("Yang Goat");
+        Login developer = login("Operator One");
         mvc.perform(delete("/api/volunteer/tasks/{id}", id).session(developer.session)
                         .header("X-CSRF-Token", developer.csrf))
                 .andExpect(status().isOk())

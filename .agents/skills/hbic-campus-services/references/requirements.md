@@ -27,7 +27,7 @@
 - 保留被用户点名恢复的旧版按钮样式，不因周边改版顺带改变。
 - 登录身份、点歌内容和后台功能等分段选项卡共用实际元素滑动指示器，快速切换从当前位置继续且准确落在当前标签；手机端同步适配，减少动态效果时直接到位。顶部导航也使用低对比蓝色滑动选中块，桌面端显示动画，手机折叠菜单中不保留横向指示器，不改变原布局。
 - 支持手机布局和至少 44px 的触控目标，尊重 `prefers-reduced-motion`，避免横向溢出。仅手机端将顶部功能导航折叠为三横线菜单，菜单支持栏目选择后收起、点击外部关闭与 Esc 关闭；桌面端保留原横向导航。
-- 管理员可在后台切换默认浅色、黑夜、圣诞、春节、春分五套皮肤，公开设置提供 siteSkin；后台有五张可点击预览卡（点击同步下拉框，保存后立即生效），配置入口和修改权限仅属于超级管理员 YangDing，其他管理员保持普通后台能力；管理页与主站同步应用当前 siteSkin 并使用液态玻璃。DARK 是深蓝星夜（星云、星点闪烁、月亮、流星）；CHRISTMAS 是常青雪夜（极光、三层飘雪、雪松剪影、暖光）；SPRING_FESTIVAL 是酒红金灯火夜（两侧福字灯笼、上升孔明灯、金尘、多色烟花）；SPRING_EQUINOX 是浅青春日（柳枝摇曳、远山、石桥、流水、花瓣、燕子）。背景必须为全屏、自包含 Canvas 动态绘制，不引入外部资源与请求；主站和独立 GPA 页同步，LIGHT 保留原主题色板与 WebGL 极光。DARK、CHRISTMAS、SPRING_FESTIVAL 三套夜色皮肤须用 background < well < surface 的三层表面层级（卡片 surface 比 well 亮，选中指示器才浮现）：正文/表面 ≥10:1，弱文字/表面与强调/表面 ≥7:1，边框/表面 ≥2.3:1，surface/background ≥1.3:1，hero eyebrow 用 accent、辅助小字统一用主题 muted；SPRING_EQUINOX 的基础色板与四套动画保持不变；液态玻璃自 v3 起覆盖皮肤界面，v4 又扩展到 LIGHT 与全站（含春分，不重定其基础色板）：用 `:is(body[data-skin], body.admin-page)` 共享玻璃变量，主卡片/公告/统计卡/内容切换条/歌曲条用 --glass-tint，hero/quote/GPA result 用 --glass-ink，背景叠加 sheen、1px 玻璃高光描边与内顶高光，统一 backdrop-filter: blur(22px) saturate(155%)；.secondary-button 也玻璃。LIGHT/admin 用 --glass-ink：primitive-ink 86%，--glass-edge rgba(255,255,255,.72)，浅阴影。所有弹窗（dialog.rules-dialog、auth dialog、update-toast、cookie-banner 等）、登录入口（.login-intro、header 登录按钮/用户胶囊）、管理员登录页/后台控制台（.admin-title-row、.table-wrap、.skin-settings-card、.slogan-settings-card、.switch-card、.log-list、.bulk-toolbar、.update-editor-group.technical、.admin-update-section.technical 等）及 .music-player 也玻璃；auth dialog 内层 .login-card 去玻璃防双层，header 登录按钮保持实色 accent 以保对比。玻璃后仍保持原对比度基线。尊重 prefers-reduced-motion：停帧后显示静态构图；移动端保持可读、无横向溢出。
+- 管理员可在后台切换默认浅色、黑夜、圣诞、春节、春分五套皮肤，公开设置提供 siteSkin；后台有五张可点击预览卡（点击同步下拉框，保存后立即生效），配置入口和修改权限仅属于超级管理员，其他管理员保持普通后台能力；管理页与主站同步应用当前 siteSkin 并使用液态玻璃。DARK 是深蓝星夜（星云、星点闪烁、月亮、流星）；CHRISTMAS 是常青雪夜（极光、三层飘雪、雪松剪影、暖光）；SPRING_FESTIVAL 是酒红金灯火夜（两侧福字灯笼、上升孔明灯、金尘、多色烟花）；SPRING_EQUINOX 是浅青春日（柳枝摇曳、远山、石桥、流水、花瓣、燕子）。背景必须为全屏、自包含 Canvas 动态绘制，不引入外部资源与请求；主站和独立 GPA 页同步，LIGHT 保留原主题色板与 WebGL 极光。DARK、CHRISTMAS、SPRING_FESTIVAL 三套夜色皮肤须用 background < well < surface 的三层表面层级（卡片 surface 比 well 亮，选中指示器才浮现）：正文/表面 ≥10:1，弱文字/表面与强调/表面 ≥7:1，边框/表面 ≥2.3:1，surface/background ≥1.3:1，hero eyebrow 用 accent、辅助小字统一用主题 muted；SPRING_EQUINOX 的基础色板与四套动画保持不变；液态玻璃自 v3 起覆盖皮肤界面，v4 又扩展到 LIGHT 与全站（含春分，不重定其基础色板）：用 `:is(body[data-skin], body.admin-page)` 共享玻璃变量，主卡片/公告/统计卡/内容切换条/歌曲条用 --glass-tint，hero/quote/GPA result 用 --glass-ink，背景叠加 sheen、1px 玻璃高光描边与内顶高光，统一 backdrop-filter: blur(22px) saturate(155%)；.secondary-button 也玻璃。LIGHT/admin 用 --glass-ink：primitive-ink 86%，--glass-edge rgba(255,255,255,.72)，浅阴影。所有弹窗（dialog.rules-dialog、auth dialog、update-toast、cookie-banner 等）、登录入口（.login-intro、header 登录按钮/用户胶囊）、管理员登录页/后台控制台（.admin-title-row、.table-wrap、.skin-settings-card、.slogan-settings-card、.switch-card、.log-list、.bulk-toolbar、.update-editor-group.technical、.admin-update-section.technical 等）及 .music-player 也玻璃；auth dialog 内层 .login-card 去玻璃防双层，header 登录按钮保持实色 accent 以保对比。玻璃后仍保持原对比度基线。尊重 prefers-reduced-motion：停帧后显示静态构图；移动端保持可读、无横向溢出。
 
 ## 2. 登录、Cookie 与权限
 
@@ -43,7 +43,7 @@
 ## 3. 论坛与媒体
 
 - 登录学生可发帖、点赞、评论、转发；文本按现有 AI 与人工复核流程处理。
-- 仅 Yang Goat、YangDing、Jaychen 可置顶或取消置顶任意公开帖子，前后端均独立校验该身份，不要求论坛审核员权限；置顶帖子按置顶时间排在普通帖子之前并向所有用户显示“置顶”标识。
+- 仅由私密环境配置的指定维护人员可置顶或取消置顶任意公开帖子，前后端均独立校验该身份，不要求论坛审核员权限；置顶帖子按置顶时间排在普通帖子之前并向所有用户显示“置顶”标识。
 - 帖子图片不超过 2M，头像不超过 1M；上传时压缩尺寸和体积，避免原图占满页面或消耗过多内存。
 - 帖子图片默认显示紧凑预览，点击后再放大，不按原始尺寸铺开。
 - 视频功能仅对后台授权学生开放。未授权用户可以看见按钮，但点击后提示：`您没有权限发布视频，请联系管理员`。
@@ -71,7 +71,7 @@
 - 教师名单支持 UTF-8 TXT 一键导入，教师使用独立密码登录，学生无需密码；教师密码仅通过服务器私密环境配置，不写入日志或提交真实凭据。
 - 教师默认拥有学生审核员、视频发布和志愿任务权限，学生志愿权限由管理员单独授予。
 - 志愿任务包含项目名称、说明、服务日期、志愿时长和奖励（用户输入自定义文字或无奖励）；过期项目自动变灰并置于列表底部，奖励种类数随项目实际内容变化，毕业所需时长默认 40 小时并由管理员后台修改。
-- 发布者只能删除自己创建的任务；Yang Goat 作为开发者可删除任意任务。教师只能查看并移除本人项目下的报名或候补学生。
+- 发布者只能删除自己创建的任务；指定维护人员可删除任意任务。教师只能查看并移除本人项目下的报名或候补学生。
 - 项目人数为 1–10000，学生报名按先到先得分配正式名额；满员后显示“已满，请等待候补”，候补按加入顺序在名额释放时自动转正，重复报名返回冲突。
 - 学生每 180 天最多取消一次正式参与，候补可随时取消；教师移除参与者不占用学生的取消额度。欢迎区右侧提供“志愿报名须知”，说明报名、候补与取消规则。
 - 教师名单支持单人添加、单个删除、全选和批量删除，并保留 TXT 导入。
