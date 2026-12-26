@@ -197,6 +197,10 @@ public class AuthController {
         linkedHashMap.put("hasSubmitted", string2 != null && this.songs.hasSubmitted(string2));
         // 客户端据此区分“等待审核”和“审核已通过”，不暴露其他学生的投稿。
         linkedHashMap.put("submissionReviewStatus", string2 == null ? null : this.songs.submissionReviewStatus(string2));
+        linkedHashMap.put("semesterSubmissionCount", string2 == null ? 0 : this.songs.semesterSubmissionCount(string2));
+        linkedHashMap.put("semesterRequestLimit", this.settings.get().semesterRequestLimit());
+        linkedHashMap.put("semesterKey", campus.melody.service.SongSemester.current().key());
+        linkedHashMap.put("semesterLabel", campus.melody.service.SongSemester.current().label());
         linkedHashMap.put("forumModerator", teacher != null || (string2 != null && this.moderators.isModerator(string2)));
         linkedHashMap.put("songModerator", teacher != null || (string2 != null && this.moderators.isSongModerator(string2)));
         linkedHashMap.put("videoUploader", teacher != null || (string2 != null && this.moderators.isVideoUploader(string2)));

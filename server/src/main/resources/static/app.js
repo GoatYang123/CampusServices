@@ -318,9 +318,15 @@ function startSessionMonitor() {
                 const permissionChanged = Boolean(state.user?.forumModerator) !== Boolean(session.forumModerator);
                 const songPermissionChanged = Boolean(state.user?.songModerator) !== Boolean(session.songModerator);
                 const submissionChanged = state.user.hasSubmitted !== session.hasSubmitted
-                    || state.user.submissionReviewStatus !== session.submissionReviewStatus;
+                    || state.user.submissionReviewStatus !== session.submissionReviewStatus
+                    || Number(state.user.semesterSubmissionCount) !== Number(session.semesterSubmissionCount)
+                    || Number(state.user.semesterRequestLimit) !== Number(session.semesterRequestLimit);
                 state.user.hasSubmitted = Boolean(session.hasSubmitted);
                 state.user.submissionReviewStatus = session.submissionReviewStatus || null;
+                state.user.semesterSubmissionCount = Number(session.semesterSubmissionCount) || 0;
+                state.user.semesterRequestLimit = Number(session.semesterRequestLimit) || 1;
+                state.user.semesterKey = session.semesterKey || "";
+                state.user.semesterLabel = session.semesterLabel || "";
                 state.user.forumModerator = Boolean(session.forumModerator);
                 state.user.songModerator = Boolean(session.songModerator);
                 state.user.videoUploader = Boolean(session.videoUploader);
@@ -340,20 +346,29 @@ function updateRequestState() {
     const submitted = Boolean(state.user?.hasSubmitted);
     const approved = state.user?.submissionReviewStatus === "APPROVED";
     const open = state.settings?.requestsOpen !== false;
-    $("#song-form").classList.toggle("hidden", submitted || !state.user);
+    const count = Math.max(0, Number(state.user?.semesterSubmissionCount) || 0);
+    const limit = Math.max(1, Number(state.settings?.semesterRequestLimit ?? state.user?.semesterRequestLimit) || 1);
+    const limitReached = Boolean(state.user) && count >= limit;
+    const reviewRequired = state.settings?.songReviewRequired !== false;
+    $("#song-form").classList.toggle("hidden", !state.user || limitReached || !open);
     $("#submitted-state").classList.toggle("hidden", !submitted || !state.user);
-    // 审核状态来自当前学生的服务端会话，不能只靠 hasSubmitted 推断。
     $("#submitted-pending-content").classList.toggle("hidden", approved);
     $("#submitted-approved-content").classList.toggle("hidden", !approved);
     const status = $("#request-status");
     status.textContent = open ? "Open / 开放中" : "Closed / 暂未开放";
     status.classList.toggle("closed", !open);
-    $("#submit-song").disabled = !open || submitted || !state.selectedTrack;
-    $("#song-name").disabled = !open || submitted;
-    $("#artist").disabled = !open || submitted;
-    $("#message").disabled = !open || submitted;
-    $("#netease-search-input").disabled = !open || submitted;
-    $("#netease-search-button").disabled = !open || submitted;
+    const semester = state.settings?.semesterLabel || "本学期";
+    const remaining = Math.max(0, limit - count);
+    const reviewText = reviewRequired ? "审核通过后进入待播清单" : "免审核，提交后直接进入待播清单";
+    $("#song-request-policy").textContent = state.user
+        ? `${semester}已点 ${count}/${limit} 首，剩余 ${remaining} 首；${reviewText}。`
+        : `每位学生每学期可点 ${limit} 首；${reviewText}。`;
+    $("#submit-song").disabled = !open || limitReached || !state.selectedTrack;
+    $("#song-name").disabled = !open || limitReached;
+    $("#artist").disabled = !open || limitReached;
+    $("#message").disabled = !open || limitReached;
+    $("#netease-search-input").disabled = !open || limitReached;
+    $("#netease-search-button").disabled = !open || limitReached;
 }
 
 function applySiteIdentity(settings) {
@@ -379,6 +394,16 @@ async function loadSettings() {
     $("#pending-count").textContent = settings.pendingCount;
     $("#played-count").textContent = settings.playedCount;
     $("#tab-pending-count").textContent = settings.pendingCount;
+    const requestLimit = Number(settings.semesterRequestLimit) || 1;
+    const reviewRequired = settings.songReviewRequired !== false;
+    $("#semester-request-limit").textContent = requestLimit;
+    $("#semester-request-limit-caption").textContent = `每人每学期 ${requestLimit} 首 · ${reviewRequired ? "审核后公开" : "免审核直接待播"}`;
+    $("#pending-list-policy").textContent = reviewRequired
+        ? "Only administrator-approved songs appear here. / 这里仅显示审核通过的歌曲。"
+        : "Review is off. Submitted songs enter Up Next directly. / 当前免审核，歌曲提交后直接进入待播清单。";
+    $("#song-review-tip").textContent = reviewRequired
+        ? "Wait for administrator approval. / 审核通过后才会公开显示。"
+        : "Review is off. / 当前免审核，提交后直接进入待播清单。";
     updateRequestState();
     updateRegistrationState();
     const forumClosed = updateForumAvailability();
@@ -2352,7 +2377,12 @@ $("#song-form").addEventListener("submit", async (event) => {
             })
         });
         state.user.hasSubmitted = true;
-        state.user.submissionReviewStatus = "PENDING";
+        state.user.submissionReviewStatus = result.reviewStatus || "PENDING";
+        state.user.semesterSubmissionCount = Number(result.semesterSubmissionCount)
+            || (Number(state.user.semesterSubmissionCount) || 0) + 1;
+        state.user.semesterRequestLimit = Number(result.semesterRequestLimit) || state.user.semesterRequestLimit || 1;
+        state.user.semesterKey = result.semesterKey || state.user.semesterKey;
+        state.user.semesterLabel = result.semesterLabel || state.user.semesterLabel;
         form.reset();
         clearSelectedNeteaseTrack();
         $("#message-length").textContent = "0";
@@ -2365,12 +2395,16 @@ $("#song-form").addEventListener("submit", async (event) => {
             const session = await api("/api/auth/session");
             state.user.hasSubmitted = Boolean(session.hasSubmitted);
             state.user.submissionReviewStatus = session.submissionReviewStatus || null;
+            state.user.semesterSubmissionCount = Number(session.semesterSubmissionCount) || 0;
+            state.user.semesterRequestLimit = Number(session.semesterRequestLimit) || 1;
+            state.user.semesterKey = session.semesterKey || "";
+            state.user.semesterLabel = session.semesterLabel || "";
             updateRequestState();
         }
         $("#song-error").textContent = error.message;
         if (error.status === 401) handleError(error);
     } finally {
-        button.disabled = state.settings?.requestsOpen === false || state.user?.hasSubmitted;
+        updateRequestState();
     }
 });
 
@@ -2508,11 +2542,17 @@ $("#cookie-settings-button").addEventListener("click", () => $("#cookie-banner")
         votes.textContent = String(song.votes);
         const status = document.createElement("td");
         status.append(statusElement(song));
+        const reviewer = document.createElement("td");
+        reviewer.className = "reviewer-cell";
+        reviewer.textContent = song.reviewedBy || (song.reviewStatus === "PENDING" ? "待审核" : "历史记录未记录");
         const submitted = document.createElement("td");
         submitted.textContent = formatTime(song.createdAt);
         const actions = document.createElement("td");
         const group = document.createElement("div");
         group.className = "table-actions";
+        if (song.neteaseSongId) {
+            group.append(actionButton("Preview / 试听", "preview", (button) => playNeteaseTrack(song, button)));
+        }
 
         const review = (statusValue, button) => {
             button.disabled = true;
@@ -2554,7 +2594,7 @@ $("#cookie-settings-button").addEventListener("click", () => $("#cookie-banner")
             } catch (error) { handleError(error); } finally { button.disabled = false; }
         }));
         actions.append(group);
-        row.append(checkboxCell(song), songCell, student, message, votes, status, submitted, actions);
+        row.append(checkboxCell(song), songCell, student, message, votes, status, reviewer, submitted, actions);
         return row;
     }
 
@@ -2566,6 +2606,40 @@ $("#cookie-settings-button").addEventListener("click", () => $("#cookie-banner")
         $("#song-moderation-select-all").checked = all;
         $("#song-moderation-select-all").indeterminate = !all && boxes.some((box) => box.checked);
     }
+
+    async function loadSongPolicy() {
+        if (!state.user?.songModerator) return;
+        const policy = await api("/api/song-moderation/policy");
+        $("#song-review-required").checked = policy.reviewRequired !== false;
+        $("#semester-request-limit-input").value = Number(policy.semesterRequestLimit) || 1;
+        $("#song-semester-label").textContent = `${policy.semesterLabel || "当前学期"} · ${policy.semesterKey || ""}`;
+    }
+
+    $("#song-moderation-policy-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!state.user?.songModerator) return;
+        const button = $("#save-song-policy");
+        const message = $("#song-policy-message");
+        button.disabled = true;
+        message.textContent = "";
+        try {
+            const result = await api("/api/song-moderation/policy", {
+                method: "PATCH",
+                body: JSON.stringify({
+                    reviewRequired: $("#song-review-required").checked,
+                    semesterRequestLimit: Number($("#semester-request-limit-input").value)
+                })
+            });
+            const autoApproved = Number(result.autoApprovedCount) || 0;
+            message.textContent = `设置已保存；本次自动通过 ${autoApproved} 首待审核歌曲。`;
+            await Promise.all([loadSongPolicy(), loadSongModerationQueue(), loadSettings(), loadSongs("pending")]);
+        } catch (error) {
+            message.textContent = error.message;
+            handleError(error);
+        } finally {
+            button.disabled = false;
+        }
+    });
 
     async function loadSongModerationQueue() {
         if (!state.user?.songModerator) return;
@@ -2581,7 +2655,7 @@ $("#cookie-settings-button").addEventListener("click", () => $("#cookie-banner")
             if (!songs.length) {
                 const row = document.createElement("tr");
                 const empty = document.createElement("td");
-                empty.colSpan = 8;
+                empty.colSpan = 9;
                 empty.className = "table-empty";
                 empty.textContent = "No matching requests / 没有找到符合条件的点歌记录";
                 row.append(empty);
@@ -2598,7 +2672,7 @@ $("#cookie-settings-button").addEventListener("click", () => $("#cookie-banner")
     async function openSongModerationDialog() {
         if (!state.user?.songModerator) return;
         if (!$("#song-moderation-dialog").open) $("#song-moderation-dialog").showModal();
-        await loadSongModerationQueue();
+        await Promise.all([loadSongPolicy(), loadSongModerationQueue()]);
     }
 
     function updateSongModeratorAccess() {
@@ -2612,7 +2686,7 @@ $("#cookie-settings-button").addEventListener("click", () => $("#cookie-banner")
     $("#song-moderation-dialog").addEventListener("click", (event) => {
         if (event.target === event.currentTarget) event.currentTarget.close();
     });
-    $("#refresh-song-moderation").addEventListener("click", loadSongModerationQueue);
+    $("#refresh-song-moderation").addEventListener("click", () => Promise.all([loadSongPolicy(), loadSongModerationQueue()]));
     $("#song-moderation-filter").addEventListener("change", loadSongModerationQueue);
     $("#song-moderation-search-button").addEventListener("click", loadSongModerationQueue);
     $("#song-moderation-search").addEventListener("keydown", (event) => {

@@ -1317,3 +1317,24 @@ body[data-skin="LIGHT"] {
 .forum-closed h2 { margin: 8px 0 4px; font-size: clamp(24px, 3vw, 34px); letter-spacing: -.03em; }
 .forum-closed .section-zh { margin-bottom: 16px; color: var(--color-accent); }
 .forum-closed p:last-child { max-width: 720px; margin: 0 auto; color: var(--color-muted); line-height: 1.8; }
+
+
+/* Song review policy and reviewer-aware moderation console. */
+.song-policy-card { margin: 12px 0 20px; padding: 18px; border: 1px solid var(--color-border); border-radius: 20px; background: var(--color-background); }
+.song-policy-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.song-policy-heading h3 { margin: 0; font-size: 18px; }
+.song-policy-heading > strong { flex-shrink: 0; color: var(--color-accent); font-size: 13px; }
+.song-policy-controls { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(210px, .55fr) auto; align-items: end; gap: 14px; }
+.song-policy-controls .primary-button { min-height: 48px; white-space: nowrap; }
+.song-limit-field { display: grid; gap: 7px; font-size: 12px; font-weight: 600; }
+.song-limit-field input { width: 100%; min-height: 48px; }
+.song-policy-card .field-hint { margin: 14px 0 0; line-height: 1.7; }
+.song-policy-card .form-success:empty { display: none; }
+.song-moderation-table { min-width: 1240px; }
+.song-moderation-table .reviewer-cell { min-width: 130px; overflow-wrap: anywhere; }
+@media (max-width: 800px) {
+    .song-policy-controls { grid-template-columns: 1fr; align-items: stretch; }
+    .song-policy-heading { flex-direction: column; }
+    .song-policy-heading > strong { flex-shrink: 1; }
+    .song-policy-controls .primary-button { width: 100%; }
+}

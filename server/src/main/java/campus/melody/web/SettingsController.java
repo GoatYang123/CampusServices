@@ -51,6 +51,10 @@ public class SettingsController {
         linkedHashMap.put("requestsOpen", appSettings.requestsOpen());
         linkedHashMap.put("votesOpen", appSettings.votesOpen());
         linkedHashMap.put("forumOpen", appSettings.forumOpen());
+        linkedHashMap.put("songReviewRequired", appSettings.songReviewRequired());
+        linkedHashMap.put("semesterRequestLimit", appSettings.semesterRequestLimit());
+        linkedHashMap.put("semesterKey", campus.melody.service.SongSemester.current().key());
+        linkedHashMap.put("semesterLabel", campus.melody.service.SongSemester.current().label());
         linkedHashMap.put("volunteerGraduationHours", appSettings.volunteerGraduationHours());
         linkedHashMap.put("forumTitle", appSettings.forumTitle());
         linkedHashMap.put("forumSubtitle", appSettings.forumSubtitle());

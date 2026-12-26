@@ -7,13 +7,13 @@
     <meta name="description" content="Campus Services — campus tools and song requests in one place. 校园服务，校园工具与点歌服务一站可达。">
     <title>校园服务 · Campus Services</title>
     <link rel="icon" href="/favicon.svg?v=1.3.6.1225V2" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css?v=1.3.6.1225V2&amp;r=20261223-skins">
+    <link rel="stylesheet" href="/styles.css?v=1.3.6.1225V2&amp;r=20261226-song-policy">
     <link rel="stylesheet" href="/gpa.css?v=1.3.6.1225V2&amp;r=20261223-gpa-drag">
     <script src="/turnstile.js?v=1.3.6.1225V2" defer></script>
     <script src="/gpa.js?v=1.3.6.1225V2&amp;r=20261223-slogans-gpa" defer></script>
     <script src="/motion.js?v=1.3.6.1225V2&amp;r=20261226-forum-toggle" defer></script>
     <script src="/navigation.js?v=1.3.6.1225V2&amp;r=20261226-forum-toggle" defer></script>
-    <script src="/app.js?v=1.3.6.1225V2&amp;r=20261226-forum-toggle" defer></script>
+    <script src="/app.js?v=1.3.6.1225V2&amp;r=20261226-song-policy" defer></script>
     <script src="/skin.js?v=1.3.6.1225V2&amp;r=20261223-skins" defer></script>
     <script src="/background.js?v=1.3.6.1225V2" defer></script>
 </head>
@@ -215,7 +215,7 @@
         <section class="stats-row" aria-label="Request statistics / 点歌统计">
             <article><strong id="pending-count">0</strong><div><span>Up Next</span><small>待播歌曲</small></div></article>
             <article><strong id="played-count">0</strong><div><span>Played</span><small>已播歌曲</small></div></article>
-            <article><strong>1</strong><div><span>Request per student</span><small>每人一首，审核后公开</small></div></article>
+            <article><strong id="semester-request-limit">1</strong><div><span>Requests per semester</span><small id="semester-request-limit-caption">每人每学期一首，审核后公开</small></div></article>
         </section>
 
         <div class="content-tabs" role="tablist" aria-label="Request features / 点歌功能">
@@ -261,7 +261,7 @@
                             <textarea id="message" maxlength="500" rows="5" placeholder="Share the story behind this song… / 写下这首歌背后的故事或祝福……"></textarea>
                         </div>
                         <div class="submit-row">
-                            <p>One song per student. Admin approval is required before publication.<br><span>每位学生仅可点歌一次，审核通过后才会出现在待播清单。</span></p>
+                            <p id="song-request-policy">One song per student each semester. Admin approval is required before publication.<br><span>每位学生每学期可点一首，审核通过后才会出现在待播清单。</span></p>
                             <button id="submit-song" class="primary-button" type="submit">Submit request <span class="button-zh">提交点歌</span><span aria-hidden="true">→</span></button>
                         </div>
                         <p id="song-error" class="form-error" role="alert"></p>
@@ -289,7 +289,7 @@
                     <div class="quote-card"><p>“Music says what words cannot.”</p><small>让音乐，说出难以表达的心意。</small></div>
                     <div class="tips-card card">
                         <h3>Before you submit <span class="section-zh">点歌小贴士</span></h3>
-                        <ul><li><span>01</span><div>Check the song and artist names.<small>确认歌曲与歌手名称准确。</small></div></li><li><span>02</span><div>Keep messages campus-friendly.<small>留言健康文明，适合公开广播。</small></div></li><li><span>03</span><div>Wait for administrator approval.<small>审核通过后才会公开显示。</small></div></li></ul>
+                        <ul><li><span>01</span><div>Check the song and artist names.<small>确认歌曲与歌手名称准确。</small></div></li><li><span>02</span><div>Keep messages campus-friendly.<small>留言健康文明，适合公开广播。</small></div></li><li><span>03</span><div id="song-review-tip">Wait for administrator approval.<small>审核通过后才会公开显示。</small></div></li></ul>
                     </div>
                     <button id="song-moderation-link" class="secondary-button forum-moderation-link hidden" type="button">Review songs <span class="button-zh">点歌审核员入口</span><span aria-hidden="true">→</span></button>
                 </aside>
@@ -297,7 +297,7 @@
         </section>
 
         <section id="panel-pending" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-pending">
-            <div class="list-heading"><div><p class="eyebrow">UP NEXT</p><h2>Approved for broadcast</h2><p class="section-zh">待播清单</p><p class="muted">Only administrator-approved songs appear here. / 这里仅显示审核通过的歌曲。</p></div><button class="secondary-button refresh-button" type="button">Refresh <span class="button-zh">刷新</span></button></div>
+            <div class="list-heading"><div><p class="eyebrow">UP NEXT</p><h2>Approved for broadcast</h2><p class="section-zh">待播清单</p><p class="muted" id="pending-list-policy">Only administrator-approved songs appear here. / 这里仅显示审核通过的歌曲。</p></div><button class="secondary-button refresh-button" type="button">Refresh <span class="button-zh">刷新</span></button></div>
             <div id="pending-list" class="song-list"></div>
         </section>
 
@@ -597,6 +597,19 @@
         <strong>Authorized reviewers only <span class="label-zh">仅点歌审核员可见</span></strong>
         <button id="refresh-song-moderation" class="secondary-button" type="button">Refresh <span class="button-zh">刷新</span></button>
     </div>
+    <form id="song-moderation-policy-form" class="song-policy-card">
+        <div class="song-policy-heading">
+            <div><p class="eyebrow">REQUEST POLICY</p><h3>Review and semester limits</h3><p class="section-zh">审核与学期点歌额度</p></div>
+            <strong id="song-semester-label">当前学期</strong>
+        </div>
+        <div class="song-policy-controls">
+            <label class="switch-card"><span><strong>Require song review</strong><small>关闭后，现有待审核与新提交歌曲均直接进入待播清单，并标记为“免审核自动通过”</small></span><input id="song-review-required" type="checkbox" role="switch"></label>
+            <label class="song-limit-field" for="semester-request-limit-input"><span>Songs per student each semester <span class="label-zh">每学期每人可点歌曲数（1–1000）</span></span><input id="semester-request-limit-input" type="number" min="1" max="1000" step="1" value="1" required></label>
+            <button id="save-song-policy" class="primary-button" type="submit">Save policy <span class="button-zh">保存设置</span></button>
+        </div>
+        <p class="field-hint">Spring semester: February–August. Autumn semester: September–January. Rejected songs still consume the quota; deleting a record releases it. / 2–8 月为春季学期，9 月至次年 1 月为秋季学期。拒绝记录仍占额度，删除记录可释放额度。</p>
+        <p id="song-policy-message" class="form-success" role="status"></p>
+    </form>
     <div class="admin-toolbar">
         <div class="filter-group">
             <select id="song-moderation-filter" aria-label="Song filter / 歌曲筛选">
@@ -629,6 +642,7 @@
                 <th>Message <span class="label-zh">留言</span></th>
                 <th>Votes <span class="label-zh">票数</span></th>
                 <th>Status <span class="label-zh">状态</span></th>
+                <th>Reviewer <span class="label-zh">审核员</span></th>
                 <th>Submitted <span class="label-zh">提交时间</span></th>
                 <th>Actions <span class="label-zh">操作</span></th>
             </tr></thead>

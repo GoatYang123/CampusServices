@@ -1,5 +1,7 @@
 package campus.melody;
 
+import campus.melody.repository.SongRepository;
+import campus.melody.repository.SongSchemaMigration;
 import campus.melody.service.ForumAiModerator;
 import campus.melody.service.SongService;
 import campus.melody.service.StudentService;
@@ -76,6 +78,7 @@ class CampusMelodyIntegrationTest {
     @Autowired ObjectMapper objectMapper;
     @Autowired JdbcTemplate jdbc;
     @Autowired SongService songService;
+    @Autowired SongRepository songRepository;
     @Autowired StudentService studentService;
     @Autowired UpdateLogService updateLogService;
     @MockitoBean ForumAiModerator forumAiModerator;
@@ -102,7 +105,7 @@ class CampusMelodyIntegrationTest {
         jdbc.update("DELETE FROM teachers");
         jdbc.update("DELETE FROM student_profiles");
         jdbc.update("DELETE FROM student_registrations");
-        jdbc.update("UPDATE app_settings SET site_name = '校园服务', site_description = 'Campus services, all in one place.', registration_open = TRUE, requests_open = TRUE, votes_open = TRUE, forum_open = TRUE, volunteer_graduation_hours = 40, site_skin = 'LIGHT' WHERE id = 1");
+        jdbc.update("UPDATE app_settings SET site_name = '校园服务', site_description = 'Campus services, all in one place.', registration_open = TRUE, requests_open = TRUE, votes_open = TRUE, forum_open = TRUE, song_review_required = TRUE, semester_request_limit = 1, volunteer_graduation_hours = 40, site_skin = 'LIGHT' WHERE id = 1");
     }
 
     @AfterEach
@@ -385,7 +388,11 @@ class CampusMelodyIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"APPROVED\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.reviewStatus").value("APPROVED"));
+                .andExpect(jsonPath("$.data.reviewStatus").value("APPROVED"))
+                .andExpect(jsonPath("$.data.reviewedBy").value("张三"));
+        mvc.perform(get("/api/song-moderation/songs").param("filter", "pending").session(student.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].reviewedBy").value("张三"));
         mvc.perform(get("/api/songs").param("filter", "pending"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].songName").value("独立审核歌曲"));
@@ -467,6 +474,8 @@ class CampusMelodyIntegrationTest {
                         "id=\"volunteer-publisher-layout\"", "id=\"volunteer-teacher-tips\"",
                         "id=\"volunteer-student-guide\"", "id=\"volunteer-student-login\"",
                         "id=\"song-moderation-dialog\"", "id=\"song-moderation-link\"",
+                        "id=\"song-moderation-policy-form\"", "id=\"song-review-required\"",
+                        "id=\"semester-request-limit-input\"", "Reviewer <span class=\"label-zh\">审核员</span>",
                         "auth-switch-indicator segmented-indicator", "class=\"segmented-indicator\"",
                         "top-nav-indicator", "id=\"forum-closed\"", "论坛暂时关闭", "class=\"card forum-closed hidden\"")
                         .doesNotContain("id=\"volunteer-guest-prompt\"");
@@ -502,7 +511,8 @@ class CampusMelodyIntegrationTest {
                 "Liquid glass pass (v4)", "backdrop-filter", "--glass-tint", "--glass-ink",
                 ":is(body[data-skin], body.admin-page)", "body[data-skin=\"LIGHT\"] {",
                 "dialog.rules-dialog", "dialog.auth-dialog", ".login-intro", ".update-toast", ".cookie-banner",
-                ".header-profile", ".music-player", ".song-item, .gpa-hero", "body.admin-page", "body[data-skin=\"SPRING_EQUINOX\"]:not([data-skin=\"LIGHT\"])");
+                ".header-profile", ".music-player", ".song-item, .gpa-hero", "body.admin-page", "body[data-skin=\"SPRING_EQUINOX\"]:not([data-skin=\"LIGHT\"])",
+                ".song-policy-card", ".song-policy-controls", ".reviewer-cell");
         String skin = mvc.perform(get("/skin.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(skin).contains("window.CampusSkin", "makeDark", "makeChristmas", "makeFestival", "makeEquinox",
@@ -532,7 +542,8 @@ class CampusMelodyIntegrationTest {
                 "forum-pin-action", "canPinForum", "canMaintainAnyVolunteerTask", "moveAuthIndicator",
                 "Share ideas, build community!", "applyServiceSlogans", "window.CampusGpa?.applySlogans",
                 "updateForumAvailability", "forumOpen",
-                "/api/song-moderation/songs", "songModerator", "updateSongModeratorAccess");
+                "/api/song-moderation/songs", "songModerator", "updateSongModeratorAccess",
+                "/api/song-moderation/policy", "Preview / 试听", "reviewer-cell", "semesterSubmissionCount");
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.version").value("1.3.6.1225V2"))
@@ -1155,7 +1166,7 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
-    void concurrentSubmissionsAreStoppedByDatabaseUniqueConstraint() throws Exception {
+    void concurrentSubmissionsCannotBypassSemesterQuota() throws Exception {
         int threads = 12;
         ExecutorService executor = Executors.newFixedThreadPool(threads);
         CountDownLatch ready = new CountDownLatch(threads);
@@ -1189,6 +1200,109 @@ class CampusMelodyIntegrationTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void songPolicyCanDisableReviewAndApplySemesterQuota() throws Exception {
+        Login student = login("张三");
+        Login admin = adminLogin();
+        mvc.perform(patch("/api/admin/students/song-moderator").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "张三", "enabled", true))))
+                .andExpect(status().isOk());
+        Login ordinary = login("李四");
+        submit(student, "待审核旧歌", "审核歌手");
+        mvc.perform(get("/api/auth/session").session(student.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.semesterSubmissionCount").value(1))
+                .andExpect(jsonPath("$.data.semesterRequestLimit").value(1));
+
+        mvc.perform(patch("/api/song-moderation/policy").session(ordinary.session)
+                        .header("X-CSRF-Token", ordinary.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "reviewRequired", false, "semesterRequestLimit", 2))))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch("/api/song-moderation/policy").session(student.session)
+                        .header("X-CSRF-Token", student.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "reviewRequired", false, "semesterRequestLimit", 2))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewRequired").value(false))
+                .andExpect(jsonPath("$.data.semesterRequestLimit").value(2))
+                .andExpect(jsonPath("$.data.autoApprovedCount").value(1))
+                .andExpect(jsonPath("$.data.semesterKey").isNotEmpty());
+        mvc.perform(get("/api/settings/public"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.songReviewRequired").value(false))
+                .andExpect(jsonPath("$.data.semesterRequestLimit").value(2));
+        mvc.perform(get("/api/song-moderation/songs").param("filter", "all").session(student.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].reviewStatus").value("APPROVED"))
+                .andExpect(jsonPath("$.data[0].reviewedBy").value("免审核自动通过"));
+
+        long secondId = submit(student, "免审核新歌", "审核歌手");
+        assertThat(jdbc.queryForObject("SELECT review_status FROM song_requests WHERE id = ?", String.class, secondId))
+                .isEqualTo("APPROVED");
+        assertThat(jdbc.queryForObject("SELECT reviewed_by FROM song_requests WHERE id = ?", String.class, secondId))
+                .isEqualTo("免审核自动通过");
+        mvc.perform(post("/api/songs").session(student.session)
+                        .header("X-CSRF-Token", student.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "songName", "超过学期额度", "artist", "审核歌手", "message", "第三首"))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("本学期已提交 2 首歌曲，每人每学期最多可点 2 首"));
+
+        mvc.perform(patch("/api/song-moderation/policy").session(student.session)
+                        .header("X-CSRF-Token", student.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "reviewRequired", true, "semesterRequestLimit", 1000))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewRequired").value(true))
+                .andExpect(jsonPath("$.data.semesterRequestLimit").value(1000));
+        long thirdId = submit(student, "恢复审核歌曲", "审核歌手");
+        assertThat(jdbc.queryForObject("SELECT review_status FROM song_requests WHERE id = ?", String.class, thirdId))
+                .isEqualTo("PENDING");
+        for (int invalid : new int[]{0, 1001}) {
+            mvc.perform(patch("/api/song-moderation/policy").session(student.session)
+                            .header("X-CSRF-Token", student.csrf)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(java.util.Map.of("semesterRequestLimit", invalid))))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void legacySingleSubmissionConstraintIsMigratedWithoutDataLoss() {
+        jdbc.execute("ALTER TABLE song_requests ADD CONSTRAINT legacy_student_unique UNIQUE(student_hash)");
+        new SongSchemaMigration(jdbc).afterPropertiesSet();
+        songRepository.insert("legacy-student", "旧库学生", "旧库歌曲一", "歌手", "", null, null, null);
+        songRepository.insert("legacy-student", "旧库学生", "旧库歌曲二", "歌手", "", null, null, null);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM song_requests WHERE student_hash = 'legacy-student'", Integer.class))
+                .isEqualTo(2);
+        List<String> remaining = jdbc.queryForList("""
+                SELECT constraint_name FROM information_schema.table_constraints
+                WHERE LOWER(constraint_schema) = 'public' AND LOWER(table_name) = 'song_requests'
+                  AND constraint_type = 'UNIQUE'
+                """, String.class);
+        assertThat(remaining).isEmpty();
+    }
+
+    @Test
+    void previousSemesterRequestsDoNotConsumeCurrentQuota() throws Exception {
+        Login student = login("张三");
+        long oldId = submit(student, "旧学期歌曲", "审核歌手");
+        jdbc.update("UPDATE song_requests SET created_at = '2020-01-01 00:00:00' WHERE id = ?", oldId);
+        submit(student, "当前学期歌曲", "审核歌手");
+        mvc.perform(get("/api/auth/session").session(student.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.semesterSubmissionCount").value(1))
+                .andExpect(jsonPath("$.data.hasSubmitted").value(true));
+        submitExpectingConflict(student, "当前学期超额歌曲", "审核歌手");
     }
 
     @Test
@@ -1686,7 +1800,7 @@ class CampusMelodyIntegrationTest {
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
                                 "songName", song, "artist", artist, "message", "重复提交"))))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("你已经提交过歌曲，每位学生仅可点歌一次"));
+                .andExpect(jsonPath("$.message").value("你已经提交过歌曲，每位学生每学期仅可点歌一次"));
     }
 
     private record Login(MockHttpSession session, String csrf) {

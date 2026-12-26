@@ -301,7 +301,8 @@ public class AdminController {
             textOrDefault(settingsRequest.forumTitle(), current.forumTitle()), textOrDefault(settingsRequest.forumSubtitle(), current.forumSubtitle()),
             textOrDefault(settingsRequest.melodyTitle(), current.melodyTitle()), textOrDefault(settingsRequest.melodySubtitle(), current.melodySubtitle()),
             textOrDefault(settingsRequest.volunteerTitle(), current.volunteerTitle()), textOrDefault(settingsRequest.volunteerSubtitle(), current.volunteerSubtitle()),
-            textOrDefault(settingsRequest.gpaTitle(), current.gpaTitle()), textOrDefault(settingsRequest.gpaSubtitle(), current.gpaSubtitle()), requestedSkin);
+            textOrDefault(settingsRequest.gpaTitle(), current.gpaTitle()), textOrDefault(settingsRequest.gpaSubtitle(), current.gpaSubtitle()), requestedSkin,
+            current.songReviewRequired(), current.semesterRequestLimit());
         this.logs.add(string, "\u66f4\u65b0\u7f51\u7ad9\u4e0e\u5f00\u653e\u8bbe\u7f6e / Updated site settings", "System settings / \u7cfb\u7edf\u8bbe\u7f6e");
         return ApiResponse.ok(this.settings.get());
     }
