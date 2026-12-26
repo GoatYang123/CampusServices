@@ -489,6 +489,7 @@ async function loadSettings() {
         $("#setting-registration-open").checked = settings.registrationOpen;
         $("#setting-requests-open").checked = settings.requestsOpen;
         $("#setting-votes-open").checked = settings.votesOpen;
+        $("#setting-forum-open").checked = settings.forumOpen !== false;
     } catch (error) { handleError(error); }
 }
 
@@ -748,6 +749,7 @@ $("#settings-form").addEventListener("submit", async (event) => {
                 registrationOpen: $("#setting-registration-open").checked,
                 requestsOpen: $("#setting-requests-open").checked,
                 votesOpen: $("#setting-votes-open").checked,
+                forumOpen: $("#setting-forum-open").checked,
                 volunteerGraduationHours: Number($("#setting-volunteer-graduation-hours").value),
                 siteSkin: $("#setting-site-skin").value,
                 ...Object.fromEntries(SLOGAN_FIELDS.map(field => {

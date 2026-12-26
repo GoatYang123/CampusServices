@@ -8,7 +8,7 @@
     <title>Station Console · 校园服务</title>
     <link rel="icon" href="/favicon.svg?v=1.3.6.1225V2" type="image/svg+xml">
     <link rel="stylesheet" href="/styles.css?v=1.3.6.1225V2&amp;r=20261223-skins">
-    <script src="/motion.js?v=1.3.6.1225V2&amp;r=20261226-native-motion" defer></script>
+    <script src="/motion.js?v=1.3.6.1225V2&amp;r=20261226-forum-toggle" defer></script>
     <script src="/skin.js?v=1.3.6.1225V2&amp;r=20261225-admin-skins" defer></script>
     <script src="/admin.js?v=1.3.6.1225V2&amp;r=20261225-admin-skins" defer></script>
     <script src="/admin-bulk.js?v=1.3.6.1225V2" defer></script>
@@ -81,7 +81,7 @@
                 <label for="setting-rules">Guidelines, one per line <span class="label-zh">点歌规则（每行一条）</span></label><textarea id="setting-rules" rows="9" maxlength="10000" required></textarea>
                 <label for="setting-volunteer-graduation-hours">Graduation volunteer hours <span class="label-zh">毕业所需志愿时长（小时）</span></label><input id="setting-volunteer-graduation-hours" type="number" min="0.5" max="1000" step="0.5" required>
                 <p class="field-hint settings-hint">Default: 40 hours. Changes appear on the volunteer page immediately. / 默认 40 小时，保存后立即显示在志愿服务页面。</p>
-                <div class="switch-grid"><label class="switch-card"><span><strong>Allow student registration</strong><small>开放学生注册 · 关闭后注册页显示提示，服务端拒绝所有新注册</small></span><input id="setting-registration-open" type="checkbox" role="switch"></label><label class="switch-card"><span><strong>Accept song requests</strong><small>开放学生点歌 · 关闭后服务端将拒绝所有新点歌</small></span><input id="setting-requests-open" type="checkbox" role="switch"></label><label class="switch-card"><span><strong>Enable voting</strong><small>开放歌曲投票 · 关闭后学生无法新增或取消投票</small></span><input id="setting-votes-open" type="checkbox" role="switch"></label></div>
+                <div class="switch-grid"><label class="switch-card"><span><strong>Allow student registration</strong><small>开放学生注册 · 关闭后注册页显示提示，服务端拒绝所有新注册</small></span><input id="setting-registration-open" type="checkbox" role="switch"></label><label class="switch-card"><span><strong>Accept song requests</strong><small>开放学生点歌 · 关闭后服务端将拒绝所有新点歌</small></span><input id="setting-requests-open" type="checkbox" role="switch"></label><label class="switch-card"><span><strong>Enable voting</strong><small>开放歌曲投票 · 关闭后学生无法新增或取消投票</small></span><input id="setting-votes-open" type="checkbox" role="switch"></label><label class="switch-card"><span><strong>Enable forum</strong><small>开放论坛 · 关闭后进入维护页，帖子及互动全部暂停，历史数据保留</small></span><input id="setting-forum-open" type="checkbox" role="switch"></label></div>
                 <p id="settings-message" class="form-success" role="status"></p>
             </form>
         </section>

@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS app_settings (
 ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS site_name VARCHAR(120) DEFAULT '校园服务' NOT NULL;
 ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS site_description CLOB DEFAULT 'Campus services, all in one place. / 校园服务，一站可达。' NOT NULL;
 ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS registration_open BOOLEAN DEFAULT TRUE NOT NULL;
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS forum_open BOOLEAN DEFAULT TRUE NOT NULL;
 
 CREATE TABLE IF NOT EXISTS student_registrations (
     student_hash VARCHAR(64) PRIMARY KEY,

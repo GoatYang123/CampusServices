@@ -102,7 +102,7 @@ class CampusMelodyIntegrationTest {
         jdbc.update("DELETE FROM teachers");
         jdbc.update("DELETE FROM student_profiles");
         jdbc.update("DELETE FROM student_registrations");
-        jdbc.update("UPDATE app_settings SET site_name = '校园服务', site_description = 'Campus services, all in one place.', registration_open = TRUE, requests_open = TRUE, votes_open = TRUE, volunteer_graduation_hours = 40, site_skin = 'LIGHT' WHERE id = 1");
+        jdbc.update("UPDATE app_settings SET site_name = '校园服务', site_description = 'Campus services, all in one place.', registration_open = TRUE, requests_open = TRUE, votes_open = TRUE, forum_open = TRUE, volunteer_graduation_hours = 40, site_skin = 'LIGHT' WHERE id = 1");
     }
 
     @AfterEach
@@ -468,7 +468,7 @@ class CampusMelodyIntegrationTest {
                         "id=\"volunteer-student-guide\"", "id=\"volunteer-student-login\"",
                         "id=\"song-moderation-dialog\"", "id=\"song-moderation-link\"",
                         "auth-switch-indicator segmented-indicator", "class=\"segmented-indicator\"",
-                        "top-nav-indicator")
+                        "top-nav-indicator", "id=\"forum-closed\"", "论坛暂时关闭", "class=\"card forum-closed hidden\"")
                         .doesNotContain("id=\"volunteer-guest-prompt\"");
             }
             if (!path.equals("/admin.html")) {
@@ -483,6 +483,7 @@ class CampusMelodyIntegrationTest {
                 assertThat(html).contains("admin-bulk.js?v=1.3.6.1225V2", "class=\"segmented-indicator\"",
                         "setting-forum-title", "setting-melody-subtitle", "setting-volunteer-title", "setting-gpa-subtitle",
                         "setting-site-skin", "class=\"skin-settings-card hidden\"", "data-skin-choice=\"DARK\"", "skin-choice-swatch-dark",
+                        "setting-forum-open", "Enable forum", "开放论坛",
                         "skin.js?v=1.3.6.1225V2", "data-skin=\"LIGHT\"",
                         "DARK", "CHRISTMAS", "SPRING_FESTIVAL", "SPRING_EQUINOX")
                         .doesNotContain("id=\"admin-panel-songs\"", "xiaxia-switch.js", "xiaxia-integration.css");
@@ -530,6 +531,7 @@ class CampusMelodyIntegrationTest {
         assertThat(app).contains("$(\"#teacher-tab\").addEventListener(\"click\", () => switchAuthPanel(\"teacher\"))",
                 "forum-pin-action", "canPinForum", "canMaintainAnyVolunteerTask", "moveAuthIndicator",
                 "Share ideas, build community!", "applyServiceSlogans", "window.CampusGpa?.applySlogans",
+                "updateForumAvailability", "forumOpen",
                 "/api/song-moderation/songs", "songModerator", "updateSongModeratorAccess");
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
@@ -1547,6 +1549,70 @@ class CampusMelodyIntegrationTest {
                     "VERSION_UPDATE:" + version);
             jdbc.update("DELETE FROM update_logs WHERE version = ?", version);
         }
+    }
+
+    @Test
+    void forumCanBeClosedAndReopenedWithoutDeletingExistingPosts() throws Exception {
+        Login author = login("张三");
+        MvcResult created = mvc.perform(multipart("/api/forum/posts")
+                        .param("content", "论坛关闭恢复测试帖子").session(author.session)
+                        .header("X-CSRF-Token", author.csrf))
+                .andExpect(status().isOk()).andReturn();
+        long postId = objectMapper.readTree(created.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+        Login admin = adminLogin();
+        var closedSettings = new java.util.LinkedHashMap<String, Object>();
+        closedSettings.put("siteName", "校园服务");
+        closedSettings.put("siteDescription", "Campus services, all in one place.");
+        closedSettings.put("announcement", "Welcome");
+        closedSettings.put("rules", "Be kind");
+        closedSettings.put("registrationOpen", true);
+        closedSettings.put("requestsOpen", true);
+        closedSettings.put("votesOpen", true);
+        closedSettings.put("forumOpen", false);
+        mvc.perform(patch("/api/admin/settings").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(closedSettings)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.forumOpen").value(false));
+        mvc.perform(get("/api/settings/public"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.forumOpen").value(false));
+        mvc.perform(get("/api/admin/settings").session(admin.session))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/forum/posts")).andExpect(status().isServiceUnavailable());
+        mvc.perform(get("/api/forum/posts/{id}/comments", postId)).andExpect(status().isServiceUnavailable());
+        mvc.perform(multipart("/api/forum/posts").param("content", "关闭期间禁止发帖").session(author.session)
+                        .header("X-CSRF-Token", author.csrf))
+                .andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/api/forum/posts/{id}/like", postId).session(author.session)
+                        .header("X-CSRF-Token", author.csrf))
+                .andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/api/forum/posts/{id}/repost", postId).session(author.session)
+                        .header("X-CSRF-Token", author.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("content", "关闭期间禁止转发"))))
+                .andExpect(status().isServiceUnavailable());
+        mvc.perform(patch("/api/forum/posts/{id}/pin", postId).session(author.session)
+                        .header("X-CSRF-Token", author.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pinned\":true}"))
+                .andExpect(status().isServiceUnavailable());
+        mvc.perform(get("/api/forum/moderation/queue").session(author.session))
+                .andExpect(status().isServiceUnavailable());
+
+        closedSettings.put("forumOpen", true);
+        mvc.perform(patch("/api/admin/settings").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(closedSettings)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.forumOpen").value(true));
+        mvc.perform(get("/api/forum/posts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].content").value("论坛关闭恢复测试帖子"));
     }
 
     private Login register(String name, String birthDate) throws Exception {

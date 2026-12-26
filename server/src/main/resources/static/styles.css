@@ -1312,3 +1312,8 @@ body[data-skin="LIGHT"] {
     .switch-card input.ink-switching::after,
     .switch-card input.ink-switching::before { animation: none !important; }
 }
+
+.forum-closed { margin: 24px 0; padding: 42px 28px; border: 1px dashed var(--color-border); text-align: center; }
+.forum-closed h2 { margin: 8px 0 4px; font-size: clamp(24px, 3vw, 34px); letter-spacing: -.03em; }
+.forum-closed .section-zh { margin-bottom: 16px; color: var(--color-accent); }
+.forum-closed p:last-child { max-width: 720px; margin: 0 auto; color: var(--color-muted); line-height: 1.8; }

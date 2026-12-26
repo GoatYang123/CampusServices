@@ -381,6 +381,8 @@ async function loadSettings() {
     $("#tab-pending-count").textContent = settings.pendingCount;
     updateRequestState();
     updateRegistrationState();
+    const forumClosed = updateForumAvailability();
+    if (!forumClosed && state.activeService === "forum" && !state.forumLoaded) await loadForum();
 }
 
 function saveCookieConsent(choice) {
@@ -1655,8 +1657,24 @@ function emptyForum(message = "") {
     return container;
 }
 
+function updateForumAvailability() {
+    const closed = state.settings?.forumOpen === false;
+    const wasClosed = state.forumClosed === true;
+    state.forumClosed = closed;
+    $("#forum-closed").classList.toggle("hidden", !closed);
+    $("#forum-view .forum-layout").classList.toggle("hidden", closed);
+    if (wasClosed !== closed) state.forumLoaded = false;
+    return closed;
+}
+
 async function loadForum() {
     const feed = $("#forum-feed");
+    if (updateForumAvailability()) {
+        state.forumLoaded = true;
+        feed.replaceChildren();
+        feed.setAttribute("aria-busy", "false");
+        return;
+    }
     feed.setAttribute("aria-busy", "true");
     try {
         const posts = await api("/api/forum/posts");

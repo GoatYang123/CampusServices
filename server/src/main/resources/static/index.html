@@ -11,9 +11,9 @@
     <link rel="stylesheet" href="/gpa.css?v=1.3.6.1225V2&amp;r=20261223-gpa-drag">
     <script src="/turnstile.js?v=1.3.6.1225V2" defer></script>
     <script src="/gpa.js?v=1.3.6.1225V2&amp;r=20261223-slogans-gpa" defer></script>
-    <script src="/motion.js?v=1.3.6.1225V2&amp;r=20261226-native-motion" defer></script>
-    <script src="/navigation.js?v=1.3.6.1225V2&amp;r=20261226-native-motion" defer></script>
-    <script src="/app.js?v=1.3.6.1225V2&amp;r=20261226-native-motion" defer></script>
+    <script src="/motion.js?v=1.3.6.1225V2&amp;r=20261226-forum-toggle" defer></script>
+    <script src="/navigation.js?v=1.3.6.1225V2&amp;r=20261226-forum-toggle" defer></script>
+    <script src="/app.js?v=1.3.6.1225V2&amp;r=20261226-forum-toggle" defer></script>
     <script src="/skin.js?v=1.3.6.1225V2&amp;r=20261223-skins" defer></script>
     <script src="/background.js?v=1.3.6.1225V2" defer></script>
 </head>
@@ -136,6 +136,12 @@
         </div>
 
         <section id="forum-view" class="forum-view" aria-labelledby="forum-title">
+            <section id="forum-closed" class="card forum-closed hidden" aria-labelledby="forum-closed-title">
+                <p class="eyebrow">FORUM TEMPORARILY CLOSED</p>
+                <h2 id="forum-closed-title">Forum maintenance in progress</h2>
+                <p class="section-zh">论坛暂时关闭</p>
+                <p>管理员已暂时关闭论坛，帖子浏览与互动将在重新开启后恢复。历史数据不会删除。 / 管理员已暂时关闭论坛，重新开启后即可继续浏览与互动，历史数据不会删除。</p>
+            </section>
             <div class="forum-layout">
                 <div class="forum-main">
                     <div id="guest-post-prompt" class="card guest-action-prompt">

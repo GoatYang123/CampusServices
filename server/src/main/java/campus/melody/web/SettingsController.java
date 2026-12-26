@@ -50,6 +50,7 @@ public class SettingsController {
         linkedHashMap.put("registrationOpen", appSettings.registrationOpen());
         linkedHashMap.put("requestsOpen", appSettings.requestsOpen());
         linkedHashMap.put("votesOpen", appSettings.votesOpen());
+        linkedHashMap.put("forumOpen", appSettings.forumOpen());
         linkedHashMap.put("volunteerGraduationHours", appSettings.volunteerGraduationHours());
         linkedHashMap.put("forumTitle", appSettings.forumTitle());
         linkedHashMap.put("forumSubtitle", appSettings.forumSubtitle());
