@@ -15,6 +15,7 @@
     }
 
     toggle.addEventListener("click", () => setOpen(toggle.getAttribute("aria-expanded") !== "true"));
+    menu.addEventListener("campus:ink-nav-commit", () => setOpen(false));
     // 选择任一栏目后立即收起菜单，原栏目自身的切换或链接行为继续执行。
     menu.addEventListener("click", (event) => {
         if (event.target.closest("button, a")) setOpen(false);

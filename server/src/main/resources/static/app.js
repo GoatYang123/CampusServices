@@ -284,6 +284,7 @@ function switchService(service) {
         else button.removeAttribute("aria-current");
     });
     CampusMotion.segmented($("#primary-navigation"), $(`#${active}-nav`));
+    window.CampusInkNav?.sync(services.indexOf(active));
     $("#service-eyebrow").textContent = forum
         ? "CAMPUS FORUM · 校园论坛"
         : melody ? "CAMPUS RADIO · 让校园听见你的声音"

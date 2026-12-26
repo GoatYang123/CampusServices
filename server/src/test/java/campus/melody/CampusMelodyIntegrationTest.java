@@ -473,7 +473,8 @@ class CampusMelodyIntegrationTest {
             }
             if (!path.equals("/admin.html")) {
                 assertThat(html).contains("id=\"mobile-menu-toggle\"", "id=\"primary-navigation\"",
-                        "aria-controls=\"primary-navigation\"", "navigation.js?v=1.3.6.1225V2");
+                        "aria-controls=\"primary-navigation\"", "navigation.js?v=1.3.6.1225V2",
+                        "xiaxia-integration.css", "xiaxia-ink.js", "xiaxia-integration.js");
             }
             if (path.equals("/gpa.html")) {
                 assertThat(html).contains("href=\"/?view=volunteer\"");
@@ -484,7 +485,8 @@ class CampusMelodyIntegrationTest {
                         "setting-site-skin", "class=\"skin-settings-card hidden\"", "data-skin-choice=\"DARK\"", "skin-choice-swatch-dark",
                         "skin.js?v=1.3.6.1225V2", "data-skin=\"LIGHT\"",
                         "DARK", "CHRISTMAS", "SPRING_FESTIVAL", "SPRING_EQUINOX")
-                        .doesNotContain("id=\"admin-panel-songs\"");
+                        .doesNotContain("id=\"admin-panel-songs\"", "<script src=\"/xiaxia-integration.css");
+                assertThat(html).contains("xiaxia-switch.js", "xiaxia-integration.css");
             }
         }
         String official = mvc.perform(get("/official.html")).andExpect(status().isOk())
@@ -517,7 +519,13 @@ class CampusMelodyIntegrationTest {
         assertThat(gpaCss).contains("assessment-drag-handle", "drag-over-top", "touch-action: none");
         String navigation = mvc.perform(get("/navigation.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(navigation).contains("mobile-open", "Escape", "aria-expanded");
+        assertThat(navigation).contains("mobile-open", "Escape", "aria-expanded", "campus:ink-nav-commit");
+        mvc.perform(get("/xiaxia-ink.js")).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(
+                        org.hamcrest.Matchers.containsString("itemLabels")));
+        mvc.perform(get("/xiaxia-LICENSE.txt")).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(
+                        org.hamcrest.Matchers.containsString("MIT License")));
         String app = mvc.perform(get("/app.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(app).contains("$(\"#teacher-tab\").addEventListener(\"click\", () => switchAuthPanel(\"teacher\"))",

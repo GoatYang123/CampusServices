@@ -1,0 +1,69 @@
+/* 墨滴相连导航与开关样式。原导航/原生输入在脚本未运行时保持可用。 */
+.ink-nav-shell { display: none; }
+.header-actions.ink-enhanced { position: relative; }
+@media (max-width: 640px) {
+    .header-actions.ink-enhanced { position: absolute; }
+}
+.header-actions.ink-enhanced .ink-native-indicator { display: none !important; }
+.header-actions.ink-enhanced .ink-nav-shell { display: block; width: clamp(430px, 43vw, 680px); }
+.ink-nav-canvas { display: block; width: 100%; outline: 0; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.ink-nav-canvas:focus-visible { border-radius: 18px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 35%, transparent); }
+.ink-nav-labels { display: grid; grid-template-columns: repeat(var(--ink-items), minmax(0, 1fr)); align-items: center; gap: 2px; margin-top: -4px; }
+.header-actions.ink-enhanced .ink-nav-labels > .text-button {
+    min-height: 28px !important;
+    width: auto !important;
+    min-width: 0;
+    padding: 2px 4px !important;
+    border: 0 !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    color: var(--color-muted) !important;
+    font-size: 11px !important;
+    font-weight: 600;
+    line-height: 1.2;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 3px;
+    white-space: nowrap;
+}
+.header-actions.ink-enhanced .ink-nav-labels > .text-button .nav-zh { display: inline; font-size: 11px; font-weight: 500; }
+.header-actions.ink-enhanced .ink-nav-labels > .text-button.active,
+.header-actions.ink-enhanced .ink-nav-labels > .text-button[data-ink-target="true"] { color: var(--color-accent) !important; font-weight: 700 !important; }
+
+.switch-card .ink-switch-control { position: relative; display: inline-flex; flex: 0 0 56px; width: 56px; height: 32px; align-items: center; justify-content: center; border-radius: 980px; }
+.switch-card .ink-switch-control .ink-switch-input {
+    appearance: none !important;
+    position: absolute !important;
+    inset: 0;
+    z-index: 2;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    opacity: 0;
+    cursor: pointer;
+}
+.switch-card .ink-switch-input::after { content: none !important; display: none !important; }
+.ink-switch-canvas { display: block; width: 56px; height: 32px; pointer-events: none; }
+.switch-card .ink-switch-control:has(.ink-switch-input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--color-accent) 42%, transparent); outline-offset: 3px; }
+
+@media (max-width: 900px) and (min-width: 641px) {
+    .header-actions.ink-enhanced .ink-nav-shell { width: clamp(370px, 46vw, 500px); }
+    .header-actions.ink-enhanced .ink-nav-labels > .text-button .nav-zh { display: none; }
+}
+
+@media (max-width: 640px) {
+    .header-actions.ink-enhanced.mobile-open { display: block; }
+    .header-actions.ink-enhanced .ink-nav-shell { width: 100%; padding: 2px 0 0; }
+    .ink-nav-labels { gap: 0; }
+    .header-actions.ink-enhanced .ink-nav-labels > .text-button { min-height: 34px !important; font-size: 10px !important; line-height: 1.1; white-space: normal !important; text-align: center !important; }
+    .header-actions.ink-enhanced .ink-nav-labels > .text-button .nav-zh { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ink-nav-canvas, .ink-switch-canvas { scroll-behavior: auto; }
+}
