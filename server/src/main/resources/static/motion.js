@@ -24,20 +24,27 @@ window.CampusMotion = (() => {
         const width = `${tab.offsetWidth}px`;
         if (indicator.style.transform === next && indicator.style.width === width) return;
         const previous = getComputedStyle(indicator).transform;
+        const direction = tab.offsetLeft >= indicator.offsetLeft ? 1 : -1;
         segmentedAnimations.get(container)?.cancel();
         indicator.style.width = width;
         indicator.style.transform = next;
         if (!animate || reduced() || !indicator.animate) return;
-        // 所有分段选项卡共用同一套滑动逻辑，快速切换从当前位置继续。
+        // 现有指示器只参考墨滴过渡：拉伸、拖尾、回弹，不替换为导航组件。
+        indicator.style.setProperty("--ink-direction", String(direction));
+        indicator.classList.remove("ink-switching");
+        void indicator.offsetWidth;
+        indicator.classList.add("ink-switching");
         const animation = indicator.animate([
             { transform: previous },
             { transform: next }
-        ], { duration: 280, easing: "cubic-bezier(.2, .8, .2, 1)" });
+        ], { duration: 300, easing: "cubic-bezier(.2, .8, .2, 1)" });
         segmentedAnimations.set(container, animation);
         animation.addEventListener("finish", () => {
             animation.cancel();
             if (segmentedAnimations.get(container) === animation) segmentedAnimations.delete(container);
         }, { once: true });
+        clearTimeout(container.inkSwitchTimer);
+        container.inkSwitchTimer = setTimeout(() => indicator.classList.remove("ink-switching"), 420);
     }
 
     function refreshSegmented(animate = false) {
@@ -47,6 +54,34 @@ window.CampusMotion = (() => {
     }
 
     window.addEventListener("resize", () => refreshSegmented(false));
+
+    function watchInkSwitches(root = document) {
+        root.querySelectorAll('input[type="checkbox"][role="switch"]').forEach((input) => {
+            if (input.dataset.inkWatching) return;
+            input.dataset.inkWatching = "true";
+            let before = null;
+            input.addEventListener("pointerdown", () => { before = input.checked; });
+            input.addEventListener("keydown", (event) => {
+                if (event.key === " ") before = input.checked;
+            });
+            input.addEventListener("change", () => {
+                const from = before === null ? Number(!input.checked) : Number(before);
+                const to = Number(input.checked);
+                before = null;
+                if (from === to || reduced()) return;
+                input.style.setProperty("--ink-from", `${from * 20}px`);
+                input.style.setProperty("--ink-to", `${to * 20}px`);
+                input.classList.remove("ink-switching");
+                void input.offsetWidth;
+                input.classList.add("ink-switching");
+                clearTimeout(input.inkSwitchTimer);
+                input.inkSwitchTimer = setTimeout(() => input.classList.remove("ink-switching"), 420);
+            });
+        });
+    }
+
+    watchInkSwitches();
+    window.CampusInkSwitches = Object.freeze({ watch: watchInkSwitches });
 
     function slide(outgoing, incoming, direction = 1) {
         // 快速连续切换时先完成上一次清理，避免多个页面同时保持可见。

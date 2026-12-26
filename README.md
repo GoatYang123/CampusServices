@@ -30,7 +30,7 @@
 | GPA | 分项权重与成绩、目标预测、按学生保存课程；考核项目支持触屏拖拽及键盘排序并持久化 |
 | 个人信息 | 查看与编辑生日、个性签名；年龄自动计算；头像设置 |
 | 登录与安全 | Cloudflare Turnstile、学生注册、14 天持久登录、单账号最新会话 |
-| 界面 | 全站液态玻璃、五套皮肤、中英双语、响应式布局、手机端三横线折叠导航、分段选项卡与顶部导航墨滴相连动画、三项开放开关墨滴双态动画、按钮波纹与页面过渡、减少动态效果支持 |
+| 界面 | 全站液态玻璃、五套皮肤、中英双语、响应式布局、手机端三横线折叠导航、分段选项卡与顶部导航墨滴式过渡、三项开放开关墨滴双态动画、按钮波纹与页面过渡、减少动态效果支持 |
 
 ### 管理后台
 
@@ -277,4 +277,4 @@ Windows 运行 `run.bat`；macOS / Linux 执行 `chmod +x run.sh && ./run.sh`。
 
 本项目的部分设计与方法应用仅参考了 [VoiceHub](https://github.com/laoshuikaixue/VoiceHub)（[GPL-3.0 许可证](https://github.com/laoshuikaixue/VoiceHub?tab=GPL-3.0-1-ov-file)），未直接复制、集成或使用其源代码。感谢该项目作者及贡献者。
 
-本项目的顶部导航与开放开关动画参考了 [xiaxia-motion-library](https://github.com/xiaxia-motion/xiaxia-motion-library) 的「墨滴相连」。顶部导航接入原 Canvas 2D 墨滴引擎并保留项目按钮作为文字标签与回退；三项开放开关使用同源曲线与拖尾形变实现双态反馈。组件遵循 MIT 许可证，许可证文本保留在 `server/src/main/resources/static/xiaxia-LICENSE.txt`。
+本项目的顶部导航与开放开关过渡参考了 [xiaxia-motion-library](https://github.com/xiaxia-motion/xiaxia-motion-library) 的「墨滴相连」拉伸、拖尾和回弹方式。仅在原有导航指示器与原生开关上通过 DOM、CSS 和 Web Animations 重绘过渡，未嵌入其 Canvas 导航组件、图标布局或 `XiaxiaNav` 运行时。

@@ -1236,3 +1236,79 @@ body[data-skin="LIGHT"] {
     .official-welcome h1 { font-size: clamp(40px, 13vw, 58px); }
     .official-welcome .hero-zh { line-height: 1.8; }
 }
+
+/* Native ink transitions: only the existing indicators and native switches move. */
+.segmented-indicator.ink-switching::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    background: inherit;
+    box-shadow: inherit;
+    pointer-events: none;
+    transform-origin: center;
+    animation: ink-indicator-stretch .36s cubic-bezier(.2, .82, .24, 1);
+}
+.segmented-indicator.ink-switching::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: calc(50% - 4px);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: inherit;
+    pointer-events: none;
+    opacity: 0;
+    animation: ink-indicator-trail .36s ease-out;
+}
+
+.switch-card input { --ink-from: 0px; --ink-to: 0px; --ink-knob-x: 0px; }
+.switch-card input:checked { --ink-knob-x: 20px; }
+.switch-card input::before {
+    content: "";
+    position: absolute;
+    left: calc(3px + var(--ink-from));
+    top: 6px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--color-surface);
+    opacity: 0;
+    pointer-events: none;
+}
+.switch-card input::after { transform: translateX(var(--ink-knob-x)); }
+.switch-card input.ink-switching::after { animation: ink-switch-knob .38s cubic-bezier(.2, .82, .24, 1); }
+.switch-card input.ink-switching::before { animation: ink-switch-trail .38s ease-out; }
+
+@keyframes ink-indicator-stretch {
+    0%, 100% { transform: scale(1); }
+    38% { transform: scaleX(1.09) scaleY(.86); }
+    68% { transform: scaleX(.975) scaleY(1.055); }
+}
+@keyframes ink-indicator-trail {
+    0% { opacity: 0; transform: translateX(calc(var(--ink-direction) * -18px)) scale(.55); }
+    36% { opacity: .62; transform: translateX(0) scale(1.35); }
+    72% { opacity: .24; transform: translateX(calc(var(--ink-direction) * 12px)) scale(.82); }
+    100% { opacity: 0; transform: translateX(calc(var(--ink-direction) * 18px)) scale(.5); }
+}
+@keyframes ink-switch-knob {
+    0% { transform: translateX(var(--ink-from)) scale(1); border-radius: 50%; }
+    38% { transform: translateX(calc((var(--ink-from) + var(--ink-to)) / 2)) scaleX(1.52) scaleY(.82); border-radius: 44% 56% 56% 44%; }
+    70% { transform: translateX(var(--ink-to)) scaleX(.94) scaleY(1.055); border-radius: 50%; }
+    100% { transform: translateX(var(--ink-to)) scale(1); border-radius: 50%; }
+}
+@keyframes ink-switch-trail {
+    0% { left: calc(3px + var(--ink-from)); opacity: 0; transform: scale(.6); }
+    38% { left: calc(3px + ((var(--ink-from) + var(--ink-to)) / 2)); opacity: .55; transform: scaleX(1.65) scaleY(.78); }
+    72% { left: calc(3px + var(--ink-to)); opacity: .16; transform: scale(.9); }
+    100% { left: calc(3px + var(--ink-to)); opacity: 0; transform: scale(.55); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .segmented-indicator.ink-switching::before,
+    .segmented-indicator.ink-switching::after,
+    .switch-card input.ink-switching::after,
+    .switch-card input.ink-switching::before { animation: none !important; }
+}
