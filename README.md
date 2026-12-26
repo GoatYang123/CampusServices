@@ -291,4 +291,4 @@ Windows 运行 `run.bat`；macOS / Linux 执行 `chmod +x run.sh && ./run.sh`。
 非营利声明不代表本项目已获得相关音乐版权授权。若网易云音乐或相关权利方提出合法异议，我们将在核实后下架或停止相关功能。
 
 
-本项目基于 MIT 许可证开源，详见 LICENSE 文件。
+本项目基于 MIT 许可证开源，详见 `LICENSE` 文件。
