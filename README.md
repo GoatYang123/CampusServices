@@ -209,6 +209,7 @@ java -jar target/campus-melody.jar
 | `CAMPUS_MEDIA_FFPROBE_PATH` | FFprobe 路径，默认 `ffprobe` |
 
 - 未配置 Turnstile 时，相关组件自动隐藏；未配置 DeepSeek 时，新文本帖子直接转人工审核，不会直接公开。管理员白名单或教师密码为空时服务拒绝启动，生产配置不包含默认教师密码。
+- `CAMPUS_TEACHER_PASSWORD_FILE` 的父目录必须允许运行服务的系统用户读写，以支持原子改密。生产可设为 `/opt/campus-melody/private/teacher-password`，由实际运行用户持有，目录权限 `700`、文件权限 `600`；不要把仅 root 可读的 `/etc` 文件直接交给应用写入。
 
 ## 6. 部署
 
