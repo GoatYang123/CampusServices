@@ -88,6 +88,14 @@ public class TeacherAdminController {
         return ApiResponse.ok(result);
     }
 
+    @PatchMapping("/teacher-password")
+    public Map<String, Object> updateTeacherPassword(@Valid @RequestBody TeacherPasswordRequest request, HttpSession session) {
+        String admin = AuthSupport.requireAdmin(session);
+        teachers.updatePassword(request.newPassword(), request.confirmPassword());
+        logs.add(admin, "更新教师统一密码", "Teacher credentials");
+        return ApiResponse.ok(Map.of("updated", true));
+    }
+
     @DeleteMapping("/teachers/{name}")
     public Map<String, Object> removeTeacher(@PathVariable String name, HttpSession session) {
         String admin = AuthSupport.requireAdmin(session);
@@ -120,6 +128,10 @@ public class TeacherAdminController {
     public record TeacherRequest(@NotBlank(message="Teacher name is required / 教师姓名不能为空") @Size(max=80, message="Teacher names are limited to 80 characters / 教师姓名最多 80 个字符") String name) {}
 
     public record TeacherBatchRequest(List<String> names, @NotBlank(message="Batch action is required / 请选择批量操作") String action) {}
+
+    public record TeacherPasswordRequest(
+        @NotBlank(message="New teacher password is required / 请输入新的教师密码") @Size(min=8, max=128, message="教师密码须为 8–128 个字符") String newPassword,
+        @NotBlank(message="Password confirmation is required / 请再次输入教师密码") @Size(max=128) String confirmPassword) {}
 
     public record VolunteerAccessRequest(
         @NotBlank(message="Student name is required / 学生姓名不能为空") @Size(max=80, message="Student names are limited to 80 characters / 学生姓名最多 80 个字符") String name,

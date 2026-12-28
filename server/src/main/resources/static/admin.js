@@ -388,6 +388,30 @@ $("#teacher-add-form").addEventListener("submit", async (event) => {
     } catch (error) { handleError(error); } finally { button.disabled = false; }
 });
 
+$("#teacher-password-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("button[type=submit]");
+    const message = $("#teacher-password-message");
+    button.disabled = true;
+    message.textContent = "";
+    try {
+        await api("/api/admin/teacher-password", {
+            method: "PATCH",
+            body: JSON.stringify({
+                newPassword: $("#teacher-new-password").value,
+                confirmPassword: $("#teacher-confirm-password").value
+            })
+        });
+        message.textContent = "Teacher password updated. It is effective immediately. / 教师统一密码已修改并立即生效";
+        form.reset();
+        toast("Teacher password updated / 教师统一密码已修改");
+    } catch (error) {
+        message.textContent = error.message;
+        handleError(error);
+    } finally { button.disabled = false; }
+});
+
 async function loadTeacherList() {
     try {
         const teachers = await api("/api/admin/teachers");

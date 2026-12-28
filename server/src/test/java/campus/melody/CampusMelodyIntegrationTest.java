@@ -3,6 +3,7 @@ package campus.melody;
 import campus.melody.service.ForumAiModerator;
 import campus.melody.service.SongService;
 import campus.melody.service.StudentService;
+import campus.melody.service.TeacherService;
 import campus.melody.service.TurnstileService;
 import campus.melody.service.UpdateLogService;
 import campus.melody.web.AuthSupport;
@@ -77,12 +78,14 @@ class CampusMelodyIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired SongService songService;
     @Autowired StudentService studentService;
+    @Autowired TeacherService teacherService;
     @Autowired UpdateLogService updateLogService;
     @MockitoBean ForumAiModerator forumAiModerator;
     @MockitoBean TurnstileService turnstileService;
 
     @BeforeEach
-    void cleanDatabase() {
+    void cleanDatabase() throws Exception {
+        teacherService.updatePassword("test-teacher-password", "test-teacher-password");
         when(forumAiModerator.moderate(anyString())).thenReturn(new ForumAiModerator.Decision(
                 ForumAiModerator.DecisionType.APPROVE, "Safe test content / 测试内容安全", 0.99, "deepseek-flash"));
         jdbc.update("DELETE FROM forum_moderators");
@@ -473,6 +476,7 @@ class CampusMelodyIntegrationTest {
                 assertThat(html).contains("admin-bulk.js?v=1.3.6.1225V2", "class=\"segmented-indicator\"",
                         "setting-forum-title", "setting-melody-subtitle", "setting-volunteer-title", "setting-gpa-subtitle",
                         "setting-site-skin", "class=\"skin-settings-card hidden\"", "data-skin-choice=\"DARK\"", "skin-choice-swatch-dark",
+                        "teacher-password-form", "teacher-new-password", "teacher-confirm-password",
                         "skin.js?v=1.3.6.1225V2", "data-skin=\"LIGHT\"",
                         "DARK", "CHRISTMAS", "SPRING_FESTIVAL", "SPRING_EQUINOX")
                         .doesNotContain("id=\"admin-panel-songs\"", "id=\"admin-password\"", "JayChen 或 YangDing");
@@ -1208,6 +1212,40 @@ class CampusMelodyIntegrationTest {
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
                                 "action", "DELETE", "names", java.util.List.of()))))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void adminCanChangeTeacherPasswordWithoutReadingItBack() throws Exception {
+        Login admin = adminLogin();
+        jdbc.update("INSERT INTO teachers (name, normalized_name) VALUES (?, ?)", "王老师", "王老师");
+        var mismatch = java.util.Map.of("newPassword", "new-test-password-123", "confirmPassword", "different-password");
+        mvc.perform(patch("/api/admin/teacher-password").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(mismatch)))
+                .andExpect(status().isBadRequest());
+
+        var payload = java.util.Map.of("newPassword", "new-test-password-123", "confirmPassword", "new-test-password-123");
+        MvcResult updated = mvc.perform(patch("/api/admin/teacher-password").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.updated").value(true))
+                .andReturn();
+        assertThat(updated.getResponse().getContentAsString()).doesNotContain("new-test-password-123");
+
+        mvc.perform(post("/api/auth/teacher/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "王老师", "password", "test-teacher-password"))))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/teacher/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "王老师", "password", "new-test-password-123"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("teacher"));
+        assertThat(Files.readString(Path.of("target/test-teacher-password")))
+                .isEqualTo("new-test-password-123" + System.lineSeparator());
     }
 
     @Test

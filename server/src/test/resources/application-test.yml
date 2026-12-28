@@ -12,6 +12,7 @@ campus:
   volunteer-maintainers: Operator One
   teacher:
     password: test-teacher-password
+    password-file: target/test-teacher-password
   turnstile:
     site-key: 1x00000000000000000000AA
     secret-key: 1x0000000000000000000000000000000AA
