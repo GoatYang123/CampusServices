@@ -564,15 +564,14 @@ class CampusMelodyIntegrationTest {
         assertThat(home).contains("id=\"home-view\"", "id=\"home-nav\"", "id=\"home-services\"", "design.css",
                 "app.js?v=1.3.7&amp;r=20261229-visibility", "welcome.js?v=1.3.7&amp;r=20261229-visibility");
         assertThat(home).contains("id=\"forum-view\" class=\"forum-view hidden\"");
-        assertThat(home).doesNotContain("background.js");
-        assertThat(admin).contains("design.css", "setting-melody-open", "setting-volunteer-open", "setting-cafeteria-open", "setting-gpa-open")
-                .doesNotContain("background.js");
-        assertThat(gpa).contains("design.css").doesNotContain("background.js");
+        assertThat(home).contains("background.js", "20261230-classic-backgrounds");
+        assertThat(admin).contains("design.css", "setting-melody-open", "setting-volunteer-open", "setting-cafeteria-open", "setting-gpa-open",
+                "20261230-classic-backgrounds");
+        assertThat(gpa).contains("design.css", "20261230-classic-backgrounds");
         assertThat(app).contains("activeService: \"home\"", "[\"home\", \"forum\", \"melody\", \"volunteer\", \"cafeteria\", \"gpa\"]",
                 "window.CampusHome?.activate()", "window.CampusHome?.updateAccess()", "SERVICE_VISIBILITY_FIELDS", "applyServiceVisibility", "isServiceOpen");
         assertThat(Files.readString(Path.of("src/main/resources/static/skin.js"), StandardCharsets.UTF_8))
-                .contains("makeLight", "makeDark", "makeChristmas", "makeFestival", "makeEquinox", "prefers-reduced-motion",
-                        "active && document.body?.dataset.skin === skin");
+                .contains("makeDark", "makeChristmas", "makeFestival", "makeEquinox", "prefers-reduced-motion", "skin === 'LIGHT'");
         assertThat(welcome).contains("/api/cafeteria/menu?date=", "prefers-reduced-motion", "data-home-service",
                 "isServiceOpen(\"cafeteria\")", "食堂栏目已下架");
         assertThat(design).contains(".home-hero", ".home-service-row", "@media (max-width: 640px)", "@media (prefers-reduced-motion: reduce)", "line-height: 1.16")
