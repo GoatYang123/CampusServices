@@ -62,7 +62,8 @@ public class CafeteriaAdminController {
     public Map<String, Object> saveWeek(@Valid @RequestBody WeekUpdateRequest request, HttpSession session) {
         String admin = AuthSupport.requireAdmin(session);
         List<CafeteriaService.DayInput> days = request.days().stream()
-                .map(day -> new CafeteriaService.DayInput(day.menuDate(), day.names()))
+                .map(day -> new CafeteriaService.DayInput(day.menuDate(), day.names(),
+                        day.breakfast(), day.lunch(), day.dinner()))
                 .toList();
         CafeteriaService.WeekSaveResult result = cafeteria.saveWeek(request.weekStart(), days, admin);
         result.removedFiles().forEach(media::discardCafeteriaMedia);
@@ -124,8 +125,10 @@ public class CafeteriaAdminController {
 
     public record WeekDayRequest(
             @NotNull(message = "Menu date is required / 请提供菜品日期") LocalDate menuDate,
-            @NotNull(message = "Dish names are required / 请提供菜品名称")
-            @Size(max = 100, message = "Each day is limited to 100 dishes / 每天最多 100 道菜") List<String> names) {}
+            @Size(max = 100, message = "Each meal is limited to 100 dishes / 每个餐段最多 100 道菜") List<String> names,
+            @Size(max = 100, message = "Breakfast is limited to 100 dishes / 早餐最多 100 道菜") List<String> breakfast,
+            @Size(max = 100, message = "Lunch is limited to 100 dishes / 午餐最多 100 道菜") List<String> lunch,
+            @Size(max = 100, message = "Dinner is limited to 100 dishes / 晚餐最多 100 道菜") List<String> dinner) {}
 
     public record DishUpdateRequest(
             @NotEmpty(message = "Dish names are required / 请提供菜品名称")

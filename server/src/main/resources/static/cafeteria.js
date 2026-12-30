@@ -6,6 +6,7 @@ window.CampusCafeteria = (() => {
     const $cafeteria = (selector) => document.querySelector(selector);
     const today = () => new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const weekdays = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+    const meals = [["BREAKFAST", "早餐"], ["LUNCH", "午餐"], ["DINNER", "晚餐"]];
 
     function shiftDate(value, days) {
         const date = new Date(`${value}T00:00:00Z`);
@@ -107,7 +108,24 @@ window.CampusCafeteria = (() => {
             list.append(emptyMessage(`${local.selectedDate} 没有菜品。可选择本周其他日期查看。 / No dishes are listed for this day.`));
             return;
         }
-        dishes.forEach((dish) => list.append(dishCard(dish)));
+        meals.forEach(([meal, mealLabel]) => {
+            const mealDishes = dishes.filter((dish) => (dish.meal || "LUNCH") === meal);
+            if (!mealDishes.length) return;
+            const section = document.createElement("section");
+            section.className = "cafeteria-meal-section";
+            const heading = document.createElement("div");
+            heading.className = "cafeteria-meal-heading";
+            const title = document.createElement("h3");
+            title.textContent = mealLabel;
+            const count = document.createElement("small");
+            count.textContent = `${mealDishes.length} 道菜`;
+            heading.append(title, count);
+            const grid = document.createElement("div");
+            grid.className = "cafeteria-dish-grid";
+            mealDishes.forEach((dish) => grid.append(dishCard(dish)));
+            section.append(heading, grid);
+            list.append(section);
+        });
     }
 
     function dishCard(dish) {

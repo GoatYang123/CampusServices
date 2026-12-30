@@ -44,8 +44,8 @@ public class CafeteriaRepository {
 
     public List<DishRow> findDishes(long menuId) {
         return jdbc.getJdbcTemplate().query(
-                "SELECT id, name, item_order FROM cafeteria_dishes WHERE menu_id = ? ORDER BY item_order, id",
-                (rs, rowNum) -> new DishRow(rs.getLong("id"), rs.getString("name"), rs.getInt("item_order")), menuId);
+                "SELECT id, name, meal, item_order FROM cafeteria_dishes WHERE menu_id = ? ORDER BY item_order, id",
+                (rs, rowNum) -> new DishRow(rs.getLong("id"), rs.getString("name"), rs.getString("meal"), rs.getInt("item_order")), menuId);
     }
 
     public List<PhotoRow> findApprovedPhotos(long menuId) {
@@ -92,21 +92,27 @@ public class CafeteriaRepository {
         return requiredKey(keys);
     }
 
-    public long insertDish(long menuId, String name, int itemOrder) {
+    public long insertDish(long menuId, String name, String meal, int itemOrder) {
         KeyHolder keys = new GeneratedKeyHolder();
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("menuId", menuId)
                 .addValue("name", name)
+                .addValue("meal", meal)
                 .addValue("itemOrder", itemOrder);
-        jdbc.update("INSERT INTO cafeteria_dishes (menu_id, name, item_order) VALUES (:menuId, :name, :itemOrder)",
+        jdbc.update("INSERT INTO cafeteria_dishes (menu_id, name, meal, item_order) VALUES (:menuId, :name, :meal, :itemOrder)",
                 params, keys, new String[]{"id"});
         return requiredKey(keys);
     }
 
-    public void updateDishName(long dishId, String name) {
-        jdbc.getJdbcTemplate().update("UPDATE cafeteria_dishes SET name = ? WHERE id = ?", name, dishId);
+    public void updateDish(long dishId, String name, String meal, int itemOrder) {
+        jdbc.getJdbcTemplate().update("UPDATE cafeteria_dishes SET name = ?, meal = ?, item_order = ? WHERE id = ?",
+                name, meal, itemOrder, dishId);
         jdbc.getJdbcTemplate().update("UPDATE cafeteria_menus SET updated_at = ? WHERE id = (SELECT menu_id FROM cafeteria_dishes WHERE id = ?)",
                 Timestamp.from(Instant.now()), dishId);
+    }
+
+    public void moveDishOrdersToTemporary(long menuId) {
+        jdbc.getJdbcTemplate().update("UPDATE cafeteria_dishes SET item_order = -id WHERE menu_id = ?", menuId);
     }
 
     public List<String> deleteDish(long dishId) {
@@ -155,7 +161,8 @@ public class CafeteriaRepository {
                 .addValue("dishId", dishId).addValue("hash", studentHash).addValue("name", studentName)
                 .addValue("content", content).addValue("status", status).addValue("reason", reason)
                 .addValue("confidence", confidence).addValue("model", model)
-                .addValue("moderatedBy", "APPROVED".equals(status) ? "AI" : null)
+                .addValue("moderatedBy", "APPROVED".equals(status)
+                        ? (model != null && model.startsWith("SYSTEM_") ? "SYSTEM" : "AI") : null)
                 .addValue("moderatedAt", "APPROVED".equals(status) ? now : null).addValue("now", now);
         jdbc.update("""
                 INSERT INTO cafeteria_comments
@@ -231,7 +238,7 @@ public class CafeteriaRepository {
         return key.longValue();
     }
 
-    public record DishRow(long id, String name, int itemOrder) {}
+    public record DishRow(long id, String name, String meal, int itemOrder) {}
     public record PhotoRow(long dishId, CafeteriaMenu.Photo photo) {}
     public record CommentRow(long dishId, CafeteriaMenu.Comment comment) {}
 }

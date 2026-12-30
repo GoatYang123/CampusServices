@@ -9,13 +9,13 @@
     <link rel="icon" href="/favicon.svg?v=1.3.7" type="image/svg+xml">
     <link rel="stylesheet" href="/styles.css?v=1.3.7&amp;r=20261226-song-policy">
     <link rel="stylesheet" href="/gpa.css?v=1.3.7&amp;r=20261223-gpa-drag">
-    <link rel="stylesheet" href="/cafeteria.css?v=1.3.7&amp;r=20261230-weekly-menu">
+    <link rel="stylesheet" href="/cafeteria.css?v=1.3.7&amp;r=20261230-meal-menu">
     <link rel="stylesheet" href="/design.css?v=1.3.7&amp;r=20261229-original-blue-home">
     <script src="/turnstile.js?v=1.3.7" defer></script>
     <script src="/gpa.js?v=1.3.7&amp;r=20261223-slogans-gpa" defer></script>
     <script src="/motion.js?v=1.3.7&amp;r=20261226-forum-toggle" defer></script>
     <script src="/navigation.js?v=1.3.7&amp;r=20261226-forum-toggle" defer></script>
-    <script src="/cafeteria.js?v=1.3.7&amp;r=20261230-weekly-menu" defer></script>
+    <script src="/cafeteria.js?v=1.3.7&amp;r=20261230-meal-menu" defer></script>
     <script src="/welcome.js?v=1.3.7&amp;r=20261229-visibility" defer></script>
     <script src="/app.js?v=1.3.7&amp;r=20261229-visibility" defer></script>
     <script src="/skin.js?v=1.3.7&amp;r=20261229-procedural-backgrounds" defer></script>
@@ -429,7 +429,7 @@
                 <div><strong>See what lunch really looks like</strong><p>游客可浏览已公开菜单、图片和评价；登录后可上传菜品图片并参与评价。</p></div>
                 <button class="secondary-button login-required" type="button">Sign in to share <span class="button-zh">登录后分享</span></button>
             </div>
-            <div id="cafeteria-dish-list" class="cafeteria-dish-grid" aria-live="polite"></div>
+            <div id="cafeteria-dish-list" class="cafeteria-menu-days" aria-live="polite"></div>
             <p class="cafeteria-public-note">菜单由开发者按周通过表格录入；菜品图片与评价经审核后公开。评价仅供反馈，不支持回复。<br>AI 无法确定或判定不通过的内容会交给学生审核员处理。</p>
         </div>
 
@@ -526,7 +526,7 @@
 </main>
 
 <footer class="site-footer">
-    <div class="footer-main"><span data-site-name>校园服务</span><span>One campus. Every service. · 校园服务，一站可达</span></div>
+    <div class="footer-main"><span data-site-name>校园服务</span><a class="footer-contact footer-github" href="https://github.com/GoatYang123/CampusServices" target="_blank" rel="noopener noreferrer" aria-label="GitHub 通用版仓库 / Campus Services on GitHub">GitHub 通用版 ↗</a><span>One campus. Every service. · 校园服务，一站可达</span></div>
     <div class="footer-meta"><a class="footer-contact" href="mailto:admin@example.com">Contact us <span class="label-zh">联系我们</span> · admin@example.com</a><button id="cookie-settings-button" class="footer-cookie-settings" type="button">Cookie settings <span class="label-zh">Cookie 设置</span></button><span class="icp-placeholder"></span></div>
 </footer>
 

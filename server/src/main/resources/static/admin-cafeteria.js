@@ -6,6 +6,7 @@
     const adminCafeteriaState = { week: null, originalCounts: new Map(), dirty: false, loading: false, phrases: [] };
     const today = () => new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const weekdays = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+    const meals = [["BREAKFAST", "早餐"], ["LUNCH", "午餐"], ["DINNER", "晚餐"]];
 
     function shiftDate(value, days) {
         const date = new Date(`${value}T00:00:00Z`);
@@ -24,13 +25,14 @@
 
     function updateDayRowspan(menuDate) {
         const header = document.querySelector(`[data-day-header="${menuDate}"]`);
-        if (header) header.rowSpan = dayRows(menuDate).length + 1;
+        if (header) header.rowSpan = dayRows(menuDate).length + 6;
     }
 
-    function createDishRow(menuDate, name, includeHeader, dayIndex) {
+    function createDishRow(menuDate, meal, name, includeHeader, dayIndex) {
         const row = document.createElement("tr");
         row.className = "admin-cafeteria-dish-row";
         row.dataset.menuDate = menuDate;
+        row.dataset.meal = meal;
         if (includeHeader) {
             row.classList.add("admin-cafeteria-day-start");
             const header = document.createElement("th");
@@ -49,10 +51,11 @@
         input.type = "text";
         input.className = "admin-cafeteria-dish-input";
         input.dataset.menuDate = menuDate;
+        input.dataset.meal = meal;
         input.maxLength = 120;
         input.value = name;
         input.placeholder = "输入菜品名称";
-        input.setAttribute("aria-label", `${menuDate} 菜品名称`);
+        input.setAttribute("aria-label", `${menuDate} ${meal} 菜品名称`);
         input.addEventListener("input", markDirty);
         inputCell.append(input);
         const actionCell = document.createElement("td");
@@ -77,19 +80,31 @@
         return row;
     }
 
-    function createAddRow(menuDate, dayIndex) {
+    function createMealHeading(label) {
+        const row = document.createElement("tr");
+        row.className = "admin-cafeteria-meal-heading";
+        const cell = document.createElement("td");
+        cell.colSpan = 2;
+        const heading = document.createElement("strong");
+        heading.textContent = label;
+        cell.append(heading);
+        row.append(cell);
+        return row;
+    }
+
+    function createAddRow(menuDate, meal, dayIndex, mealLabel) {
         const row = document.createElement("tr");
         row.className = "admin-cafeteria-add-row";
-        row.dataset.addRow = menuDate;
+        row.dataset.addRow = `${menuDate}:${meal}`;
         const cell = document.createElement("td");
         cell.colSpan = 2;
         const add = document.createElement("button");
         add.type = "button";
         add.className = "secondary-button";
-        add.textContent = "+ 添加菜品";
-        add.setAttribute("aria-label", `为${weekdays[dayIndex]}添加菜品`);
+        add.textContent = `+ 添加${mealLabel}菜品`;
+        add.setAttribute("aria-label", `为${weekdays[dayIndex]}${mealLabel}添加菜品`);
         add.addEventListener("click", () => {
-            const dishRow = createDishRow(menuDate, "", false, dayIndex);
+            const dishRow = createDishRow(menuDate, meal, "", false, dayIndex);
             row.before(dishRow);
             updateDayRowspan(menuDate);
             dishRow.querySelector("input").focus();
@@ -109,10 +124,15 @@
         body.replaceChildren();
         adminCafeteriaState.originalCounts = new Map();
         week.days.forEach((day, dayIndex) => {
-            const names = day.dishes.length ? day.dishes.map((dish) => dish.name) : [""];
             adminCafeteriaState.originalCounts.set(day.menuDate, day.dishes.length);
-            names.forEach((name, index) => body.append(createDishRow(day.menuDate, name, index === 0, dayIndex)));
-            body.append(createAddRow(day.menuDate, dayIndex));
+            meals.forEach(([meal, mealLabel], mealIndex) => {
+                body.append(createMealHeading(mealLabel));
+                const mealDishes = day.dishes.filter((dish) => dish.meal === meal);
+                const names = mealDishes.length ? mealDishes.map((dish) => dish.name) : [""];
+                names.forEach((name, index) => body.append(createDishRow(day.menuDate, meal, name,
+                    mealIndex === 0 && index === 0, dayIndex)));
+                body.append(createAddRow(day.menuDate, meal, dayIndex, mealLabel));
+            });
             updateDayRowspan(day.menuDate);
         });
         adminCafeteriaState.dirty = false;
@@ -144,11 +164,17 @@
         loadAdminWeek(date);
     }
 
+    function collectMealNames(menuDate, meal) {
+        return [...document.querySelectorAll(`.admin-cafeteria-dish-input[data-menu-date="${menuDate}"][data-meal="${meal}"]`)]
+            .map((input) => input.value.trim()).filter(Boolean);
+    }
+
     function collectWeekDays() {
         return adminCafeteriaState.week.days.map((day) => ({
             menuDate: day.menuDate,
-            names: [...document.querySelectorAll(`.admin-cafeteria-dish-input[data-menu-date="${day.menuDate}"]`)]
-                .map((input) => input.value.trim()).filter(Boolean)
+            breakfast: collectMealNames(day.menuDate, "BREAKFAST"),
+            lunch: collectMealNames(day.menuDate, "LUNCH"),
+            dinner: collectMealNames(day.menuDate, "DINNER")
         }));
     }
 
@@ -202,7 +228,8 @@
         if (!adminCafeteriaState.week || adminCafeteriaState.loading) return;
         const days = collectWeekDays();
         const removed = days.reduce((sum, day) => sum + Math.max(0,
-            (adminCafeteriaState.originalCounts.get(day.menuDate) || 0) - day.names.length), 0);
+            (adminCafeteriaState.originalCounts.get(day.menuDate) || 0)
+            - day.breakfast.length - day.lunch.length - day.dinner.length), 0);
         if (removed > 0 && !window.confirm(`本次保存将减少 ${removed} 个菜品条目，被移除菜品的图片和评价也会一并删除。确定继续吗？`)) return;
         const form = event.currentTarget;
         const button = form.querySelector("button[type=submit]");

@@ -29,17 +29,15 @@ public class CafeteriaService {
     public static final String PENDING_REVIEW = "PENDING_REVIEW";
     public static final String REJECTED = "REJECTED";
     private static final ZoneId CAMPUS_ZONE = ZoneId.of("Asia/Shanghai");
+    private static final List<String> MEALS = List.of("BREAKFAST", "LUNCH", "DINNER");
 
     private final CafeteriaRepository cafeteria;
     private final CafeteriaAiService visionAi;
-    private final ForumAiModerator textAi;
     private final OperationLogRepository logs;
 
-    public CafeteriaService(CafeteriaRepository cafeteria, CafeteriaAiService visionAi,
-                            ForumAiModerator textAi, OperationLogRepository logs) {
+    public CafeteriaService(CafeteriaRepository cafeteria, CafeteriaAiService visionAi, OperationLogRepository logs) {
         this.cafeteria = cafeteria;
         this.visionAi = visionAi;
-        this.textAi = textAi;
         this.logs = logs;
     }
 
@@ -84,12 +82,12 @@ public class CafeteriaService {
                 throw new BusinessException(HttpStatus.BAD_REQUEST,
                         "Week days must be consecutive from Monday / 七天日期必须从周一开始连续填写");
             }
-            List<String> names = cleanDishNames(day.names(), true);
-            totalDishes += names.size();
+            List<DishInput> dishes = mealDishes(day);
+            totalDishes += dishes.size();
             var existing = cafeteria.findMenuByDate(expectedDate);
             if (existing.isPresent()) {
-                removedFiles.addAll(updateDishNames(existing.get().id(), names));
-            } else if (!names.isEmpty()) {
+                removedFiles.addAll(updateDishInputs(existing.get().id(), dishes));
+            } else if (!dishes.isEmpty()) {
                 long menuId;
                 try {
                     menuId = cafeteria.insertMenu(expectedDate, null, null, null, admin);
@@ -97,7 +95,10 @@ public class CafeteriaService {
                     throw new BusinessException(HttpStatus.CONFLICT,
                             "This week was changed by another administrator. Reload and try again. / 本周菜单已被其他管理员修改，请重新读取后再保存");
                 }
-                for (int j = 0; j < names.size(); j++) cafeteria.insertDish(menuId, names.get(j), j);
+                for (int j = 0; j < dishes.size(); j++) {
+                    DishInput dish = dishes.get(j);
+                    cafeteria.insertDish(menuId, dish.name(), dish.meal(), j);
+                }
             }
         }
         logs.add(admin, "表格保存每周菜单", weekStart + " 至 " + weekStart.plusDays(6) + " · " + totalDishes + " 道菜");
@@ -108,20 +109,51 @@ public class CafeteriaService {
     public List<String> updateDishes(long menuId, List<String> requestedNames, String admin) {
         CafeteriaMenu menu = requireMenu(menuId);
         List<String> names = cleanDishNames(requestedNames);
-        List<String> removedFiles = updateDishNames(menuId, names);
+        List<DishInput> dishes = names.stream().map(name -> new DishInput("LUNCH", name)).toList();
+        List<String> removedFiles = updateDishInputs(menuId, dishes);
         logs.add(admin, "修正每日菜单菜品", menu.menuDate() + " · " + names.size() + " 道菜");
         return removedFiles;
     }
 
-    private List<String> updateDishNames(long menuId, List<String> names) {
+    private List<String> updateDishInputs(long menuId, List<DishInput> dishes) {
         List<CafeteriaRepository.DishRow> existing = cafeteria.findDishes(menuId);
+        cafeteria.moveDishOrdersToTemporary(menuId);
         List<String> removedFiles = new ArrayList<>();
-        int shared = Math.min(existing.size(), names.size());
-        for (int i = 0; i < shared; i++) cafeteria.updateDishName(existing.get(i).id(), names.get(i));
-        for (int i = existing.size(); i < names.size(); i++) cafeteria.insertDish(menuId, names.get(i), i);
-        for (int i = names.size(); i < existing.size(); i++) removedFiles.addAll(cafeteria.deleteDish(existing.get(i).id()));
+        for (String meal : MEALS) {
+            List<CafeteriaRepository.DishRow> existingForMeal = existing.stream()
+                    .filter(dish -> meal.equals(dish.meal())).toList();
+            List<DishInput> requestedForMeal = dishes.stream().filter(dish -> meal.equals(dish.meal())).toList();
+            int shared = Math.min(existingForMeal.size(), requestedForMeal.size());
+            for (int i = 0; i < shared; i++) {
+                DishInput requested = requestedForMeal.get(i);
+                cafeteria.updateDish(existingForMeal.get(i).id(), requested.name(), meal, dishes.indexOf(requested));
+            }
+            for (int i = existingForMeal.size(); i < requestedForMeal.size(); i++) {
+                DishInput requested = requestedForMeal.get(i);
+                cafeteria.insertDish(menuId, requested.name(), meal, dishes.indexOf(requested));
+            }
+            for (int i = requestedForMeal.size(); i < existingForMeal.size(); i++) {
+                removedFiles.addAll(cafeteria.deleteDish(existingForMeal.get(i).id()));
+            }
+        }
         cafeteria.touchMenu(menuId);
         return removedFiles;
+    }
+
+    private static List<DishInput> mealDishes(DayInput day) {
+        if (day.names() != null) {
+            return cleanDishNames(day.names(), true).stream().map(name -> new DishInput("LUNCH", name)).toList();
+        }
+        List<DishInput> dishes = new ArrayList<>();
+        addMealDishes(dishes, "BREAKFAST", day.breakfast());
+        addMealDishes(dishes, "LUNCH", day.lunch());
+        addMealDishes(dishes, "DINNER", day.dinner());
+        return dishes;
+    }
+
+    private static void addMealDishes(List<DishInput> dishes, String meal, List<String> requested) {
+        List<String> names = requested == null ? List.of() : cleanDishNames(requested, true);
+        names.forEach(name -> dishes.add(new DishInput(meal, name)));
     }
 
     @Transactional
@@ -146,13 +178,18 @@ public class CafeteriaService {
         if (content.isEmpty() || content.codePointCount(0, content.length()) > 200) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Comments must contain 1–200 characters / 评价须为 1–200 个字符");
         }
-        ForumAiModerator.Decision decision = textAi.moderate(content);
+        boolean preset = phrases().stream().anyMatch(phrase -> normalize(phrase.content()).equals(normalize(content)));
+        ForumAiModerator.Decision decision = preset
+                ? new ForumAiModerator.Decision(ForumAiModerator.DecisionType.APPROVE,
+                    "Preset phrase published directly. / 快捷评价词直接发布。", 1, "SYSTEM_PRESET")
+                : visionAi.moderateComment(content);
         String status = decision.decision() == ForumAiModerator.DecisionType.APPROVE ? APPROVED : PENDING_REVIEW;
         long id = cafeteria.insertComment(dishId, studentHash, studentName, content, status,
                 decision.reason(), decision.confidence(), decision.model());
-        logs.add(studentName, APPROVED.equals(status) ? "AI 通过菜品评价" : "菜品评价转学生审核员", "菜品 #" + dishId + " · 评价 #" + id);
-        String message = APPROVED.equals(status)
-                ? "Comment approved and published. / 评价已通过 AI 审核并公开"
+        logs.add(studentName, preset ? "快捷评价直接发布" : APPROVED.equals(status) ? "普通评价按宽松规则放行" : "菜品评价转学生审核员",
+                "菜品 #" + dishId + " · 评价 #" + id);
+        String message = preset ? "Preset comment published. / 快捷评价已直接发布"
+                : APPROVED.equals(status) ? "Comment published. / 评价已直接发布"
                 : "Comment submitted for student moderator review. / 评价已提交，待学生审核员审核后公开";
         return Map.of("id", id, "dishId", dishId, "moderationStatus", status, "message", message);
     }
@@ -236,7 +273,7 @@ public class CafeteriaService {
         List<CafeteriaMenu.Dish> dishes = rows.stream().map(row -> {
             List<CafeteriaMenu.Photo> dishPhotos = photos.getOrDefault(row.id(), List.of());
             String cover = dishPhotos.isEmpty() ? null : dishPhotos.get(0).imageUrl();
-            return new CafeteriaMenu.Dish(row.id(), row.name(), dishPhotos.size(), cover,
+            return new CafeteriaMenu.Dish(row.id(), row.name(), row.meal(), dishPhotos.size(), cover,
                     List.copyOf(dishPhotos), List.copyOf(comments.getOrDefault(row.id(), List.of())));
         }).toList();
         return new CafeteriaMenu(shell.id(), shell.menuDate(), shell.sourceImageUrl(), shell.rawText(), shell.updatedAt(), dishes);
@@ -283,7 +320,10 @@ public class CafeteriaService {
         return value.strip().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
     }
 
-    public record DayInput(LocalDate menuDate, List<String> names) {}
+    public record DayInput(LocalDate menuDate, List<String> names,
+                           List<String> breakfast, List<String> lunch, List<String> dinner) {}
+
+    public record DishInput(String meal, String name) {}
 
     public record WeekSaveResult(CafeteriaWeek week, List<String> removedFiles) {}
 }

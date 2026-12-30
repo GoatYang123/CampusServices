@@ -15,6 +15,7 @@ public record CafeteriaMenu(
     public record Dish(
             long id,
             String name,
+            String meal,
             long photoCount,
             String coverUrl,
             List<Photo> photos,

@@ -38,6 +38,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -84,6 +86,7 @@ class CafeteriaIntegrationTest {
         when(mediaStorageService.storeCafeteriaImage(any())).thenAnswer(invocation ->
                 new MediaStorageService.StoredMedia("00000000-0000-0000-0000-" + String.format("%012d", FILE_IDS.incrementAndGet()) + ".jpg", "image/jpeg"));
         when(cafeteriaAiService.moderatePhoto(any(byte[].class), anyString())).thenReturn(decision(ForumAiModerator.DecisionType.APPROVE));
+        when(cafeteriaAiService.moderateComment(anyString())).thenReturn(decision(ForumAiModerator.DecisionType.APPROVE));
         when(forumAiModerator.moderate(anyString())).thenReturn(decision(ForumAiModerator.DecisionType.APPROVE));
     }
 
@@ -103,6 +106,7 @@ class CafeteriaIntegrationTest {
                 .andExpect(jsonPath("$.data.id").value(menuId))
                 .andExpect(jsonPath("$.data.dishes.length()").value(2))
                 .andExpect(jsonPath("$.data.dishes[0].name").value("红烧肉"))
+                .andExpect(jsonPath("$.data.dishes[0].meal").value("LUNCH"))
                 .andExpect(jsonPath("$.data.dishes[1].name").value("清炒时蔬"))
                 .andExpect(jsonPath("$.data.dishes[0].photoCount").value(0));
 
@@ -118,6 +122,37 @@ class CafeteriaIntegrationTest {
         mvc.perform(get("/api/cafeteria/menu").param("date", MENU_DATE))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.dishes.length()").value(3));
+    }
+
+    @Test
+    void dailyMenuSeparatesThreeMealsAndPreservesLunchDishIds() throws Exception {
+        Login admin = adminLogin();
+        createMenu(admin);
+        List<Long> originalLunchIds = jdbc.queryForList(
+                "SELECT id FROM cafeteria_dishes WHERE name IN ('红烧肉', '清炒时蔬') ORDER BY id", Long.class);
+        int dayIndex = MENU_LOCAL_DATE.getDayOfWeek().getValue() - 1;
+        mvc.perform(put("/api/admin/cafeteria/week").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(mealPayload(WEEK_START, MENU_LOCAL_DATE,
+                                List.of("豆浆", "包子"), List.of("红烧肉", "清炒时蔬"), List.of("牛肉面")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.days[" + dayIndex + "].dishes.length()").value(5))
+                .andExpect(jsonPath("$.data.days[" + dayIndex + "].dishes[0].meal").value("BREAKFAST"))
+                .andExpect(jsonPath("$.data.days[" + dayIndex + "].dishes[0].name").value("豆浆"))
+                .andExpect(jsonPath("$.data.days[" + dayIndex + "].dishes[2].meal").value("LUNCH"))
+                .andExpect(jsonPath("$.data.days[" + dayIndex + "].dishes[2].name").value("红烧肉"))
+                .andExpect(jsonPath("$.data.days[" + dayIndex + "].dishes[4].meal").value("DINNER"))
+                .andExpect(jsonPath("$.data.days[" + dayIndex + "].dishes[4].name").value("牛肉面"));
+        List<Long> preservedLunchIds = jdbc.queryForList(
+                "SELECT id FROM cafeteria_dishes WHERE name IN ('红烧肉', '清炒时蔬') ORDER BY id", Long.class);
+        assertThat(preservedLunchIds).isEqualTo(originalLunchIds);
+
+        mvc.perform(put("/api/admin/cafeteria/week").session(admin.session)
+                        .header("X-CSRF-Token", admin.csrf).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(weekPayload(WEEK_START, MENU_LOCAL_DATE, List.of("午餐兼容菜")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.days[" + dayIndex + "].dishes.length()").value(1))
+                .andExpect(jsonPath("$.data.days[" + dayIndex + "].dishes[0].meal").value("LUNCH"));
     }
 
     @Test
@@ -204,7 +239,7 @@ class CafeteriaIntegrationTest {
                         .content(objectMapper.writeValueAsString(Map.of("content", "太咸"))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.moderationStatus").value("APPROVED"));
 
-        when(forumAiModerator.moderate(anyString())).thenReturn(decision(ForumAiModerator.DecisionType.REVIEW));
+        when(cafeteriaAiService.moderateComment("需要人工判断的评价")).thenReturn(decision(ForumAiModerator.DecisionType.REVIEW));
         MvcResult pending = mvc.perform(post("/api/cafeteria/dishes/{id}/comments", dishId).session(student.session)
                         .header("X-CSRF-Token", student.csrf).contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("content", "需要人工判断的评价"))))
@@ -227,6 +262,36 @@ class CafeteriaIntegrationTest {
                         .header("X-CSRF-Token", student.csrf).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"不允许回复\"}"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void presetCommentsSkipReviewAndOrdinaryCommentsFailOpen() throws Exception {
+        Login admin = adminLogin();
+        long dishId = firstDishId(createMenu(admin));
+        Login student = login("张三");
+        mvc.perform(post("/api/cafeteria/dishes/{id}/comments", dishId).session(student.session)
+                        .header("X-CSRF-Token", student.csrf).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("content", "太咸"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.moderationStatus").value("APPROVED"))
+                .andExpect(jsonPath("$.data.message").value(org.hamcrest.Matchers.containsString("快捷评价已直接发布")));
+        verify(cafeteriaAiService, never()).moderateComment("太咸");
+        verify(forumAiModerator, never()).moderate(anyString());
+        mvc.perform(get("/api/cafeteria/menu").param("date", MENU_DATE))
+                .andExpect(jsonPath("$.data.dishes[0].comments.length()").value(1))
+                .andExpect(jsonPath("$.data.dishes[0].comments[0].content").value("太咸"));
+        assertThat(jdbc.queryForObject("SELECT moderated_by FROM cafeteria_comments WHERE content = '太咸'", String.class))
+                .isEqualTo("SYSTEM");
+
+        mvc.perform(post("/api/cafeteria/dishes/{id}/comments", dishId).session(student.session)
+                        .header("X-CSRF-Token", student.csrf).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("content", "普通口味反馈"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.moderationStatus").value("APPROVED"));
+        verify(cafeteriaAiService).moderateComment("普通口味反馈");
+        CafeteriaAiService withoutKey = new CafeteriaAiService(objectMapper, "", "", "test-model", 5);
+        assertThat(withoutKey.moderateComment("任何普通评价").decision())
+                .isEqualTo(ForumAiModerator.DecisionType.APPROVE);
     }
 
     @Test
@@ -263,13 +328,14 @@ class CafeteriaIntegrationTest {
         String adminScript = Files.readString(Path.of("src/main/resources/static/admin-cafeteria.js"), StandardCharsets.UTF_8);
         String css = Files.readString(Path.of("src/main/resources/static/cafeteria.css"), StandardCharsets.UTF_8);
         assertThat(index).contains("id=\"cafeteria-nav\"", "id=\"cafeteria-view\"", "cafeteria.js", "cafeteria.css", "1.3.7",
-                "id=\"cafeteria-week-days\"", "id=\"cafeteria-previous-week\"", "id=\"cafeteria-next-week\"", "20261230-weekly-menu");
+                "id=\"cafeteria-week-days\"", "id=\"cafeteria-previous-week\"", "id=\"cafeteria-next-week\"", "20261230-meal-menu",
+                "https://github.com/GoatYang123/CampusServices", "rel=\"noopener noreferrer\"");
         assertThat(admin).contains("data-admin-panel=\"cafeteria\"", "admin-cafeteria.js", "id=\"admin-cafeteria-week-form\"",
-                "id=\"admin-cafeteria-week-body\"", "20261230-weekly-table")
+                "id=\"admin-cafeteria-week-body\"", "20261230-meal-table-2")
                 .doesNotContain("admin-cafeteria-upload-form", "admin-cafeteria-image", "MENU OCR", "Recognize &amp; publish");
-        assertThat(script).contains("const form = event.currentTarget;", "form.reset()", "/api/cafeteria/week", "renderWeekDays")
+        assertThat(script).contains("const form = event.currentTarget;", "form.reset()", "/api/cafeteria/week", "renderWeekDays", "cafeteria-meal-section")
                 .doesNotContain("event.currentTarget.reset()", "AI 识别菜单");
-        assertThat(adminScript).contains("/api/admin/cafeteria/week", "method: \"PUT\"", "createDishRow", "collectWeekDays")
+        assertThat(adminScript).contains("/api/admin/cafeteria/week", "method: \"PUT\"", "createDishRow", "collectWeekDays", "collectMealNames", "day.breakfast.length", "day.lunch.length", "day.dinner.length", "BREAKFAST", "LUNCH", "DINNER")
                 .doesNotContain("admin-cafeteria-image", "recognizeMenu", "AI 识别");
         assertThat(CafeteriaAiService.class.getMethods()).noneMatch(method -> method.getName().equals("recognizeMenu"));
         assertThat(css).contains("#admin-cafeteria-week-form { min-width: 0; }", ".admin-cafeteria-week-table-wrap { width: 100%; min-width: 0;",
@@ -302,6 +368,19 @@ class CafeteriaIntegrationTest {
         for (int i = 0; i < 7; i++) {
             LocalDate menuDate = weekStart.plusDays(i);
             days.add(Map.of("menuDate", menuDate.toString(), "names", menuDate.equals(dishDate) ? names : List.of()));
+        }
+        return Map.of("weekStart", weekStart.toString(), "days", days);
+    }
+
+    private static Map<String, Object> mealPayload(LocalDate weekStart, LocalDate dishDate,
+                                                   List<String> breakfast, List<String> lunch, List<String> dinner) {
+        List<Map<String, Object>> days = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            LocalDate menuDate = weekStart.plusDays(i);
+            days.add(Map.of("menuDate", menuDate.toString(),
+                    "breakfast", menuDate.equals(dishDate) ? breakfast : List.of(),
+                    "lunch", menuDate.equals(dishDate) ? lunch : List.of(),
+                    "dinner", menuDate.equals(dishDate) ? dinner : List.of()));
         }
         return Map.of("weekStart", weekStart.toString(), "days", days);
     }

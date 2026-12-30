@@ -8,13 +8,13 @@
     <title>Station Console · 校园服务</title>
     <link rel="icon" href="/favicon.svg?v=1.3.7" type="image/svg+xml">
     <link rel="stylesheet" href="/styles.css?v=1.3.7&amp;r=20261223-skins">
-    <link rel="stylesheet" href="/cafeteria.css?v=1.3.7&amp;r=20261230-weekly-menu">
+    <link rel="stylesheet" href="/cafeteria.css?v=1.3.7&amp;r=20261230-meal-menu">
     <link rel="stylesheet" href="/design.css?v=1.3.7&amp;r=20261229-original-blue-home">
     <script src="/motion.js?v=1.3.7&amp;r=20261226-forum-toggle" defer></script>
     <script src="/skin.js?v=1.3.7&amp;r=20261229-procedural-backgrounds" defer></script>
     <script src="/admin.js?v=1.3.7&amp;r=20261229-visibility" defer></script>
     <script src="/admin-bulk.js?v=1.3.7" defer></script>
-    <script src="/admin-cafeteria.js?v=1.3.7&amp;r=20261230-weekly-table" defer></script>
+    <script src="/admin-cafeteria.js?v=1.3.7&amp;r=20261230-meal-table-2" defer></script>
 </head>
 <body class="admin-page notranslate" translate="no" data-skin="LIGHT">
 <canvas class="ambient-background" aria-hidden="true"></canvas>
@@ -109,7 +109,7 @@
         </section>
 
         <section id="admin-panel-cafeteria" class="admin-panel hidden">
-            <div class="list-heading"><div><p class="eyebrow">WEEKLY CAFETERIA</p><h2>Cafeteria menu management</h2><p class="section-zh">食堂每周菜单管理</p><p class="muted">以周为单位，通过表格录入周一至周日的菜品；不使用菜单图片或 AI 识别。</p></div></div>
+            <div class="list-heading"><div><p class="eyebrow">WEEKLY CAFETERIA</p><h2>Cafeteria menu management</h2><p class="section-zh">食堂每周菜单管理</p><p class="muted">以周为单位，通过表格录入周一至周日每天的早餐、午餐和晚餐；不使用菜单图片或 AI 识别。</p></div></div>
             <div class="admin-cafeteria-grid">
                 <section class="card admin-cafeteria-card admin-cafeteria-week-card">
                     <p class="eyebrow">WEEKLY MENU TABLE</p><h3>Edit a weekly menu <span class="label-zh">编辑每周菜单</span></h3>
@@ -128,7 +128,7 @@
                         </div>
                         <button class="primary-button" type="submit">Save weekly menu <span class="button-zh">保存整周菜单</span></button>
                         <p id="admin-cafeteria-week-message" class="form-success" role="status"></p>
-                        <p class="field-hint">每天可留空，也可逐行添加菜品。保存减少菜品条目时，被移除菜品的图片和评价会一并删除，操作前会再次确认。</p>
+                        <p class="field-hint">每天按早餐、午餐、晚餐分组，可留空或逐行添加菜品。保存减少菜品条目时，被移除菜品的图片和评价会一并删除，操作前会再次确认。</p>
                     </form>
                 </section>
                 <section class="card admin-cafeteria-card">
