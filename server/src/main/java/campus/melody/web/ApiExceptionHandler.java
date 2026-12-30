@@ -28,6 +28,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -48,6 +49,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(value={MaxUploadSizeExceededException.class})
     ResponseEntity<Map<String, Object>> handleUploadLimit(MaxUploadSizeExceededException maxUploadSizeExceededException) {
         return this.error(HttpStatus.PAYLOAD_TOO_LARGE, "Images are limited to 2M, avatars to 1M, videos to 100M, and TXT files to 1 MB / \u8bba\u575b\u56fe\u7247\u4e0d\u80fd\u8d85\u8fc7 2M\uff0c\u5934\u50cf\u4e0d\u80fd\u8d85\u8fc7 1M\uff0c\u89c6\u9891\u4e0d\u80fd\u8d85\u8fc7 100M\uff0cTXT \u6587\u4ef6\u4e0d\u80fd\u8d85\u8fc7 1 MB");
+    }
+
+    @ExceptionHandler(value={NoResourceFoundException.class})
+    ResponseEntity<Map<String, Object>> handleNotFound(NoResourceFoundException exception) {
+        return this.error(HttpStatus.NOT_FOUND, "Resource not found / 请求的资源不存在");
     }
 
     @ExceptionHandler(value={Exception.class})

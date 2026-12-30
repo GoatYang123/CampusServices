@@ -17,7 +17,8 @@ public class SettingsRepository {
     public AppSettings get() {
         return jdbc.queryForObject("""
                 SELECT site_name, site_description, announcement, rules,
-                       registration_open, requests_open, votes_open, forum_open, volunteer_graduation_hours,
+                       registration_open, requests_open, votes_open, forum_open,
+                       melody_open, volunteer_open, cafeteria_open, gpa_open, volunteer_graduation_hours,
                        forum_title, forum_subtitle, melody_title, melody_subtitle,
                        volunteer_title, volunteer_subtitle, gpa_title, gpa_subtitle, site_skin,
                        song_review_required, semester_request_limit, updated_at
@@ -27,6 +28,8 @@ public class SettingsRepository {
                 rs.getString("announcement"), rs.getString("rules"),
                 rs.getBoolean("registration_open"), rs.getBoolean("requests_open"),
                 rs.getBoolean("votes_open"), rs.getBoolean("forum_open"),
+                rs.getBoolean("melody_open"), rs.getBoolean("volunteer_open"),
+                rs.getBoolean("cafeteria_open"), rs.getBoolean("gpa_open"),
                 rs.getDouble("volunteer_graduation_hours"),
                 rs.getString("forum_title"), rs.getString("forum_subtitle"),
                 rs.getString("melody_title"), rs.getString("melody_subtitle"),
@@ -38,6 +41,7 @@ public class SettingsRepository {
 
     public void update(String siteName, String siteDescription, String announcement, String rules,
             boolean registrationOpen, boolean requestsOpen, boolean votesOpen, boolean forumOpen,
+            boolean melodyOpen, boolean volunteerOpen, boolean cafeteriaOpen, boolean gpaOpen,
             double volunteerGraduationHours, String forumTitle, String forumSubtitle,
             String melodyTitle, String melodySubtitle, String volunteerTitle, String volunteerSubtitle,
             String gpaTitle, String gpaSubtitle, String siteSkin,
@@ -46,13 +50,15 @@ public class SettingsRepository {
                 UPDATE app_settings
                 SET site_name = ?, site_description = ?, announcement = ?, rules = ?,
                     registration_open = ?, requests_open = ?, votes_open = ?, forum_open = ?,
+                    melody_open = ?, volunteer_open = ?, cafeteria_open = ?, gpa_open = ?,
                     volunteer_graduation_hours = ?, forum_title = ?, forum_subtitle = ?,
                     melody_title = ?, melody_subtitle = ?, volunteer_title = ?, volunteer_subtitle = ?,
                     gpa_title = ?, gpa_subtitle = ?, site_skin = ?,
                     song_review_required = ?, semester_request_limit = ?, updated_at = ?
                 WHERE id = 1
                 """, siteName, siteDescription, announcement, rules,
-                registrationOpen, requestsOpen, votesOpen, forumOpen, volunteerGraduationHours,
+                registrationOpen, requestsOpen, votesOpen, forumOpen,
+                melodyOpen, volunteerOpen, cafeteriaOpen, gpaOpen, volunteerGraduationHours,
                 forumTitle, forumSubtitle, melodyTitle, melodySubtitle, volunteerTitle, volunteerSubtitle,
                 gpaTitle, gpaSubtitle, siteSkin, songReviewRequired, semesterRequestLimit,
                 Timestamp.from(Instant.now()));

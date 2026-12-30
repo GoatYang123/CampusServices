@@ -48,7 +48,7 @@ function showAdminLogin(message = "") {
 async function showAdminApp(session) {
     adminState.name = session.name;
     adminState.superAdmin = session.superAdmin === true;
-    // 皮肤配置入口只向超级管理员展示，普通管理员继续使用原后台功能。
+    // 所有白名单管理员均可使用皮肤配置。
     $(".skin-settings-card")?.classList.toggle("hidden", !adminState.superAdmin);
     $("#admin-login-view").classList.add("hidden");
     $("#admin-app-view").classList.remove("hidden");
@@ -388,6 +388,30 @@ $("#teacher-add-form").addEventListener("submit", async (event) => {
     } catch (error) { handleError(error); } finally { button.disabled = false; }
 });
 
+$("#teacher-password-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("button[type=submit]");
+    const message = $("#teacher-password-message");
+    button.disabled = true;
+    message.textContent = "";
+    try {
+        await api("/api/admin/teacher-password", {
+            method: "PATCH",
+            body: JSON.stringify({
+                newPassword: $("#teacher-new-password").value,
+                confirmPassword: $("#teacher-confirm-password").value
+            })
+        });
+        message.textContent = "Teacher password updated. It is effective immediately. / 教师统一密码已修改并立即生效";
+        form.reset();
+        toast("Teacher password updated / 教师统一密码已修改");
+    } catch (error) {
+        message.textContent = error.message;
+        handleError(error);
+    } finally { button.disabled = false; }
+});
+
 async function loadTeacherList() {
     try {
         const teachers = await api("/api/admin/teachers");
@@ -474,7 +498,7 @@ function populateSloganInputs(settings) {
 async function loadSettings() {
     try {
         const settings = await api("/api/admin/settings");
-        // 所有管理员界面跟随当前网站皮肤，但配置权限仍只属超级管理员。
+        // 所有管理员界面跟随当前网站皮肤，所有白名单管理员均可修改。
         window.CampusSkin?.apply(settings.siteSkin || "LIGHT");
         $("#setting-site-name").value = settings.siteName;
         $("#setting-site-description").value = settings.siteDescription;
@@ -490,6 +514,10 @@ async function loadSettings() {
         $("#setting-requests-open").checked = settings.requestsOpen;
         $("#setting-votes-open").checked = settings.votesOpen;
         $("#setting-forum-open").checked = settings.forumOpen !== false;
+        $("#setting-melody-open").checked = settings.melodyOpen !== false;
+        $("#setting-volunteer-open").checked = settings.volunteerOpen !== false;
+        $("#setting-cafeteria-open").checked = settings.cafeteriaOpen !== false;
+        $("#setting-gpa-open").checked = settings.gpaOpen !== false;
     } catch (error) { handleError(error); }
 }
 
@@ -727,6 +755,7 @@ $$('[data-admin-panel]').forEach((tab) => tab.addEventListener("click", () => {
     if (adminState.panel === "logs") loadLogs();
     if (adminState.panel === "updates") loadUpdates();
     if (adminState.panel === "settings") loadSettings();
+    if (adminState.panel === "cafeteria") window.loadCafeteriaAdmin?.();
     if (adminState.panel === "students") {
         loadStudents();
         loadTeacherList();
@@ -750,6 +779,10 @@ $("#settings-form").addEventListener("submit", async (event) => {
                 requestsOpen: $("#setting-requests-open").checked,
                 votesOpen: $("#setting-votes-open").checked,
                 forumOpen: $("#setting-forum-open").checked,
+                melodyOpen: $("#setting-melody-open").checked,
+                volunteerOpen: $("#setting-volunteer-open").checked,
+                cafeteriaOpen: $("#setting-cafeteria-open").checked,
+                gpaOpen: $("#setting-gpa-open").checked,
                 volunteerGraduationHours: Number($("#setting-volunteer-graduation-hours").value),
                 siteSkin: $("#setting-site-skin").value,
                 ...Object.fromEntries(SLOGAN_FIELDS.map(field => {

@@ -10,3 +10,12 @@ SELECT 1,
     TRUE,
     CURRENT_TIMESTAMP
 WHERE NOT EXISTS (SELECT 1 FROM app_settings WHERE id = 1);
+
+
+INSERT INTO cafeteria_comment_phrases (content, item_order, enabled) SELECT '太咸', 0, TRUE WHERE NOT EXISTS (SELECT 1 FROM cafeteria_comment_phrases WHERE content = '太咸');
+INSERT INTO cafeteria_comment_phrases (content, item_order, enabled) SELECT '太淡', 1, TRUE WHERE NOT EXISTS (SELECT 1 FROM cafeteria_comment_phrases WHERE content = '太淡');
+INSERT INTO cafeteria_comment_phrases (content, item_order, enabled) SELECT '有腥味', 2, TRUE WHERE NOT EXISTS (SELECT 1 FROM cafeteria_comment_phrases WHERE content = '有腥味');
+INSERT INTO cafeteria_comment_phrases (content, item_order, enabled) SELECT '有膻味', 3, TRUE WHERE NOT EXISTS (SELECT 1 FROM cafeteria_comment_phrases WHERE content = '有膻味');
+INSERT INTO cafeteria_comment_phrases (content, item_order, enabled) SELECT '没熟', 4, TRUE WHERE NOT EXISTS (SELECT 1 FROM cafeteria_comment_phrases WHERE content = '没熟');
+INSERT INTO cafeteria_comment_phrases (content, item_order, enabled) SELECT '有异味', 5, TRUE WHERE NOT EXISTS (SELECT 1 FROM cafeteria_comment_phrases WHERE content = '有异味');
+INSERT INTO cafeteria_comment_phrases (content, item_order, enabled) SELECT '有异物', 6, TRUE WHERE NOT EXISTS (SELECT 1 FROM cafeteria_comment_phrases WHERE content = '有异物');

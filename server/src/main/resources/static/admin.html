@@ -6,19 +6,21 @@
     <meta name="theme-color" content="#f5f5f7">
     <meta name="description" content="Campus Services station console. 校园服务广播站管理后台。">
     <title>Station Console · 校园服务</title>
-    <link rel="icon" href="/favicon.svg?v=1.3.6.1225V2" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css?v=1.3.6.1225V2&amp;r=20261223-skins">
-    <script src="/motion.js?v=1.3.6.1225V2&amp;r=20261226-forum-toggle" defer></script>
-    <script src="/skin.js?v=1.3.6.1225V2&amp;r=20261225-admin-skins" defer></script>
-    <script src="/admin.js?v=1.3.6.1225V2&amp;r=20261225-admin-skins" defer></script>
-    <script src="/admin-bulk.js?v=1.3.6.1225V2" defer></script>
-    <script src="/background.js?v=1.3.6.1225V2" defer></script>
+    <link rel="icon" href="/favicon.svg?v=1.3.7" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=1.3.7&amp;r=20261223-skins">
+    <link rel="stylesheet" href="/cafeteria.css?v=1.3.7&amp;r=20261230-weekly-menu">
+    <link rel="stylesheet" href="/design.css?v=1.3.7&amp;r=20261229-original-blue-home">
+    <script src="/motion.js?v=1.3.7&amp;r=20261226-forum-toggle" defer></script>
+    <script src="/skin.js?v=1.3.7&amp;r=20261229-procedural-backgrounds" defer></script>
+    <script src="/admin.js?v=1.3.7&amp;r=20261229-visibility" defer></script>
+    <script src="/admin-bulk.js?v=1.3.7" defer></script>
+    <script src="/admin-cafeteria.js?v=1.3.7&amp;r=20261230-weekly-table" defer></script>
 </head>
 <body class="admin-page notranslate" translate="no" data-skin="LIGHT">
 <canvas class="ambient-background" aria-hidden="true"></canvas>
 <header class="site-header admin-header">
     <div class="header-inner">
-        <div class="brand admin-brand" aria-label="校园服务管理后台 / Campus Services station console"><img class="brand-mark brand-logo" src="/favicon.svg?v=1.3.6.1225V2" alt="" aria-hidden="true"><span><strong>校园服务</strong><small>Campus Services</small></span></div>
+        <div class="brand admin-brand" aria-label="校园服务管理后台 / Campus Services station console"><img class="brand-mark brand-logo" src="/favicon.svg?v=1.3.7" alt="" aria-hidden="true"><span><strong>校园服务</strong><small>Campus Services</small></span></div>
     </div>
 </header>
 <main class="admin-shell">
@@ -38,7 +40,7 @@
     <section id="admin-app-view" class="hidden">
         <div class="admin-title-row"><div><p class="eyebrow">STATION OVERVIEW</p><h1>Station console</h1><p class="section-zh">校园广播站管理</p><p class="muted">Manage students, site settings and release history in one place. / 统一管理学生、网站设置与更新记录。</p></div><button id="admin-logout" class="secondary-button" type="button">Sign out <span class="button-zh">退出登录</span></button></div>
         <section class="stats-row admin-stats"><article><strong id="admin-review-count">0</strong><div><span>Awaiting review</span><small>待审核</small></div></article><article><strong id="admin-pending-count">0</strong><div><span>Up Next</span><small>待播歌曲</small></div></article><article><strong id="admin-played-count">0</strong><div><span>Played</span><small>已播歌曲</small></div></article><article><strong id="admin-student-count">0</strong><div><span>Students</span><small>名单学生</small></div></article></section>
-        <div class="content-tabs admin-tabs" role="tablist" aria-label="Console sections / 后台功能"><span class="segmented-indicator" aria-hidden="true"></span><button class="tab active" data-admin-panel="students" type="button">Students <span class="tab-zh">学生管理</span></button><button class="tab" data-admin-panel="settings" type="button">Settings <span class="tab-zh">网站与开放设置</span></button><button class="tab" data-admin-panel="logs" type="button">Activity <span class="tab-zh">操作日志</span></button><button class="tab" data-admin-panel="updates" type="button">Updates <span class="tab-zh">更新记录</span></button></div>
+        <div class="content-tabs admin-tabs" role="tablist" aria-label="Console sections / 后台功能"><span class="segmented-indicator" aria-hidden="true"></span><button class="tab active" data-admin-panel="students" type="button">Students <span class="tab-zh">学生管理</span></button><button class="tab" data-admin-panel="settings" type="button">Settings <span class="tab-zh">网站与开放设置</span></button><button class="tab" data-admin-panel="cafeteria" type="button">Cafeteria <span class="tab-zh">每日菜品</span></button><button class="tab" data-admin-panel="logs" type="button">Activity <span class="tab-zh">操作日志</span></button><button class="tab" data-admin-panel="updates" type="button">Updates <span class="tab-zh">更新记录</span></button></div>
 
         <section id="admin-panel-students" class="admin-panel">
             <div class="list-heading"><div><p class="eyebrow">STUDENT ROSTER</p><h2>Student management</h2><p class="section-zh">学生名单管理</p><p class="muted">Changes are saved directly to students.txt. / 增删操作将直接写入 students.txt。</p></div></div>
@@ -61,6 +63,15 @@
                 <div class="teacher-selection-actions"><label class="teacher-select-all"><input id="teacher-select-all" type="checkbox"> Select all <span class="label-zh">全选</span></label><button id="teacher-delete-selected" class="table-button danger" type="button" disabled>Delete selected <span class="label-zh">批量删除</span></button></div>
                 <div id="teacher-list" class="teacher-list" aria-live="polite"></div>
             </section>
+            <section class="card settings-card teacher-password-card" aria-labelledby="teacher-password-title">
+                <div class="section-heading"><div><p class="eyebrow">TEACHER CREDENTIALS</p><h3 id="teacher-password-title">Teacher password <span class="label-zh">教师统一密码</span></h3><p class="muted">Changes take effect immediately and persist after restart. The current password is never displayed. / 修改后立即生效，重启后仍保留；当前密码不会显示。</p></div></div>
+                <form id="teacher-password-form" class="student-add-form">
+                    <div><label for="teacher-new-password">New password <span class="label-zh">新教师密码</span></label><input id="teacher-new-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></div>
+                    <div><label for="teacher-confirm-password">Confirm password <span class="label-zh">确认新密码</span></label><input id="teacher-confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></div>
+                    <button class="primary-button" type="submit">Update password <span class="button-zh">统一修改密码</span></button>
+                    <p id="teacher-password-message" class="form-success" role="status" aria-live="polite"></p>
+                </form>
+            </section>
         </section>
 
         <section id="admin-panel-settings" class="admin-panel hidden">
@@ -69,7 +80,7 @@
                 <label for="setting-site-name">Website name <span class="label-zh">网站名称</span></label><input id="setting-site-name" type="text" maxlength="120" required>
                 <label for="setting-site-description">Website introduction <span class="label-zh">网站简介</span></label><textarea id="setting-site-description" rows="3" maxlength="2000" required></textarea>
                 <p class="field-hint settings-hint">Shown on the student site and in the browser title. / 将显示在学生端品牌区域、简介及浏览器标题中。</p>
-<section class="skin-settings-card hidden" aria-labelledby="site-skin-heading"><div class="skin-settings-head"><div><p class="eyebrow">APPEARANCE</p><h3 id="site-skin-heading">Website skin <span class="label-zh">网站皮肤</span></h3><p class="muted">Pick a look for the student site and GPA page, preview it below, then save to publish. / 为学生端与 GPA 页面选择皮肤，可在下方预览；保存后生效。</p></div><div class="skin-select-wrap"><label for="setting-site-skin">Active skin <span class="label-zh">当前皮肤</span></label><select id="setting-site-skin"><option value="LIGHT">Default light / 默认浅色</option><option value="DARK">Dark night / 黑夜模式</option><option value="CHRISTMAS">Christmas / 圣诞模式</option><option value="SPRING_FESTIVAL">Spring Festival / 春节模式</option><option value="SPRING_EQUINOX">Spring Equinox / 春分模式</option></select></div></div><div class="skin-choice-grid" role="group" aria-label="Skin preview choices / 皮肤预览与选择"><button class="skin-choice" type="button" data-skin-choice="LIGHT" aria-pressed="true"><span class="skin-choice-swatch skin-choice-swatch-light" aria-hidden="true"></span><span class="skin-choice-copy"><strong>Default light <span class="label-zh">默认浅色</span></strong><small>柔和极光 · 原始设计</small></span></button><button class="skin-choice" type="button" data-skin-choice="DARK" aria-pressed="false"><span class="skin-choice-swatch skin-choice-swatch-dark" aria-hidden="true"></span><span class="skin-choice-copy"><strong>Dark night <span class="label-zh">黑夜模式</span></strong><small>星月夜空 · 流星</small></span></button><button class="skin-choice" type="button" data-skin-choice="CHRISTMAS" aria-pressed="false"><span class="skin-choice-swatch skin-choice-swatch-christmas" aria-hidden="true"></span><span class="skin-choice-copy"><strong>Christmas <span class="label-zh">圣诞模式</span></strong><small>极光 · 飘雪 · 松林</small></span></button><button class="skin-choice" type="button" data-skin-choice="SPRING_FESTIVAL" aria-pressed="false"><span class="skin-choice-swatch skin-choice-swatch-spring_festival" aria-hidden="true"></span><span class="skin-choice-copy"><strong>Spring Festival <span class="label-zh">春节模式</span></strong><small>烟花 · 灯笼 · 金尘</small></span></button><button class="skin-choice" type="button" data-skin-choice="SPRING_EQUINOX" aria-pressed="false"><span class="skin-choice-swatch skin-choice-swatch-spring_equinox" aria-hidden="true"></span><span class="skin-choice-copy"><strong>Spring Equinox <span class="label-zh">春分模式</span></strong><small>柳岸 · 小桥 · 流水</small></span></button></div><p class="field-hint settings-hint">The tiles are previews; the live student site animates its background. Saving applies the skin to the forum, melody, volunteer, GPA and other student pages at once. / 上方方块为静态预览，学生端背景会动态呈现；保存后论坛、点歌、志愿服务与 GPA 等学生页面同步换肤。</p></section>
+<section class="skin-settings-card hidden" aria-labelledby="site-skin-heading"><div class="skin-settings-head"><div><p class="eyebrow">APPEARANCE</p><h3 id="site-skin-heading">Website skin <span class="label-zh">网站皮肤</span></h3><p class="muted">Pick a look for the student site and GPA page, preview it below, then save to publish. / 为学生端与 GPA 页面选择皮肤，可在下方预览；保存后生效。</p></div><div class="skin-select-wrap"><label for="setting-site-skin">Active skin <span class="label-zh">当前皮肤</span></label><select id="setting-site-skin"><option value="LIGHT">Default light / 默认浅色</option><option value="DARK">Dark night / 黑夜模式</option><option value="CHRISTMAS">Christmas / 圣诞模式</option><option value="SPRING_FESTIVAL">Spring Festival / 春节模式</option><option value="SPRING_EQUINOX">Spring Equinox / 春分模式</option></select></div></div><div class="skin-choice-grid" role="group" aria-label="Skin preview choices / 皮肤预览与选择"><button class="skin-choice" type="button" data-skin-choice="LIGHT" aria-pressed="true"><span class="skin-choice-swatch skin-choice-swatch-light" aria-hidden="true"></span><span class="skin-choice-copy"><strong>Default light <span class="label-zh">默认浅色</span></strong><small>蓝色丝带 · 微粒</small></span></button><button class="skin-choice" type="button" data-skin-choice="DARK" aria-pressed="false"><span class="skin-choice-swatch skin-choice-swatch-dark" aria-hidden="true"></span><span class="skin-choice-copy"><strong>Dark night <span class="label-zh">黑夜模式</span></strong><small>星轨 · 星座 · 弯月</small></span></button><button class="skin-choice" type="button" data-skin-choice="CHRISTMAS" aria-pressed="false"><span class="skin-choice-swatch skin-choice-swatch-christmas" aria-hidden="true"></span><span class="skin-choice-copy"><strong>Christmas <span class="label-zh">圣诞模式</span></strong><small>极光 · 飘雪 · 松林</small></span></button><button class="skin-choice" type="button" data-skin-choice="SPRING_FESTIVAL" aria-pressed="false"><span class="skin-choice-swatch skin-choice-swatch-spring_festival" aria-hidden="true"></span><span class="skin-choice-copy"><strong>Spring Festival <span class="label-zh">春节模式</span></strong><small>灯河 · 灯笼 · 烟花</small></span></button><button class="skin-choice" type="button" data-skin-choice="SPRING_EQUINOX" aria-pressed="false"><span class="skin-choice-swatch skin-choice-swatch-spring_equinox" aria-hidden="true"></span><span class="skin-choice-copy"><strong>Spring Equinox <span class="label-zh">春分模式</span></strong><small>雨园 · 柳枝 · 花瓣</small></span></button></div><p class="field-hint settings-hint">The tiles are previews; the live student site animates its background. Saving applies the skin to the forum, melody, volunteer, GPA and other student pages at once. / 上方方块为静态预览，学生端背景会动态呈现；保存后论坛、点歌、志愿服务与 GPA 等学生页面同步换肤。</p></section>
                 <div class="slogan-settings-grid">
                     <section class="slogan-settings-card"><h3>Forum <span class="label-zh">论坛欢迎区</span></h3><label for="setting-forum-title">Main title <span class="label-zh">主标题</span></label><input id="setting-forum-title" maxlength="120" required><label for="setting-forum-subtitle">Subtitle <span class="label-zh">副标题</span></label><input id="setting-forum-subtitle" maxlength="240" required></section>
                     <section class="slogan-settings-card"><h3>Melody <span class="label-zh">点歌台欢迎区</span></h3><label for="setting-melody-title">Main title <span class="label-zh">主标题</span></label><input id="setting-melody-title" maxlength="120" required><label for="setting-melody-subtitle">Subtitle <span class="label-zh">副标题</span></label><input id="setting-melody-subtitle" maxlength="240" required></section>
@@ -81,9 +92,57 @@
                 <label for="setting-rules">Guidelines, one per line <span class="label-zh">点歌规则（每行一条）</span></label><textarea id="setting-rules" rows="9" maxlength="10000" required></textarea>
                 <label for="setting-volunteer-graduation-hours">Graduation volunteer hours <span class="label-zh">毕业所需志愿时长（小时）</span></label><input id="setting-volunteer-graduation-hours" type="number" min="0.5" max="1000" step="0.5" required>
                 <p class="field-hint settings-hint">Default: 40 hours. Changes appear on the volunteer page immediately. / 默认 40 小时，保存后立即显示在志愿服务页面。</p>
-                <div class="switch-grid"><label class="switch-card"><span><strong>Allow student registration</strong><small>开放学生注册 · 关闭后注册页显示提示，服务端拒绝所有新注册</small></span><input id="setting-registration-open" type="checkbox" role="switch"></label><label class="switch-card"><span><strong>Accept song requests</strong><small>开放学生点歌 · 关闭后服务端将拒绝所有新点歌</small></span><input id="setting-requests-open" type="checkbox" role="switch"></label><label class="switch-card"><span><strong>Enable voting</strong><small>开放歌曲投票 · 关闭后学生无法新增或取消投票</small></span><input id="setting-votes-open" type="checkbox" role="switch"></label><label class="switch-card"><span><strong>Enable forum</strong><small>开放论坛 · 关闭后进入维护页，帖子及互动全部暂停，历史数据保留</small></span><input id="setting-forum-open" type="checkbox" role="switch"></label></div>
+                <fieldset class="service-visibility-settings">
+                    <legend>Feature availability <span class="label-zh">栏目下架与恢复</span></legend>
+                    <p class="field-hint settings-hint">关闭任一栏目后，学生导航和主页服务索引立即隐藏该栏目，相关接口返回维护状态；所有历史数据保留，重新开启即可恢复。Home 始终保留。</p>
+                    <div class="switch-grid">
+                        <label class="switch-card"><span><strong>Show forum</strong><small>上架论坛 · 关闭后下架论坛及帖子互动</small></span><input id="setting-forum-open" type="checkbox" role="switch"></label>
+                        <label class="switch-card"><span><strong>Show melody</strong><small>上架点歌台 · 关闭后下架点歌、投票与播放</small></span><input id="setting-melody-open" type="checkbox" role="switch"></label>
+                        <label class="switch-card"><span><strong>Show volunteer</strong><small>上架志愿服务 · 关闭后下架志愿项目与报名</small></span><input id="setting-volunteer-open" type="checkbox" role="switch"></label>
+                        <label class="switch-card"><span><strong>Show cafeteria</strong><small>上架食堂每日菜品 · 关闭后下架菜单、图片与评价</small></span><input id="setting-cafeteria-open" type="checkbox" role="switch"></label>
+                        <label class="switch-card"><span><strong>Show GPA</strong><small>上架成绩计算器 · 关闭后下架成绩读取与保存</small></span><input id="setting-gpa-open" type="checkbox" role="switch"></label>
+                    </div>
+                </fieldset>
+                <div class="switch-grid"><label class="switch-card"><span><strong>Allow student registration</strong><small>开放学生注册 · 关闭后注册页显示提示，服务端拒绝所有新注册</small></span><input id="setting-registration-open" type="checkbox" role="switch"></label><label class="switch-card"><span><strong>Accept song requests</strong><small>开放学生点歌 · 关闭后服务端将拒绝所有新点歌</small></span><input id="setting-requests-open" type="checkbox" role="switch"></label><label class="switch-card"><span><strong>Enable voting</strong><small>开放歌曲投票 · 关闭后学生无法新增或取消投票</small></span><input id="setting-votes-open" type="checkbox" role="switch"></label></div>
                 <p id="settings-message" class="form-success" role="status"></p>
             </form>
+        </section>
+
+        <section id="admin-panel-cafeteria" class="admin-panel hidden">
+            <div class="list-heading"><div><p class="eyebrow">WEEKLY CAFETERIA</p><h2>Cafeteria menu management</h2><p class="section-zh">食堂每周菜单管理</p><p class="muted">以周为单位，通过表格录入周一至周日的菜品；不使用菜单图片或 AI 识别。</p></div></div>
+            <div class="admin-cafeteria-grid">
+                <section class="card admin-cafeteria-card admin-cafeteria-week-card">
+                    <p class="eyebrow">WEEKLY MENU TABLE</p><h3>Edit a weekly menu <span class="label-zh">编辑每周菜单</span></h3>
+                    <form id="admin-cafeteria-week-form" class="stack-form">
+                        <div class="admin-cafeteria-week-controls">
+                            <button id="admin-cafeteria-previous-week" class="secondary-button" type="button">← Previous week <span class="button-zh">上一周</span></button>
+                            <label for="admin-cafeteria-week-start">Week starting Monday <span class="label-zh">选择周次（自动对齐周一）</span></label><input id="admin-cafeteria-week-start" type="date" required>
+                            <button id="admin-cafeteria-next-week" class="secondary-button" type="button">Next week <span class="button-zh">下一周</span> →</button>
+                        </div>
+                        <p id="admin-cafeteria-week-range" class="field-hint"></p>
+                        <div class="table-wrap admin-cafeteria-week-table-wrap">
+                            <table class="admin-cafeteria-week-table">
+                                <thead><tr><th scope="col">Day / 日期</th><th scope="col">Dish name / 菜品名称</th><th scope="col">Action / 操作</th></tr></thead>
+                                <tbody id="admin-cafeteria-week-body"></tbody>
+                            </table>
+                        </div>
+                        <button class="primary-button" type="submit">Save weekly menu <span class="button-zh">保存整周菜单</span></button>
+                        <p id="admin-cafeteria-week-message" class="form-success" role="status"></p>
+                        <p class="field-hint">每天可留空，也可逐行添加菜品。保存减少菜品条目时，被移除菜品的图片和评价会一并删除，操作前会再次确认。</p>
+                    </form>
+                </section>
+                <section class="card admin-cafeteria-card">
+                    <p class="eyebrow">QUICK COMMENTS</p><h3>Comment phrase import <span class="label-zh">快捷评价词导入</span></h3>
+                    <p class="muted">学生可直接点击这些词提交评价。所有快捷评价和手写评价仍需审核，且不允许回复。</p>
+                    <form id="admin-cafeteria-phrase-form" class="stack-form" enctype="multipart/form-data">
+                        <label for="admin-cafeteria-phrase-file">UTF-8 TXT <span class="label-zh">每行一个词，每次最多 200 条</span></label>
+                        <input id="admin-cafeteria-phrase-file" type="file" accept=".txt,text/plain" required>
+                        <button class="primary-button" type="submit">Import phrases <span class="button-zh">导入评价词</span></button>
+                        <p id="admin-cafeteria-phrase-message" class="form-success" role="status"></p>
+                    </form>
+                    <div id="admin-cafeteria-phrase-list" class="admin-cafeteria-phrase-list"></div>
+                </section>
+            </div>
         </section>
 
         <section id="admin-panel-logs" class="admin-panel hidden">
@@ -95,7 +154,7 @@
             <div class="list-heading"><div><p class="eyebrow">RELEASE ARCHIVE</p><h2>Update history</h2><p class="section-zh">历史更新记录</p><p class="muted">用户端只显示最近版本的用户说明；专业技术日志与全部历史记录仅在这里显示。</p></div><button id="refresh-updates" class="secondary-button" type="button">Refresh <span class="button-zh">刷新记录</span></button></div>
             <form id="update-release-form" class="card settings-card stack-form update-release-form">
                 <div class="section-heading"><div><h2>Publish a release</h2><p class="section-zh">发布新更新记录</p></div><button class="primary-button" type="submit">Publish <span class="button-zh">发布更新</span></button></div>
-                <div class="form-two-columns"><div><label for="update-release-version">Version <span class="label-zh">版本号</span></label><input id="update-release-version" maxlength="40" placeholder="1.3.6.1225V2" required></div><div><label for="update-release-date">Release date <span class="label-zh">发布日期</span></label><input id="update-release-date" type="date" required></div></div>
+                <div class="form-two-columns"><div><label for="update-release-version">Version <span class="label-zh">版本号</span></label><input id="update-release-version" maxlength="40" placeholder="1.3.7" required></div><div><label for="update-release-date">Release date <span class="label-zh">发布日期</span></label><input id="update-release-date" type="date" required></div></div>
                 <section class="update-editor-group" aria-labelledby="public-update-editor-title">
                     <h3 id="public-update-editor-title">User-facing notes <span class="section-zh">用户更新说明</span></h3>
                     <p class="field-hint">只写用户能看见、能使用的变化，避免实现细节和专业术语。</p>
@@ -116,7 +175,7 @@
 </main>
 <footer class="site-footer">
     <div class="footer-main"><span>校园服务 · Station Console</span><span>One campus. Every service. · 校园服务，一站可达</span></div>
-    <div class="footer-meta"><span>Campus Services · Open source</span></div>
+    <div class="footer-meta"><a class="footer-contact" href="mailto:admin@example.com">Contact us <span class="label-zh">联系我们</span> · admin@example.com</a><span class="icp-placeholder"></span></div>
 </footer>
 <div id="admin-toast" class="toast" role="status" aria-live="polite"></div>
 </body>

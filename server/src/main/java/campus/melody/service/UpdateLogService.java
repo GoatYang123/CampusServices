@@ -54,7 +54,8 @@ public class UpdateLogService {
         this.insertOrUpgradeSeed(this.volunteerRelease());
         this.insertOrUpgradeSeed(this.appearanceRelease());
         this.insertOrUpgradeSeed(this.genericDistributionRelease());
-        this.publishDeveloperRelease(this.genericDistributionRelease());
+        this.insertOrUpgradeSeed(this.cafeteriaRelease());
+        this.publishDeveloperRelease(this.cafeteriaRelease());
     }
 
     public PublicRelease latest() {
@@ -258,6 +259,16 @@ public class UpdateLogService {
                         new Item(null, null, "通用品牌与隐私边界", "公开代码移除学校或组织专属名称、域名、备案信息、联系方式、口号和搜索站长验证文件，统一使用 Campus Services 通用品牌。"),
                         new Item(null, null, "部署特权与生产源码分离", "真实维护身份、教师密码和完整学校生产源码仅保存在私有仓库；公开版只通过私密环境变量注入部署权限，未配置时默认不授予特权。"),
                         new Item(null, null, "发行验证", "通用发行版通过四十六项 Maven 测试、前端语法检查和单机自检，发布包再次扫描个性化配置与真实部署资产。")));
+    }
+
+    private Release cafeteriaRelease() {
+        return new Release("1.3.7", LocalDate.of(2026, 12, 30),
+                List.of(new Item("New feature", "Cafeteria menu", "发布新功能", "食堂菜单")),
+                List.of(
+                        new Item(null, null, "每周菜单表格与周视图", "管理员按周通过表格录入七天菜品，支持逐行增删、整周保存和删除确认，不再使用菜单图片 OCR；学生端按周切换日期，旧每日读取接口保持兼容。"),
+                        new Item(null, null, "菜品图片与评价", "保留学生菜品实拍、图集、单层评价、快捷评价词和人工复核，图片与评论按既有审核流程处理。"),
+                        new Item(null, null, "主页与栏目可用性", "新增默认主页和五套自研动态背景，五个业务栏目可分别下架与恢复，下架后隐藏入口并保留历史数据。"),
+                        new Item(null, null, "通用发行与隐私边界", "保留环境变量注入的管理员、超级管理员和维护权限，不包含学校品牌、真实域名、备案、私有地址、个人联系方式或生产配置。")));
     }
 
     public record Release(String version, LocalDate releaseDate, List<Item> items, List<Item> technicalItems) {

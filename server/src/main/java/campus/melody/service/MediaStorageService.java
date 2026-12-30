@@ -79,6 +79,15 @@ public class MediaStorageService {
         return this.storeImage(multipartFile, "forum", 0x200000L, 1600, "Forum images are limited to 2M / \u8bba\u575b\u56fe\u7247\u4e0d\u80fd\u8d85\u8fc7 2M");
     }
 
+    public StoredMedia storeCafeteriaImage(MultipartFile multipartFile) {
+        return this.storeImage(multipartFile, "cafeteria", 0x200000L, 1600,
+                "Cafeteria images are limited to 2M / 食堂图片不能超过 2M");
+    }
+
+    public void discardCafeteriaMedia(String fileName) {
+        this.delete("cafeteria", fileName);
+    }
+
     public StoredMedia storeForumVideo(MultipartFile multipartFile) {
         StoredMedia storedMedia;
         if (multipartFile == null || multipartFile.isEmpty()) {
@@ -151,7 +160,7 @@ public class MediaStorageService {
     }
 
     public MediaContent load(String string, String string2) {
-        boolean bl = string.equals("forum") || string.equals("avatar");
+        boolean bl = string.equals("forum") || string.equals("avatar") || string.equals("cafeteria");
         boolean bl2 = string.equals("video");
         String string3 = string2.substring(string2.lastIndexOf(46) + 1).toLowerCase(Locale.ROOT);
         if (!bl && !bl2 || !SAFE_FILE_NAME.matcher(string2).matches() || bl2 && !VIDEO_EXTENSIONS.contains(string3) || bl && VIDEO_EXTENSIONS.contains(string3)) {

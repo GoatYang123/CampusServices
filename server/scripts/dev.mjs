@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startLocalAiDemo } from "./local-ai-demo.mjs";
 
 const projectDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -21,11 +22,30 @@ env.CAMPUS_SUPER_ADMIN_USERNAME ||= "admin";
 env.CAMPUS_FORUM_PIN_OPERATORS ||= "张三,李四";
 env.CAMPUS_VOLUNTEER_MAINTAINERS ||= "张三";
 
+// 没有真实密钥时，仅在本地预览进程内提供明确标识的演示图片与文本审核；菜单始终使用表格录入。
+let localAiDemo = null;
+if (!env.DEEPSEEK_API_KEY) {
+    localAiDemo = await startLocalAiDemo(7399);
+    env.DEEPSEEK_API_KEY = "local-preview-only";
+    env.DEEPSEEK_BASE_URL = "http://127.0.0.1:7399";
+    env.DEEPSEEK_MODEL = "local-preview-vision";
+    console.warn("本地预览使用演示图片与文本审核，不代表真实 DeepSeek 审核质量；菜单不使用 OCR，生产 JAR 不会启用演示服务。");
+}
+
 if (!env.JAVA_HOME) {
     const localJdkRoot = resolve(projectDir, "../.tools/jdk");
     if (existsSync(localJdkRoot)) {
         const jdk = readdirSync(localJdkRoot).find((name) => name.startsWith("jdk-"));
         if (jdk) env.JAVA_HOME = join(localJdkRoot, jdk);
+    }
+}
+const localFfmpegRoot = resolve(projectDir, "../.tools/ffmpeg");
+if (existsSync(localFfmpegRoot)) {
+    const distribution = readdirSync(localFfmpegRoot)[0];
+    const executableSuffix = process.platform === "win32" ? ".exe" : "";
+    if (distribution) {
+        env.CAMPUS_MEDIA_FFMPEG_PATH ||= join(localFfmpegRoot, distribution, "bin", `ffmpeg${executableSuffix}`);
+        env.CAMPUS_MEDIA_FFPROBE_PATH ||= join(localFfmpegRoot, distribution, "bin", `ffprobe${executableSuffix}`);
     }
 }
 const javaBin = env.JAVA_HOME
@@ -40,6 +60,7 @@ const build = spawnSync(wrapper, ["-q", "-DskipTests", "package"], {
 });
 if (build.error || build.status !== 0) {
     console.error("项目构建失败。请安装 JDK 17+，或检查 Maven 下载网络。", build.error || "");
+    localAiDemo?.close();
     process.exit(build.status || 1);
 }
 
@@ -49,10 +70,17 @@ const child = spawn(javaBin, ["-jar", "target/campus-melody.jar", `--server.port
     stdio: "inherit"
 });
 for (const signal of ["SIGINT", "SIGTERM"]) {
-    process.on(signal, () => child.kill(signal));
+    process.on(signal, () => {
+        localAiDemo?.close();
+        child.kill(signal);
+    });
 }
-child.on("exit", (code, signal) => process.exit(code ?? (signal ? 0 : 1)));
+child.on("exit", (code, signal) => {
+    localAiDemo?.close();
+    process.exit(code ?? (signal ? 0 : 1));
+});
 child.on("error", (error) => {
     console.error("无法启动 Java，请安装 JDK 17+：", error.message);
+    localAiDemo?.close();
     process.exit(1);
 });

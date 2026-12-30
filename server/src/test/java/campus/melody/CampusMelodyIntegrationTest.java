@@ -105,7 +105,7 @@ class CampusMelodyIntegrationTest {
         jdbc.update("DELETE FROM teachers");
         jdbc.update("DELETE FROM student_profiles");
         jdbc.update("DELETE FROM student_registrations");
-        jdbc.update("UPDATE app_settings SET site_name = '校园服务', site_description = 'Campus services, all in one place.', registration_open = TRUE, requests_open = TRUE, votes_open = TRUE, forum_open = TRUE, song_review_required = TRUE, semester_request_limit = 1, volunteer_graduation_hours = 40, site_skin = 'LIGHT' WHERE id = 1");
+        jdbc.update("UPDATE app_settings SET site_name = '校园服务', site_description = 'Campus services, all in one place.', registration_open = TRUE, requests_open = TRUE, votes_open = TRUE, forum_open = TRUE, melody_open = TRUE, volunteer_open = TRUE, cafeteria_open = TRUE, gpa_open = TRUE, song_review_required = TRUE, semester_request_limit = 1, volunteer_graduation_hours = 40, site_skin = 'LIGHT' WHERE id = 1");
     }
 
     @AfterEach
@@ -467,7 +467,7 @@ class CampusMelodyIntegrationTest {
         for (String path : List.of("/index.html", "/gpa.html", "/admin.html")) {
             String html = mvc.perform(get(path)).andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-            assertThat(html).contains("motion.js?v=1.3.6.1225V2");
+            assertThat(html).contains("motion.js?v=1.3.7");
             if (path.equals("/index.html")) {
                 assertThat(html).contains("id=\"account-profile-button\"", "id=\"profile-dialog\"",
                         "id=\"profile-birth-date\"", "id=\"profile-signature\"",
@@ -482,18 +482,18 @@ class CampusMelodyIntegrationTest {
             }
             if (!path.equals("/admin.html")) {
                 assertThat(html).contains("id=\"mobile-menu-toggle\"", "id=\"primary-navigation\"",
-                        "aria-controls=\"primary-navigation\"", "navigation.js?v=1.3.6.1225V2")
+                        "aria-controls=\"primary-navigation\"", "navigation.js?v=1.3.7")
                         .doesNotContain("xiaxia-ink.js", "xiaxia-integration.js", "ink-nav-canvas");
             }
             if (path.equals("/gpa.html")) {
                 assertThat(html).contains("href=\"/?view=volunteer\"");
             }
             if (path.equals("/admin.html")) {
-                assertThat(html).contains("admin-bulk.js?v=1.3.6.1225V2", "class=\"segmented-indicator\"",
+                assertThat(html).contains("admin-bulk.js?v=1.3.7", "class=\"segmented-indicator\"",
                         "setting-forum-title", "setting-melody-subtitle", "setting-volunteer-title", "setting-gpa-subtitle",
                         "setting-site-skin", "class=\"skin-settings-card hidden\"", "data-skin-choice=\"DARK\"", "skin-choice-swatch-dark",
-                        "setting-forum-open", "Enable forum", "开放论坛",
-                        "skin.js?v=1.3.6.1225V2", "data-skin=\"LIGHT\"",
+                        "setting-forum-open", "Show forum", "上架论坛",
+                        "skin.js?v=1.3.7", "data-skin=\"LIGHT\"",
                         "DARK", "CHRISTMAS", "SPRING_FESTIVAL", "SPRING_EQUINOX")
                         .doesNotContain("id=\"admin-panel-songs\"", "xiaxia-switch.js", "xiaxia-integration.css");
             }
@@ -546,10 +546,37 @@ class CampusMelodyIntegrationTest {
                 "/api/song-moderation/policy", "Preview / 试听", "reviewer-cell", "semesterSubmissionCount");
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.version").value("1.3.6.1225V2"))
+                .andExpect(jsonPath("$.data.version").value("1.3.7"))
                 .andExpect(jsonPath("$.data.items.length()").value(1))
-                .andExpect(jsonPath("$.data.items[0].titleEn").value("Open-source, ready to adapt"))
-                .andExpect(jsonPath("$.data.items[0].titleZh").value("通用开源发行版"));
+                .andExpect(jsonPath("$.data.items[0].titleEn").value("New feature"))
+                .andExpect(jsonPath("$.data.items[0].titleZh").value("发布新功能"))
+                .andExpect(jsonPath("$.data.items[0].descriptionZh").value("食堂菜单"));
+    }
+
+    @Test
+    void homeIsTheDefaultServiceAndNewDesignIsConnectedAcrossTheSite() throws Exception {
+        String home = mvc.perform(get("/index.html")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String admin = mvc.perform(get("/admin.html")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String gpa = mvc.perform(get("/gpa.html")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String app = Files.readString(Path.of("src/main/resources/static/app.js"), StandardCharsets.UTF_8);
+        String welcome = Files.readString(Path.of("src/main/resources/static/welcome.js"), StandardCharsets.UTF_8);
+        String design = Files.readString(Path.of("src/main/resources/static/design.css"), StandardCharsets.UTF_8);
+        assertThat(home).contains("id=\"home-view\"", "id=\"home-nav\"", "id=\"home-services\"", "design.css",
+                "app.js?v=1.3.7&amp;r=20261229-visibility", "welcome.js?v=1.3.7&amp;r=20261229-visibility");
+        assertThat(home).contains("id=\"forum-view\" class=\"forum-view hidden\"");
+        assertThat(home).doesNotContain("background.js");
+        assertThat(admin).contains("design.css", "setting-melody-open", "setting-volunteer-open", "setting-cafeteria-open", "setting-gpa-open")
+                .doesNotContain("background.js");
+        assertThat(gpa).contains("design.css").doesNotContain("background.js");
+        assertThat(app).contains("activeService: \"home\"", "[\"home\", \"forum\", \"melody\", \"volunteer\", \"cafeteria\", \"gpa\"]",
+                "window.CampusHome?.activate()", "window.CampusHome?.updateAccess()", "SERVICE_VISIBILITY_FIELDS", "applyServiceVisibility", "isServiceOpen");
+        assertThat(Files.readString(Path.of("src/main/resources/static/skin.js"), StandardCharsets.UTF_8))
+                .contains("makeLight", "makeDark", "makeChristmas", "makeFestival", "makeEquinox", "prefers-reduced-motion",
+                        "active && document.body?.dataset.skin === skin");
+        assertThat(welcome).contains("/api/cafeteria/menu?date=", "prefers-reduced-motion", "data-home-service",
+                "isServiceOpen(\"cafeteria\")", "食堂栏目已下架");
+        assertThat(design).contains(".home-hero", ".home-service-row", "@media (max-width: 640px)", "@media (prefers-reduced-motion: reduce)", "line-height: 1.16")
+                .doesNotContain("#b9472d");
     }
 
     @Test
@@ -565,7 +592,7 @@ class CampusMelodyIntegrationTest {
                     .andExpect(header().string("Cache-Control", "no-cache, must-revalidate"))
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             assertThat(html).contains("校园服务", "Campus Services",
-                            "<footer class=\"site-footer\">", "1.3.6.1225V2")
+                            "<footer class=\"site-footer\">", "1.3.7")
                     .doesNotContain("ICP备");
 
             if (path.equals("/admin.html")) {
@@ -598,11 +625,11 @@ class CampusMelodyIntegrationTest {
         assertThat(home).contains("Your campus.", "Made simple.", "CAMPUS SERVICES", "Share ideas, build community!", "分享想法，共建社区！",
                         "id=\"forum-view\"", "id=\"post-form\"", "id=\"melody-view\"", "id=\"updates-dialog\"", "id=\"update-toast\"", "版本更新",
                         "id=\"forum-moderation-link\"", "id=\"moderation-dialog\"", "id=\"moderation-list\"",
-                        "你的投稿已通过，静候佳音", "1.3.6.1225V2")
+                        "你的投稿已通过，静候佳音", "1.3.7")
                 .doesNotContain("Your song.", "Your story.", "Share a melody.", "ICP备");
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.siteVersion").value("1.3.6.1225V2"));
+                .andExpect(jsonPath("$.data.siteVersion").value("1.3.7"));
     }
 
     @Test
@@ -1662,6 +1689,70 @@ class CampusMelodyIntegrationTest {
             jdbc.update("DELETE FROM forum_posts WHERE student_hash = 'developer' AND moderation_reason = ?",
                     "VERSION_UPDATE:" + version);
             jdbc.update("DELETE FROM update_logs WHERE version = ?", version);
+        }
+    }
+
+    @Test
+    void allFiveServicesCanBeUnpublishedAndRestoredWithoutDataLoss() throws Exception {
+        Login admin = adminLogin();
+        Login student = login("张三");
+        try {
+            for (boolean enabled : List.of(false, true)) {
+                var payload = new java.util.HashMap<String, Object>();
+                payload.put("siteName", "校园服务");
+                payload.put("siteDescription", "Campus services, all in one place.");
+                payload.put("announcement", "Station announcement");
+                payload.put("rules", "Be kind");
+                payload.put("registrationOpen", false);
+                payload.put("requestsOpen", true);
+                payload.put("votesOpen", true);
+                payload.put("forumOpen", enabled);
+                payload.put("melodyOpen", enabled);
+                payload.put("volunteerOpen", enabled);
+                payload.put("cafeteriaOpen", enabled);
+                payload.put("gpaOpen", enabled);
+                mvc.perform(patch("/api/admin/settings").session(admin.session)
+                                .header("X-CSRF-Token", admin.csrf).contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(payload)))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.forumOpen").value(enabled))
+                        .andExpect(jsonPath("$.data.melodyOpen").value(enabled))
+                        .andExpect(jsonPath("$.data.volunteerOpen").value(enabled))
+                        .andExpect(jsonPath("$.data.cafeteriaOpen").value(enabled))
+                        .andExpect(jsonPath("$.data.gpaOpen").value(enabled));
+                mvc.perform(get("/api/settings/public"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.forumOpen").value(enabled))
+                        .andExpect(jsonPath("$.data.melodyOpen").value(enabled))
+                        .andExpect(jsonPath("$.data.volunteerOpen").value(enabled))
+                        .andExpect(jsonPath("$.data.cafeteriaOpen").value(enabled))
+                        .andExpect(jsonPath("$.data.gpaOpen").value(enabled));
+                if (!enabled) {
+                    payload.remove("melodyOpen");
+                    payload.remove("volunteerOpen");
+                    payload.remove("cafeteriaOpen");
+                    payload.remove("gpaOpen");
+                    mvc.perform(patch("/api/admin/settings").session(admin.session)
+                                    .header("X-CSRF-Token", admin.csrf).contentType(MediaType.APPLICATION_JSON)
+                                    .content(objectMapper.writeValueAsString(payload)))
+                            .andExpect(status().isOk())
+                            .andExpect(jsonPath("$.data.melodyOpen").value(false))
+                            .andExpect(jsonPath("$.data.volunteerOpen").value(false))
+                            .andExpect(jsonPath("$.data.cafeteriaOpen").value(false))
+                            .andExpect(jsonPath("$.data.gpaOpen").value(false));
+                }
+                int expected = enabled ? 200 : 503;
+                mvc.perform(get("/api/forum/posts")).andExpect(status().is(expected));
+                mvc.perform(get("/api/songs").param("filter", "pending")).andExpect(status().is(expected));
+                mvc.perform(get("/api/volunteer/tasks")).andExpect(status().is(expected));
+                mvc.perform(get("/api/cafeteria/menu")).andExpect(status().is(expected));
+                mvc.perform(post("/api/gpa/calculate").session(student.session)
+                                .header("X-CSRF-Token", student.csrf).contentType(MediaType.APPLICATION_JSON).content(GPA_REQUEST))
+                        .andExpect(status().is(expected));
+                mvc.perform(get("/")).andExpect(status().isOk());
+            }
+        } finally {
+            jdbc.update("UPDATE app_settings SET forum_open = TRUE, melody_open = TRUE, volunteer_open = TRUE, cafeteria_open = TRUE, gpa_open = TRUE WHERE id = 1");
         }
     }
 

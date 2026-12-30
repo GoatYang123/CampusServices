@@ -6,23 +6,26 @@
     <meta name="theme-color" content="#f5f5f7">
     <meta name="description" content="Campus Services — campus tools and song requests in one place. 校园服务，校园工具与点歌服务一站可达。">
     <title>校园服务 · Campus Services</title>
-    <link rel="icon" href="/favicon.svg?v=1.3.6.1225V2" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css?v=1.3.6.1225V2&amp;r=20261226-song-policy">
-    <link rel="stylesheet" href="/gpa.css?v=1.3.6.1225V2&amp;r=20261223-gpa-drag">
-    <script src="/turnstile.js?v=1.3.6.1225V2" defer></script>
-    <script src="/gpa.js?v=1.3.6.1225V2&amp;r=20261223-slogans-gpa" defer></script>
-    <script src="/motion.js?v=1.3.6.1225V2&amp;r=20261226-forum-toggle" defer></script>
-    <script src="/navigation.js?v=1.3.6.1225V2&amp;r=20261226-forum-toggle" defer></script>
-    <script src="/app.js?v=1.3.6.1225V2&amp;r=20261226-song-policy" defer></script>
-    <script src="/skin.js?v=1.3.6.1225V2&amp;r=20261223-skins" defer></script>
-    <script src="/background.js?v=1.3.6.1225V2" defer></script>
+    <link rel="icon" href="/favicon.svg?v=1.3.7" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=1.3.7&amp;r=20261226-song-policy">
+    <link rel="stylesheet" href="/gpa.css?v=1.3.7&amp;r=20261223-gpa-drag">
+    <link rel="stylesheet" href="/cafeteria.css?v=1.3.7&amp;r=20261230-weekly-menu">
+    <link rel="stylesheet" href="/design.css?v=1.3.7&amp;r=20261229-original-blue-home">
+    <script src="/turnstile.js?v=1.3.7" defer></script>
+    <script src="/gpa.js?v=1.3.7&amp;r=20261223-slogans-gpa" defer></script>
+    <script src="/motion.js?v=1.3.7&amp;r=20261226-forum-toggle" defer></script>
+    <script src="/navigation.js?v=1.3.7&amp;r=20261226-forum-toggle" defer></script>
+    <script src="/cafeteria.js?v=1.3.7&amp;r=20261230-weekly-menu" defer></script>
+    <script src="/welcome.js?v=1.3.7&amp;r=20261229-visibility" defer></script>
+    <script src="/app.js?v=1.3.7&amp;r=20261229-visibility" defer></script>
+    <script src="/skin.js?v=1.3.7&amp;r=20261229-procedural-backgrounds" defer></script>
 </head>
 <body class="student-page" data-skin="LIGHT">
 <canvas class="ambient-background" aria-hidden="true"></canvas>
 <header class="site-header">
     <div class="header-inner">
         <a class="brand" href="/" aria-label="校园服务首页 / Campus Services home">
-            <img class="brand-mark brand-logo" src="/favicon.svg?v=1.3.6.1225V2" alt="" aria-hidden="true">
+            <img class="brand-mark brand-logo" src="/favicon.svg?v=1.3.7" alt="" aria-hidden="true">
             <span><strong data-site-name>校园服务</strong><small>Campus Services</small></span>
         </a>
         <nav class="header-actions" id="primary-navigation" aria-label="Quick navigation / 快捷导航">
@@ -30,7 +33,9 @@
             <button class="text-button service-nav-button hidden active" id="forum-nav" type="button" aria-current="page">Forum <span class="nav-zh">校园论坛</span></button>
             <button class="text-button service-nav-button hidden" id="melody-nav" type="button">Melody <span class="nav-zh">校园点歌台</span></button>
             <button class="text-button service-nav-button hidden" id="volunteer-nav" type="button">Volunteer <span class="nav-zh">志愿服务</span></button>
+            <button class="text-button service-nav-button hidden" id="cafeteria-nav" type="button">Cafeteria <span class="nav-zh">食堂每日菜品</span></button>
             <button class="text-button service-nav-button hidden" id="gpa-nav" type="button">GPA <span class="nav-zh">成绩计算器</span></button>
+            <button class="text-button service-nav-button hidden" id="home-nav" type="button">Home <span class="nav-zh">主页</span></button>
             <button class="text-button" id="updates-button" type="button">Updates <span class="nav-zh">版本更新</span></button>
         </nav>
         <div class="header-account">
@@ -76,7 +81,7 @@
                     <input id="student-name" name="name" type="text" maxlength="80" autocomplete="name" placeholder="Your name / 学生姓名" required>
                     <p class="field-hint">Roster members only. No password required. / 无需密码，仅名单内学生可登录。</p>
                     <div class="turnstile-field"><div id="login-turnstile" class="turnstile-widget"></div></div>
-                    <button class="primary-button full-width" type="submit"><span>Enter Campus Services <span class="button-zh">进入校园服务</span></span><span aria-hidden="true">→</span></button>
+                    <button class="primary-button full-width" type="submit"><span>Enter Campus <span class="button-zh">进入校园服务</span></span><span aria-hidden="true">→</span></button>
                     <p id="login-error" class="form-error" role="alert"></p>
                 </form>
             </div>
@@ -122,6 +127,49 @@
     </dialog>
 
     <section id="app-view" class="app-layout" aria-label="校园服务 / Campus Services">
+        <section id="home-view" class="home-view" aria-labelledby="home-title">
+            <div class="home-hero">
+                <div class="home-hero-copy">
+                    <p class="eyebrow">CAMPUS SERVICES · 校园服务</p>
+                    <h1 id="home-title">Every day,<br><span>worth sharing.</span></h1>
+                    <p class="home-title-zh">校园里的每一天，都值得被看见。</p>
+                    <p class="home-intro">Forum, cafeteria, melody, volunteer work and GPA — one place for the moments that make campus yours.<br>论坛、食堂、点歌、志愿与成绩，一处记录你的校园日常。</p>
+                    <div class="home-actions">
+                        <a class="primary-button home-primary-action" href="#home-services">Browse services <span class="button-zh">浏览全部服务</span></a>
+                        <button class="text-button home-cafeteria-action" type="button" data-home-service="cafeteria">Today’s cafeteria <span>今日食堂</span> ↗</button>
+                    </div>
+                    <p class="home-session-note" id="home-session-note">Browsing as guest / 游客浏览，登录后参与互动</p>
+                    <button class="secondary-button login-required" id="home-auth-button" type="button">Sign in to join <span class="button-zh">登录后参与</span></button>
+                </div>
+                <aside class="home-live" aria-labelledby="home-live-title">
+                    <div class="home-live-heading"><span class="home-live-status"><i aria-hidden="true"></i> LIVE</span><span id="home-version">—</span></div>
+                    <h2 id="home-live-title">Campus,<br>right now.</h2>
+                    <p class="home-live-zh">此刻校园</p>
+                    <div class="home-live-primary">
+                        <strong id="home-cafeteria-count">—</strong>
+                        <span>Dishes today<small id="home-cafeteria-caption">正在读取今日菜单</small></span>
+                    </div>
+                    <div class="home-live-secondary">
+                        <div><strong id="home-pending-count">—</strong><span>Up Next<small>待播歌曲</small></span></div>
+                        <div><strong id="home-played-count">—</strong><span>Played<small>已播歌曲</small></span></div>
+                    </div>
+                    <div class="home-live-foot"><span id="home-student-count">—</span><span>Students on roster<small>名单学生</small></span></div>
+                    <div class="home-live-mark" aria-hidden="true"><span>H</span><i></i><i></i><i></i><i></i></div>
+                </aside>
+            </div>
+            <a class="home-scroll-cue" href="#home-services"><span>Explore the index</span><strong>向下浏览校园服务</strong><i aria-hidden="true">↓</i></a>
+            <section class="home-services" id="home-services" aria-labelledby="home-services-title">
+                <div class="home-services-heading"><p class="eyebrow">SERVICE INDEX</p><h2 id="home-services-title">Choose your next moment.</h2><p>选择一项校园服务</p></div>
+                <div class="home-service-list">
+                    <button class="home-service-row" type="button" data-home-service="forum"><span class="home-service-number">01</span><span class="home-service-name">Forum<small>校园论坛</small></span><span class="home-service-description">Share a campus moment and join the conversation.</span><span class="home-service-arrow" aria-hidden="true">↗</span></button>
+                    <button class="home-service-row" type="button" data-home-service="melody"><span class="home-service-number">02</span><span class="home-service-name">Melody<small>校园点歌台</small></span><span class="home-service-description">Request a song, vote and keep the lyrics playing.</span><span class="home-service-arrow" aria-hidden="true">↗</span></button>
+                    <button class="home-service-row" type="button" data-home-service="volunteer"><span class="home-service-number">03</span><span class="home-service-name">Volunteer<small>志愿服务</small></span><span class="home-service-description">Find a project, join a place and track your hours.</span><span class="home-service-arrow" aria-hidden="true">↗</span></button>
+                    <button class="home-service-row" type="button" data-home-service="cafeteria"><span class="home-service-number">04</span><span class="home-service-name">Cafeteria<small>食堂每日菜品</small></span><span class="home-service-description">See the menu, real dish photos and student comments.</span><span class="home-service-arrow" aria-hidden="true">↗</span></button>
+                    <button class="home-service-row" type="button" data-home-service="gpa"><span class="home-service-number">05</span><span class="home-service-name">GPA<small>成绩计算器</small></span><span class="home-service-description">Plan assessments and see what your next grade needs.</span><span class="home-service-arrow" aria-hidden="true">↗</span></button>
+                </div>
+            </section>
+        </section>
+
         <div class="welcome-row">
             <div>
                 <p class="eyebrow" id="service-eyebrow">CAMPUS FORUM · 校园论坛</p>
@@ -135,7 +183,7 @@
             </div>
         </div>
 
-        <section id="forum-view" class="forum-view" aria-labelledby="forum-title">
+        <section id="forum-view" class="forum-view hidden" aria-labelledby="forum-title">
             <section id="forum-closed" class="card forum-closed hidden" aria-labelledby="forum-closed-title">
                 <p class="eyebrow">FORUM TEMPORARILY CLOSED</p>
                 <h2 id="forum-closed-title">Forum maintenance in progress</h2>
@@ -357,6 +405,34 @@
             <div id="volunteer-list" class="song-list" aria-live="polite"></div>
         </div>
 
+        <div id="cafeteria-view" class="hidden" aria-label="Weekly cafeteria dishes / 食堂每周菜品">
+            <section class="stats-row" aria-label="Cafeteria overview / 食堂菜品概览">
+                <article><strong id="cafeteria-dish-count">0</strong><div><span>Weekly dishes</span><small>本周菜品</small></div></article>
+                <article><strong id="cafeteria-photo-count">0</strong><div><span>Student photos</span><small>同学实拍</small></div></article>
+                <article><strong id="cafeteria-comment-count">0</strong><div><span>Dish comments</span><small>公开评价</small></div></article>
+            </section>
+            <section class="cafeteria-toolbar card">
+                <div><p class="eyebrow">WEEKLY CAFETERIA</p><h2>Real dishes, shared by students.</h2><p class="section-zh">每周菜单与同学实拍</p><p class="muted" id="cafeteria-menu-caption">选择周次查看菜单</p></div>
+                <div class="cafeteria-date-actions">
+                    <div class="cafeteria-week-navigation">
+                        <button id="cafeteria-previous-week" class="secondary-button" type="button" aria-label="Previous week / 上一周">← <span class="button-zh">上一周</span></button>
+                        <button id="cafeteria-next-week" class="secondary-button" type="button" aria-label="Next week / 下一周"><span class="button-zh">下一周</span> →</button>
+                    </div>
+                    <label for="cafeteria-date">Jump to a date <span class="label-zh">跳转日期</span></label>
+                    <input id="cafeteria-date" type="date">
+                    <button id="cafeteria-refresh" class="secondary-button" type="button">Refresh <span class="button-zh">刷新</span></button>
+                    <button id="cafeteria-moderation-link" class="secondary-button hidden" type="button">Review cafeteria <span class="button-zh">食堂内容审核</span></button>
+                </div>
+            </section>
+            <div id="cafeteria-week-days" class="cafeteria-week-days" role="tablist" aria-label="Choose a day / 选择本周日期"></div>
+            <div id="cafeteria-guest-prompt" class="card guest-action-prompt">
+                <div><strong>See what lunch really looks like</strong><p>游客可浏览已公开菜单、图片和评价；登录后可上传菜品图片并参与评价。</p></div>
+                <button class="secondary-button login-required" type="button">Sign in to share <span class="button-zh">登录后分享</span></button>
+            </div>
+            <div id="cafeteria-dish-list" class="cafeteria-dish-grid" aria-live="polite"></div>
+            <p class="cafeteria-public-note">菜单由开发者按周通过表格录入；菜品图片与评价经审核后公开。评价仅供反馈，不支持回复。<br>AI 无法确定或判定不通过的内容会交给学生审核员处理。</p>
+        </div>
+
         <div id="gpa-view" class="gpa-shell hidden" aria-label="OSSD GPA Calculator / 成绩计算器">
             <section class="gpa-hero" aria-labelledby="gpa-title">
                 <div>
@@ -451,7 +527,7 @@
 
 <footer class="site-footer">
     <div class="footer-main"><span data-site-name>校园服务</span><span>One campus. Every service. · 校园服务，一站可达</span></div>
-    <div class="footer-meta"><button id="cookie-settings-button" class="footer-cookie-settings" type="button">Cookie settings <span class="label-zh">Cookie 设置</span></button></div>
+    <div class="footer-meta"><a class="footer-contact" href="mailto:admin@example.com">Contact us <span class="label-zh">联系我们</span> · admin@example.com</a><button id="cookie-settings-button" class="footer-cookie-settings" type="button">Cookie settings <span class="label-zh">Cookie 设置</span></button><span class="icp-placeholder"></span></div>
 </footer>
 
 <div class="music-player-dock">
@@ -535,7 +611,7 @@
     <h2 id="updates-title">Campus services, improved.</h2>
     <p class="section-zh">版本更新</p>
     <div class="update-release-meta">
-        <strong>Version <span id="update-version">1.3.6.1225V2</span></strong>
+        <strong>Version <span id="update-version">1.3.7</span></strong>
         <time id="update-date" datetime="2026-12-24">December 24, 2026 · 2026年12月24日</time>
     </div>
     <ul id="update-list" class="update-list">
@@ -649,6 +725,41 @@
             <tbody id="song-moderation-list"></tbody>
         </table>
     </div>
+</dialog>
+<dialog id="cafeteria-dish-dialog" class="rules-dialog cafeteria-dish-dialog" aria-labelledby="cafeteria-dish-title">
+    <button id="close-cafeteria-dish" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
+    <p class="eyebrow">STUDENT PHOTOS & COMMENTS</p>
+    <h2 id="cafeteria-dish-title">菜品</h2>
+    <p class="section-zh" id="cafeteria-dish-subtitle"></p>
+    <section class="cafeteria-detail-section" aria-labelledby="cafeteria-gallery-title">
+        <div class="cafeteria-detail-heading"><h3 id="cafeteria-gallery-title">Student photos <span class="section-zh">同学实拍</span></h3><span>点击可放大</span></div>
+        <div id="cafeteria-photo-gallery" class="cafeteria-photo-gallery"></div>
+        <form id="cafeteria-photo-form" class="cafeteria-upload-form hidden">
+            <label for="cafeteria-photo-input">Upload a dish photo <span class="label-zh">上传这道菜的实拍图片</span></label>
+            <div class="cafeteria-upload-row"><input id="cafeteria-photo-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp" required><button id="cafeteria-photo-submit" class="primary-button" type="submit">Upload <span class="button-zh">上传并审核</span></button></div>
+            <p class="field-hint">JPG、PNG、GIF 或 WebP，最大 2M。AI 审核不通过或无法确定时转学生审核员。</p>
+            <p id="cafeteria-photo-message" class="form-success" role="status"></p>
+        </form>
+    </section>
+    <section class="cafeteria-detail-section" aria-labelledby="cafeteria-comments-title">
+        <div class="cafeteria-detail-heading"><h3 id="cafeteria-comments-title">Dish comments <span class="section-zh">菜品评价</span></h3><span>仅单层评价 · 不可回复</span></div>
+        <div id="cafeteria-phrase-list" class="cafeteria-phrase-list" aria-label="Quick comments / 快捷评价词"></div>
+        <form id="cafeteria-comment-form" class="cafeteria-comment-form hidden">
+            <label for="cafeteria-comment-input">Write a comment <span class="label-zh">填写评价</span></label>
+            <textarea id="cafeteria-comment-input" maxlength="200" rows="3" placeholder="例如：太咸、没熟，或写下其他真实感受" required></textarea>
+            <button id="cafeteria-comment-submit" class="primary-button" type="submit">Submit comment <span class="button-zh">提交评价并审核</span></button>
+            <p id="cafeteria-comment-message" class="form-success" role="status"></p>
+        </form>
+        <div id="cafeteria-comment-list" class="cafeteria-comment-list"></div>
+    </section>
+</dialog>
+<dialog id="cafeteria-moderation-dialog" class="rules-dialog moderation-dialog" aria-labelledby="cafeteria-moderation-title">
+    <button id="close-cafeteria-moderation" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
+    <p class="eyebrow">CAFETERIA MODERATION · 食堂内容审核</p>
+    <h2 id="cafeteria-moderation-title">Review before publication.</h2>
+    <p class="section-zh">复用学生审核员权限，审核通过后图片或评价才会公开。</p>
+    <div class="moderation-summary"><strong><span id="cafeteria-moderation-count">0</span> awaiting review <span class="label-zh">项待审核</span></strong><button id="refresh-cafeteria-moderation" class="secondary-button" type="button">Refresh <span class="button-zh">刷新</span></button></div>
+    <div id="cafeteria-moderation-list" class="moderation-list" aria-live="polite"></div>
 </dialog>
 <dialog id="image-viewer-dialog" class="image-viewer-dialog" aria-labelledby="image-viewer-title">
     <button id="close-image-viewer" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>

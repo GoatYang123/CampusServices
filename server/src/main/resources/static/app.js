@@ -1,6 +1,6 @@
 "use strict";
 
-const state = { csrf: "", user: null, settings: null, activePanel: "request", activeService: "forum", forumLoaded: false, latestUpdate: null, postImage: null, postVideo: null, avatarImage: null, selectedTrack: null, currentTrack: null, currentPlaybackExpiresAt: 0, currentLyrics: [], currentLyricIndex: -1, neteaseAccount: { connected: false, nickname: "" } };
+const state = { csrf: "", user: null, settings: null, activePanel: "request", activeService: "home", forumLoaded: false, latestUpdate: null, postImage: null, postVideo: null, avatarImage: null, selectedTrack: null, currentTrack: null, currentPlaybackExpiresAt: 0, currentLyrics: [], currentLyricIndex: -1, neteaseAccount: { connected: false, nickname: "" } };
 const UPDATE_STORAGE_KEY = "campus-services:seen-updates";
 const COOKIE_CONSENT_STORAGE_KEY = "campus-services:cookie-consent";
 let sessionMonitor = null;
@@ -177,6 +177,8 @@ function updateAuthUI() {
     updateModeratorAccess();
     updateRequestState();
     updateVolunteerAccess();
+    window.CampusCafeteria?.updateAccess();
+    window.CampusHome?.updateAccess();
 }
 
 function openAuthDialog(message = "") {
@@ -203,7 +205,7 @@ async function showGuest() {
     window.CampusGpa?.setSession({ role: "guest", csrfToken: "" });
     await Promise.all([loadSettings(), loadForum()]);
     const requestedView = new URLSearchParams(window.location.search).get("view");
-    switchService(["melody", "volunteer", "gpa"].includes(requestedView) ? requestedView : state.activeService || "forum");
+    switchService(["home", "forum", "melody", "volunteer", "cafeteria", "gpa"].includes(requestedView) ? requestedView : state.activeService || "home");
 }
 
 function showLogin(message = "") {
@@ -219,7 +221,7 @@ async function showApp(session) {
     window.CampusGpa?.setSession(session);
     await Promise.all([loadSettings(), loadForum(), loadNeteaseAccount()]);
     const requestedView = new URLSearchParams(window.location.search).get("view");
-    switchService(["melody", "volunteer", "gpa"].includes(requestedView) ? requestedView : state.activeService || "forum");
+    switchService(["home", "forum", "melody", "volunteer", "cafeteria", "gpa"].includes(requestedView) ? requestedView : state.activeService || "home");
     startSessionMonitor();
 }
 
@@ -227,10 +229,12 @@ const SERVICE_SLOGAN_DEFAULTS = {
     forum: { title: "Share ideas, build community!", subtitle: "分享想法，共建社区！" },
     melody: { title: "Your song, your story！", subtitle: "你的歌，你的故事！" },
     volunteer: { title: "Serve. Share. Grow.", subtitle: "用志愿服务连接校园。" },
+    cafeteria: { title: "Today's menu, shared by students.", subtitle: "食堂每日菜品，同学实拍与真实评价。" },
     gpa: { title: "Every mark. Every weight.", subtitle: "每一项成绩，都有它自己的分量。" }
 };
 
 function applyServiceSlogans(settings = state.settings) {
+    if (state.activeService === "home") return;
     const active = SERVICE_SLOGAN_DEFAULTS[state.activeService] ? state.activeService : "forum";
     const defaults = SERVICE_SLOGAN_DEFAULTS[active];
     const title = settings?.[`${active}Title`]?.trim() || defaults.title;
@@ -248,23 +252,29 @@ function applyServiceSlogans(settings = state.settings) {
 }
 
 function switchService(service) {
-    const services = ["forum", "melody", "volunteer", "gpa"];
-    const active = services.includes(service) ? service : "forum";
-    const serviceOrder = { forum: 0, melody: 1, volunteer: 2, gpa: 3 };
+    if (!isServiceOpen(service)) {
+        toast(`${SERVICE_NAMES_ZH[service] || "该栏目"}已下架，恢复前暂不可用`, true);
+        service = "home";
+    }
+    const services = ["forum", "melody", "volunteer", "cafeteria", "gpa", "home"];
+    const active = services.includes(service) ? service : "home";
+    // 保留志愿服务在导航第三位，Home 作为独立末位入口。
+    const serviceOrder = { forum: 0, melody: 1, volunteer: 2, cafeteria: 3, gpa: 4, home: 5 };
     const previous = state.activeService;
     const direction = serviceOrder[active] >= serviceOrder[previous] ? 1 : -1;
     const forum = active === "forum";
     const melody = active === "melody";
     const gpa = active === "gpa";
+    const home = active === "home";
     const outgoing = services.includes(previous) ? $(`#${previous}-view`) : null;
     const incoming = $(`#${active}-view`);
     state.activeService = active;
-    // 志愿服务与现有栏目共用同一套左右切换动画。
+    applyServiceVisibility();
     CampusMotion.slide(outgoing, incoming, direction);
     services.forEach((name) => {
         if (name !== previous && name !== active) $(`#${name}-view`).classList.add("hidden");
     });
-    $(".welcome-row").classList.toggle("hidden", gpa);
+    $(".welcome-row").classList.toggle("hidden", gpa || home);
     $("#rules-button").classList.toggle("hidden", !melody);
     $("#volunteer-guide-button").classList.toggle("hidden", active !== "volunteer");
     if (!melody && $("#rules-dialog").open) $("#rules-dialog").close();
@@ -276,7 +286,9 @@ function switchService(service) {
         [$("#forum-nav"), "forum"],
         [$("#melody-nav"), "melody"],
         [$("#volunteer-nav"), "volunteer"],
-        [$("#gpa-nav"), "gpa"]
+        [$("#cafeteria-nav"), "cafeteria"],
+        [$("#gpa-nav"), "gpa"],
+        [$("#home-nav"), "home"]
     ].forEach(([button, name]) => {
         const selected = active === name;
         button.classList.toggle("active", selected);
@@ -287,7 +299,8 @@ function switchService(service) {
     $("#service-eyebrow").textContent = forum
         ? "CAMPUS FORUM · 校园论坛"
         : melody ? "CAMPUS RADIO · 让校园听见你的声音"
-        : active === "volunteer" ? "CAMPUS VOLUNTEER · 校园志愿服务" : "OSSD GRADE PLANNER · 成绩计算器";
+        : active === "volunteer" ? "CAMPUS VOLUNTEER · 校园志愿服务"
+        : active === "cafeteria" ? "CAMPUS CAFETERIA · 食堂每日菜品" : "OSSD GRADE PLANNER · 成绩计算器";
     applyServiceSlogans();
     if (forum) {
         if (!state.forumLoaded) loadForum();
@@ -296,6 +309,10 @@ function switchService(service) {
         Promise.all([loadSettings(), loadSongs("pending"), loadSongs("played")]).catch(handleError);
     } else if (active === "volunteer") {
         Promise.all([loadSettings(), loadVolunteerTasks()]).catch(handleError);
+    } else if (active === "cafeteria") {
+        window.CampusCafeteria?.activate().catch(handleError);
+    } else if (home) {
+        window.CampusHome?.activate().catch(handleError);
     } else {
         window.CampusGpa?.initialize();
     }
@@ -335,6 +352,8 @@ function startSessionMonitor() {
                 if (submissionChanged) updateRequestState();
                 if (permissionChanged) await loadForum();
                 if (songPermissionChanged && $("#song-moderation-dialog").open) await loadSongModerationQueue();
+                await loadSettings();
+                if (!isServiceOpen(state.activeService)) switchService("home");
             }
         } catch (error) {
             // 网络暂时不可用时保留当前页面，下次继续检查。
@@ -385,10 +404,31 @@ function applySiteIdentity(settings) {
     applyServiceSlogans(settings);
 }
 
+const SERVICE_VISIBILITY_FIELDS = {
+    forum: "forumOpen", melody: "melodyOpen", volunteer: "volunteerOpen",
+    cafeteria: "cafeteriaOpen", gpa: "gpaOpen"
+};
+const SERVICE_NAMES_ZH = { forum: "论坛", melody: "点歌台", volunteer: "志愿服务", cafeteria: "食堂每日菜品", gpa: "成绩计算器" };
+
+function isServiceOpen(service) {
+    if (service === "home") return true;
+    const field = SERVICE_VISIBILITY_FIELDS[service];
+    return !field || state.settings?.[field] !== false;
+}
+
+function applyServiceVisibility() {
+    Object.entries(SERVICE_VISIBILITY_FIELDS).forEach(([service]) => {
+        const open = isServiceOpen(service);
+        $(`#${service}-nav`)?.classList.toggle("hidden", !open);
+        $$(`[data-home-service="${service}"]`).forEach((button) => button.classList.toggle("hidden", !open));
+    });
+}
+
 async function loadSettings() {
     const settings = await api("/api/settings/public");
     state.settings = settings;
     applySiteIdentity(settings);
+    applyServiceVisibility();
     $("#announcement-text").textContent = settings.announcement;
     $("#rules-content").textContent = settings.rules;
     $("#pending-count").textContent = settings.pendingCount;
@@ -443,7 +483,7 @@ function readSeenUpdates() {
 }
 
 function currentSiteVersion() {
-    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.6.1225V2";
+    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.7";
 }
 
 function markCurrentUpdateSeen() {
@@ -2222,6 +2262,8 @@ $("#logout-button").addEventListener("click", async () => {
 $("#forum-nav").addEventListener("click", () => switchService("forum"));
 $("#melody-nav").addEventListener("click", () => switchService("melody"));
 $("#volunteer-nav").addEventListener("click", () => switchService("volunteer"));
+$("#cafeteria-nav").addEventListener("click", () => switchService("cafeteria"));
+$("#home-nav").addEventListener("click", () => switchService("home"));
 $("#gpa-nav").addEventListener("click", () => switchService("gpa"));
 $("#volunteer-refresh").addEventListener("click", () => loadVolunteerTasks().catch(handleError));
 document.addEventListener("campus:gpa-session", (event) => {
