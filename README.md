@@ -4,7 +4,6 @@
 
 Campus Services 是基于 Java 17 和 Spring Boot 的双语校园服务平台。学生可以在主页查看今日菜单、待播清单和志愿项目，进入论坛分享近况，也可以保存课程和成绩。
 
-本仓库仅发布通用源码、文档和脱敏截图，发行标签和 Release 不触发任何站点部署。学校或组织的品牌、域名、标语、名单、菜单、验证文件、开发辅助资料和运维工具归部署方所有，由其私有仓库独立维护。`https://example.com` 与 `https://example.com/admin.html` 仅为示例。
 
 ![主页上方的导航、校园数据和服务入口](docs/images/use-case-home.jpg)
 
