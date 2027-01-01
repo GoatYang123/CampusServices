@@ -1,12 +1,13 @@
 /* Home additions only. All other surfaces keep the original liquid-glass design language. */
 .skin-layer-light { background: linear-gradient(135deg, #f6f8fc 0%, #dceafb 48%, #aecdf0 100%); }
+/* Use a single inset above Home, independent of the viewport height. */
+.app-layout:has(> #home-view:not(.hidden)) { padding-top: clamp(18px, 2vw, 26px); }
 .home-hero {
     display: grid;
     grid-template-columns: minmax(0, 1.18fr) minmax(310px, .82fr);
-    align-items: center;
+    align-items: start;
     gap: clamp(38px, 6vw, 84px);
-    min-height: calc(100dvh - 160px);
-    padding: 54px 0 46px;
+    padding-bottom: 46px;
 }
 .home-hero-copy { position: relative; z-index: 1; }
 .home-hero-copy .eyebrow { margin-bottom: 26px; }
@@ -126,12 +127,12 @@
     .home-service-row { grid-template-columns: 48px minmax(150px, .75fr) minmax(190px, 1.25fr) 28px; gap: 14px; }
 }
 @media (max-width: 820px) {
-    .home-hero { grid-template-columns: 1fr; min-height: 0; padding: 44px 0; }
+    .home-hero { grid-template-columns: 1fr; padding-bottom: 44px; }
     .home-hero-copy { max-width: 760px; }
     .home-live { width: min(100%, 580px); margin-left: auto; }
 }
 @media (max-width: 640px) {
-    .home-hero { gap: 34px; padding: 38px 0 32px; }
+    .home-hero { gap: 34px; padding-bottom: 32px; }
     .home-hero-copy .eyebrow { margin-bottom: 20px; }
     .home-hero h1 { font-size: clamp(45px, 13vw, 58px); letter-spacing: -.032em; line-height: 1.16; }
     .home-hero h1 span { margin-top: .16em; }

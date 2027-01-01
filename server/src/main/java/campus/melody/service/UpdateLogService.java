@@ -55,7 +55,8 @@ public class UpdateLogService {
         this.insertOrUpgradeSeed(this.appearanceRelease());
         this.insertOrUpgradeSeed(this.genericDistributionRelease());
         this.insertOrUpgradeSeed(this.cafeteriaRelease());
-        this.publishDeveloperRelease(this.cafeteriaRelease());
+        this.insertOrUpgradeSeed(this.accountRelease());
+        this.publishDeveloperRelease(this.accountRelease());
     }
 
     public PublicRelease latest() {
@@ -259,6 +260,14 @@ public class UpdateLogService {
                         new Item(null, null, "通用品牌与隐私边界", "公开代码移除学校或组织专属名称、域名、备案信息、联系方式、口号和搜索站长验证文件，统一使用 Campus Services 通用品牌。"),
                         new Item(null, null, "部署特权与生产源码分离", "真实维护身份、教师密码和完整学校生产源码仅保存在私有仓库；公开版只通过私密环境变量注入部署权限，未配置时默认不授予特权。"),
                         new Item(null, null, "发行验证", "通用发行版通过四十六项 Maven 测试、前端语法检查和单机自检，发布包再次扫描个性化配置与真实部署资产。")));
+    }
+
+    private Release accountRelease() {
+        return new Release("1.3.8", LocalDate.of(2027, 1, 1),
+                List.of(new Item("Accounts and forum",
+                        "Improved sign-in, registration and the forum layout.",
+                        "账号与论坛", "完善了登录和注册，优化了论坛的显示界面")),
+                List.of(new Item(null, null, "学生密码", "新注册时设置密码。已在名单中且没有密码的学生可登录后补设。")));
     }
 
     private Release cafeteriaRelease() {

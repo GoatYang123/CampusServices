@@ -3,8 +3,6 @@
  *
  * Could not load the following classes:
  *  jakarta.annotation.PostConstruct
- *  org.slf4j.Logger
- *  org.slf4j.LoggerFactory
  *  org.springframework.beans.factory.annotation.Value
  *  org.springframework.stereotype.Service
  */
@@ -13,14 +11,11 @@ package campus.melody.service;
 import jakarta.annotation.PostConstruct;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
 public class AdminAuthService {
-    private static final Logger log = LoggerFactory.getLogger(AdminAuthService.class);
     private final String username;
     private final String password;
     private final String additionalUsername;
@@ -36,13 +31,19 @@ public class AdminAuthService {
         this.additionalPassword = additionalPassword;
     }
 
+    @Value("${campus.local-preview:false}")
+    private boolean localPreview;
+
     @PostConstruct
     void checkConfiguration() {
+        if (this.username == null || this.username.isBlank()) {
+            throw new IllegalStateException("CAMPUS_ADMIN_USERNAME must be configured before startup");
+        }
         if (this.password == null || this.password.isBlank()) {
             throw new IllegalStateException("CAMPUS_ADMIN_PASSWORD must be configured before startup");
         }
-        if ("admin123".equals(this.password)) {
-            log.warn("\u6b63\u5728\u4f7f\u7528\u9ed8\u8ba4\u7ba1\u7406\u5458\u5bc6\u7801\uff0c\u4ec5\u9650\u672c\u5730\u4f53\u9a8c\uff1b\u90e8\u7f72\u524d\u5fc5\u987b\u8bbe\u7f6e CAMPUS_ADMIN_PASSWORD");
+        if (!localPreview && ("admin123".equals(password) || "admin123".equals(additionalPassword))) {
+            throw new IllegalStateException("The demo administrator password is for local preview only");
         }
     }
 

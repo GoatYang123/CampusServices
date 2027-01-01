@@ -1,6 +1,16 @@
 .tools/
 local-java/out/
 local-java/data/
+.agents/
+server/roster/
+server/uploads/
+*.mv.db
+*.trace.db
+*.pem
+*.p12
+*.ovpn
+teachers.txt
+volunteer-students.txt
 server/target/
 server/data/
 server/node_modules/

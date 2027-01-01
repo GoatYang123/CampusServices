@@ -80,6 +80,7 @@ class CampusMelodyIntegrationTest {
     @Autowired SongService songService;
     @Autowired SongRepository songRepository;
     @Autowired StudentService studentService;
+    @Autowired campus.melody.service.TeacherService teacherService;
     @Autowired UpdateLogService updateLogService;
     @MockitoBean ForumAiModerator forumAiModerator;
     @MockitoBean TurnstileService turnstileService;
@@ -104,6 +105,7 @@ class CampusMelodyIntegrationTest {
         jdbc.update("DELETE FROM volunteer_student_access");
         jdbc.update("DELETE FROM teachers");
         jdbc.update("DELETE FROM student_profiles");
+        jdbc.update("DELETE FROM student_passwords");
         jdbc.update("DELETE FROM student_registrations");
         jdbc.update("UPDATE app_settings SET site_name = '校园服务', site_description = 'Campus services, all in one place.', registration_open = TRUE, requests_open = TRUE, votes_open = TRUE, forum_open = TRUE, melody_open = TRUE, volunteer_open = TRUE, cafeteria_open = TRUE, gpa_open = TRUE, song_review_required = TRUE, semester_request_limit = 1, volunteer_graduation_hours = 40, site_skin = 'LIGHT' WHERE id = 1");
     }
@@ -140,12 +142,12 @@ class CampusMelodyIntegrationTest {
                 .andExpect(jsonPath("$.data.name").value("张三"));
 
         mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("password", "example-password",
                                 "name", "验证注册", "birthDate", "2007-01-02"))))
                 .andExpect(status().isUnauthorized());
         when(turnstileService.verify(any(), eq("student-register"), any())).thenReturn(true);
         mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("password", "example-password",
                                 "name", "验证注册", "birthDate", "2007-01-02", "turnstileToken", "valid-token"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.name").value("验证注册"));
@@ -169,11 +171,86 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
+    void passwordSetupIsOnlyAvailableToStudentsAndBothLoginViewsUseIt() throws Exception {
+        teacherService.add("测试教师");
+        MvcResult teacher = mvc.perform(post("/api/auth/teacher/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"测试教师\",\"password\":\"test-teacher-password\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.hasPassword").doesNotExist())
+            .andReturn();
+        MockHttpSession session = (MockHttpSession) teacher.getRequest().getSession(false);
+        mvc.perform(post("/api/auth/student/password").session(session)
+                .header("X-CSRF-Token", session.getAttribute(AuthSupport.CSRF_TOKEN))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"newPassword\":\"example-password\"}"))
+            .andExpect(status().isForbidden());
+        for (String path : java.util.List.of("/index.html", "/gpa.html")) {
+            String html = mvc.perform(get(path)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(html).contains("student-password.js", "password-banner", "password-form", "gpa-password");
+            if (path.equals("/index.html")) {
+                assertThat(html).contains("student-password", "register-password", "account-password-button",
+                    "register-confirm-password", "forum-feed.css", "compact-home");
+            }
+        }
+    }
+
+    @Test
+    void registrationRequiresPasswordAndRejectsBlankOrShortValues() throws Exception {
+        for (String fields : java.util.List.of("", ",\"password\":\"1234567\"", ",\"password\":\"        \"")) {
+            mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"新同学\",\"birthDate\":\"2008-01-01\"" + fields + "}"))
+                .andExpect(status().isBadRequest());
+        }
+        assertThat(studentService.authenticate("新同学")).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM student_passwords", Long.class)).isZero();
+    }
+
+    @Test
+    void rosterStudentCanOptInAndChangePasswordOnlyWithCurrentPassword() throws Exception {
+        Login student = login("张三");
+        mvc.perform(get("/api/auth/session").session(student.session))
+            .andExpect(jsonPath("$.data.hasPassword").value(false));
+        String url = "/api/auth/student/password";
+        String set = "{\"newPassword\":\"first-example\"}";
+        mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(set))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(post(url).session(student.session).contentType(MediaType.APPLICATION_JSON).content(set))
+            .andExpect(status().isForbidden());
+        mvc.perform(post(url).session(student.session).header("X-CSRF-Token", student.csrf)
+                .contentType(MediaType.APPLICATION_JSON).content(set))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.hasPassword").value(true))
+            .andExpect(jsonPath("$.data.password").doesNotExist());
+        String csrf = student.session.getAttribute(AuthSupport.CSRF_TOKEN).toString();
+        assertThat(csrf).isNotEqualTo(student.csrf);
+        for (String password : java.util.List.of("", "incorrect")) {
+            mvc.perform(post("/api/auth/student/login").contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(java.util.Map.of("name", "张三", "password", password))))
+                .andExpect(status().isUnauthorized());
+            mvc.perform(post(url).session(student.session).header("X-CSRF-Token", csrf)
+                    .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(
+                        java.util.Map.of("currentPassword", password, "newPassword", "second-example"))))
+                .andExpect(status().isForbidden());
+        }
+        Login returning = login("张三", "first-example");
+        mvc.perform(post(url).session(returning.session).header("X-CSRF-Token", returning.csrf)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"first-example\",\"newPassword\":\"second-example\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.hasPassword").value(true));
+        mvc.perform(post("/api/auth/student/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"张三\",\"password\":\"first-example\"}"))
+            .andExpect(status().isUnauthorized());
+        login("张三", "second-example");
+        login("李四");
+    }
+
+    @Test
     void studentCanRegisterWithNameAndBirthDateAndAdminDeleteCleansRegistration() throws Exception {
         Login registered = register("注册测试", "2008-05-20");
         String studentHash = registered.session.getAttribute(AuthSupport.STUDENT_HASH).toString();
 
         assertThat(studentHash).hasSize(64);
+        assertThat(jdbc.queryForObject("SELECT password_hash FROM student_passwords WHERE student_hash = ?",
+                String.class, studentHash)).hasSize(64).doesNotContain("example-password");
         assertThat(jdbc.queryForObject("SELECT student_name FROM student_registrations WHERE student_hash = ?",
                 String.class, studentHash)).isEqualTo("注册测试");
         assertThat(jdbc.queryForObject("SELECT birth_date FROM student_registrations WHERE student_hash = ?",
@@ -185,7 +262,10 @@ class CampusMelodyIntegrationTest {
         mvc.perform(post("/api/auth/logout").session(registered.session)
                         .header("X-CSRF-Token", registered.csrf))
                 .andExpect(status().isOk());
-        login("注册测试");
+        mvc.perform(post("/api/auth/student/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"注册测试\"}"))
+                .andExpect(status().isUnauthorized());
+        login("注册测试", "example-password");
 
         Login admin = adminLogin();
         mvc.perform(delete("/api/admin/students").session(admin.session)
@@ -195,6 +275,7 @@ class CampusMelodyIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.name").value("注册测试"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM student_registrations", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM student_passwords", Long.class)).isZero();
         mvc.perform(post("/api/auth/student/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"注册测试\"}"))
                 .andExpect(status().isUnauthorized());
@@ -208,7 +289,7 @@ class CampusMelodyIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.registrationOpen").value(false));
         mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("password", "example-password",
                                 "name", "关闭注册测试", "birthDate", "2008-05-20"))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Registration is currently closed")));
@@ -229,11 +310,11 @@ class CampusMelodyIntegrationTest {
         register("Normalize Test", "2007-01-02");
 
         mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("password", "example-password",
                                 "name", "  ｎｏｒｍａｌｉｚｅ   ｔｅｓｔ ", "birthDate", "2007-01-02"))))
                 .andExpect(status().isConflict());
         mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("password", "example-password",
                                 "name", "张三", "birthDate", "2007-01-02"))))
                 .andExpect(status().isConflict());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM student_registrations", Long.class)).isEqualTo(1);
@@ -243,14 +324,14 @@ class CampusMelodyIntegrationTest {
     void registrationRejectsMissingInvalidAndFutureBirthDates() throws Exception {
         String future = LocalDate.now(ZoneId.of("Asia/Shanghai")).plusDays(1).toString();
         mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("password", "example-password",
                                 "name", "Future Date", "birthDate", future))))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", "Missing Date"))))
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("password", "example-password", "name", "Missing Date"))))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/api/auth/student/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("password", "example-password",
                                 "name", "Old Date", "birthDate", "1899-12-31"))))
                 .andExpect(status().isBadRequest());
 
@@ -455,11 +536,12 @@ class CampusMelodyIntegrationTest {
     @Test
     void productionConfigurationRequiresPrivatePasswords() throws Exception {
         String configuration = Files.readString(Path.of("src/main/resources/application.yml"), StandardCharsets.UTF_8);
-        assertThat(configuration).contains("admin-password: ${CAMPUS_ADMIN_PASSWORD:}",
+        assertThat(configuration).contains("admin-username: ${CAMPUS_ADMIN_USERNAME:}", "admin-password: ${CAMPUS_ADMIN_PASSWORD:}",
                 "password: ${CAMPUS_TEACHER_PASSWORD:}")
                 .doesNotContain("admin-password: ${CAMPUS_ADMIN_PASSWORD:admin123}");
         String preview = Files.readString(Path.of("scripts/dev.mjs"), StandardCharsets.UTF_8);
-        assertThat(preview).contains("仅本地预览", "local-teacher-password");
+        assertThat(preview).contains("仅本地预览", "local-teacher-password", "CAMPUS_ADMIN_USERNAME")
+                .doesNotContain("CAMPUS_SUPER_ADMIN_USERNAME", "CAMPUS_FORUM_PIN_OPERATORS", "CAMPUS_VOLUNTEER_MAINTAINERS");
     }
 
     @Test
@@ -467,7 +549,7 @@ class CampusMelodyIntegrationTest {
         for (String path : List.of("/index.html", "/gpa.html", "/admin.html")) {
             String html = mvc.perform(get(path)).andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-            assertThat(html).contains("motion.js?v=1.3.7");
+            assertThat(html).contains("motion.js?v=1.3.8");
             if (path.equals("/index.html")) {
                 assertThat(html).contains("id=\"account-profile-button\"", "id=\"profile-dialog\"",
                         "id=\"profile-birth-date\"", "id=\"profile-signature\"",
@@ -482,18 +564,18 @@ class CampusMelodyIntegrationTest {
             }
             if (!path.equals("/admin.html")) {
                 assertThat(html).contains("id=\"mobile-menu-toggle\"", "id=\"primary-navigation\"",
-                        "aria-controls=\"primary-navigation\"", "navigation.js?v=1.3.7")
+                        "aria-controls=\"primary-navigation\"", "navigation.js?v=1.3.8")
                         .doesNotContain("xiaxia-ink.js", "xiaxia-integration.js", "ink-nav-canvas");
             }
             if (path.equals("/gpa.html")) {
                 assertThat(html).contains("href=\"/?view=volunteer\"");
             }
             if (path.equals("/admin.html")) {
-                assertThat(html).contains("admin-bulk.js?v=1.3.7", "class=\"segmented-indicator\"",
+                assertThat(html).contains("admin-bulk.js?v=1.3.8", "class=\"segmented-indicator\"",
                         "setting-forum-title", "setting-melody-subtitle", "setting-volunteer-title", "setting-gpa-subtitle",
                         "setting-site-skin", "class=\"skin-settings-card hidden\"", "data-skin-choice=\"DARK\"", "skin-choice-swatch-dark",
                         "setting-forum-open", "Show forum", "上架论坛",
-                        "skin.js?v=1.3.7", "data-skin=\"LIGHT\"",
+                        "skin.js?v=1.3.8", "data-skin=\"LIGHT\"",
                         "DARK", "CHRISTMAS", "SPRING_FESTIVAL", "SPRING_EQUINOX")
                         .doesNotContain("id=\"admin-panel-songs\"", "xiaxia-switch.js", "xiaxia-integration.css");
             }
@@ -546,11 +628,11 @@ class CampusMelodyIntegrationTest {
                 "/api/song-moderation/policy", "Preview / 试听", "reviewer-cell", "semesterSubmissionCount");
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.version").value("1.3.7"))
+                .andExpect(jsonPath("$.data.version").value("1.3.8"))
                 .andExpect(jsonPath("$.data.items.length()").value(1))
-                .andExpect(jsonPath("$.data.items[0].titleEn").value("New feature"))
-                .andExpect(jsonPath("$.data.items[0].titleZh").value("发布新功能"))
-                .andExpect(jsonPath("$.data.items[0].descriptionZh").value("食堂菜单"));
+                .andExpect(jsonPath("$.data.items[0].titleEn").value("Accounts and forum"))
+                .andExpect(jsonPath("$.data.items[0].titleZh").value("账号与论坛"))
+                .andExpect(jsonPath("$.data.items[0].descriptionZh").value("完善了登录和注册，优化了论坛的显示界面"));
     }
 
     @Test
@@ -562,7 +644,7 @@ class CampusMelodyIntegrationTest {
         String welcome = Files.readString(Path.of("src/main/resources/static/welcome.js"), StandardCharsets.UTF_8);
         String design = Files.readString(Path.of("src/main/resources/static/design.css"), StandardCharsets.UTF_8);
         assertThat(home).contains("id=\"home-view\"", "id=\"home-nav\"", "id=\"home-services\"", "design.css",
-                "app.js?v=1.3.7&amp;r=20261229-visibility", "welcome.js?v=1.3.7&amp;r=20261229-visibility");
+                "app.js?v=1.3.8&amp;r=student-password-feed", "welcome.js?v=1.3.8&amp;r=20261229-visibility");
         assertThat(home).contains("id=\"forum-view\" class=\"forum-view hidden\"");
         assertThat(home).contains("background.js", "20261230-classic-backgrounds");
         assertThat(admin).contains("design.css", "setting-melody-open", "setting-volunteer-open", "setting-cafeteria-open", "setting-gpa-open",
@@ -591,7 +673,7 @@ class CampusMelodyIntegrationTest {
                     .andExpect(header().string("Cache-Control", "no-cache, must-revalidate"))
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             assertThat(html).contains("校园服务", "Campus Services",
-                            "<footer class=\"site-footer\">", "1.3.7")
+                            "<footer class=\"site-footer\">", "1.3.8")
                     .doesNotContain("ICP备");
 
             if (path.equals("/admin.html")) {
@@ -624,11 +706,11 @@ class CampusMelodyIntegrationTest {
         assertThat(home).contains("Your campus.", "Made simple.", "CAMPUS SERVICES", "Share ideas, build community!", "分享想法，共建社区！",
                         "id=\"forum-view\"", "id=\"post-form\"", "id=\"melody-view\"", "id=\"updates-dialog\"", "id=\"update-toast\"", "版本更新",
                         "id=\"forum-moderation-link\"", "id=\"moderation-dialog\"", "id=\"moderation-list\"",
-                        "你的投稿已通过，静候佳音", "1.3.7")
+                        "你的投稿已通过，静候佳音", "1.3.8")
                 .doesNotContain("Your song.", "Your story.", "Share a melody.", "ICP备");
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.siteVersion").value("1.3.7"));
+                .andExpect(jsonPath("$.data.siteVersion").value("1.3.8"));
     }
 
     @Test
@@ -1822,7 +1904,7 @@ class CampusMelodyIntegrationTest {
     private Login register(String name, String birthDate) throws Exception {
         MvcResult result = mvc.perform(post("/api/auth/student/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("password", "example-password",
                                 "name", name, "birthDate", birthDate))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value("student"))
@@ -1833,9 +1915,13 @@ class CampusMelodyIntegrationTest {
     }
 
     private Login login(String name) throws Exception {
+        return login(name, "");
+    }
+
+    private Login login(String name, String password) throws Exception {
         MvcResult result = mvc.perform(post("/api/auth/student/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", name))))
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("name", name, "password", password))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value("student"))
                 .andReturn();

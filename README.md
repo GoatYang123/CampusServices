@@ -1,116 +1,102 @@
 # Campus Services / 校园服务
 
-一个以 **Java 17 + Spring Boot** 为后端的校园综合服务平台，提供主页欢迎页、校园论坛、食堂每周菜品、点歌、网易云播放与歌词、GPA 计算、学生个人资料和管理后台。
+[**v1.3.8**](https://github.com/GoatYang123/CampusServices/releases/tag/v1.3.8) · 2027-01-01 · 完善了登录和注册，优化了论坛的显示界面
 
-## Use case
+Campus Services 是基于 Java 17 和 Spring Boot 的双语校园服务平台。学生可以在主页查看今日菜单、待播清单和志愿项目，进入论坛分享近况，也可以保存课程和成绩。
 
-### 1. 默认主页与历史动态背景
+本仓库仅发布通用源码、文档和脱敏截图，发行标签和 Release 不触发任何站点部署。学校或组织的品牌、域名、标语、名单、菜单、验证文件、开发辅助资料和运维工具归部署方所有，由其私有仓库独立维护。`https://example.com` 与 `https://example.com/admin.html` 仅为示例。
 
-默认进入独立 Home，展示实时校园数据、服务索引和蓝色液态玻璃。LIGHT 使用原蓝紫 WebGL 极光，另外四套为星月、圣诞松林、春节灯火和春分柳岸动画，支持减少动态效果。
+![主页上方的导航、校园数据和服务入口](docs/images/use-case-home.jpg)
 
-![默认主页：实时校园数据、服务索引和历史动态背景](docs/images/use-case-home.png)
+## 使用示例
 
-### 2. 每周三餐与学生实拍评价
+以下为通用版 1.3.8 的实际页面。名单来自测试资源，帖子、菜单和志愿项目为演示内容。播放器使用本地模拟数据和静音样本，画面不含真实登录二维码或账号凭证。
 
-后台按周录入菜单，学生端按日期查看每天的早餐、午餐和晚餐。旧菜品默认归入午餐，学生实拍、图集和单层评价继续保留；预设评价词直接发布，普通评论仅检查政治敏感和色情，其他反馈宽松放行。
+### 注册和登录
 
-![学生端每周菜单：早餐、午餐、晚餐与菜品图集](docs/images/use-case-cafeteria-weekly.png)
+新同学注册时填写姓名、生日和两遍密码。密码长度为 8–128 个字符，不能全为空格。已经在名单内的学生无需重复注册。尚未设置密码时，可以先留空登录。
 
-### 3. 后台每周菜单表格
+![未设置密码时，导航下方提供可点击的提醒](docs/images/use-case-password-banner.jpg)
 
-管理员以周为单位编辑七天菜单，可逐行增删菜品、切换周次并整周保存。菜单不再上传图片或调用 AI OCR；减少菜品前会明确提示相关图片和评价的处理。
+点击“您未设置密码，点击去设置”，或从头像菜单选择“设置密码”。保存后提示消失，此后重新登录需要密码。要更改密码，从同一菜单选择“修改密码”并输入当前密码。独立 GPA 页面遵循相同规则。
 
-![后台每周菜单：七天三餐表格与逐行编辑](docs/images/use-case-admin-cafeteria.png)
+| 新学生注册 | 在册学生补设密码 |
+| --- | --- |
+| ![注册表单](docs/images/use-case-register.jpg) | ![设置密码弹窗](docs/images/use-case-password.jpg) |
 
-### 4. 学生搜索并提交歌曲
+### 论坛信息流
 
-学生登录后搜索网易云歌曲、填写祝福并提交点歌，页面同步显示本学期额度、剩余次数与当前审核规则。
+每张帖子卡片集中显示作者、发布时间、正文和互动数。长文可以展开和收起，点赞、评论和转发位于卡片底部。访客可阅读公开帖，登录后可参与互动。
 
-![学生点歌页面：搜索歌曲、填写留言并查看学期额度](docs/images/use-case-song-request.png)
+![春分主题中的长帖、折叠帖及互动操作](docs/images/use-case-forum-spring.jpg)
 
-### 5. 审核员试听并管理待播清单
+### 手机端
 
-审核员可试听、通过、拒绝、删除或恢复歌曲，查看实际审核员，并设置是否需要审核及每人每学期 1–1000 首的额度。关闭审核后，现有待审核与新投稿会直接进入待播并标记“免审核自动通过”。
+| 主页 | 论坛 | 播放器 |
+| --- | --- | --- |
+| ![375px 手机主页](docs/images/use-case-mobile-home.jpg) | ![展开长帖](docs/images/use-case-mobile.jpg) | ![深色播放器与同步面板](docs/images/use-case-mobile-player.jpg) |
 
-![歌曲审核控制台：政策设置、审核状态与审核员信息](docs/images/use-case-song-moderation.png)
+### 校园服务
 
-### 6. 论坛互动与媒体分享
+<details>
+<summary>查看每周菜单与三餐</summary>
 
-游客可浏览公开帖子；学生可发帖、点赞、评论和转发。文本按 AI 与人工复核流程处理，图片和获权视频可上传，审核员处理待审内容，指定维护人员可置顶。图片支持预览，视频使用 Range 播放。
+选择周次和日期后，学生可查看三餐，打开菜品图集并参与评价。
 
-![校园论坛：帖子、图片预览与审核入口](docs/images/use-case-forum-media.png)
+![按周选择日期和查看菜品](docs/images/use-case-cafeteria-weekly.jpg)
 
-### 7. 全站播放器与同步歌词
+</details>
 
-播放器固定在页面底部，切换论坛、点歌台和 GPA 不中断。支持播放／暂停、进度拖动、官方页面入口、逐行歌词及点击歌词跳转，试听会明确标注，VIP 内容服从实际账号权限。
+<details>
+<summary>搜索、点歌与播放</summary>
 
-![全站播放器：歌曲信息、进度与同步歌词](docs/images/use-case-music-player.png)
+学生可搜索歌曲、填写祝福，查看本学期剩余额度和审核规则。审核员可以试听并管理待播清单。
 
-### 8. 网易云账号连接
+![学生点歌与演示搜索结果](docs/images/use-case-song-request.jpg)
 
-通过网易云官方二维码连接账号，不收集网易云密码；授权 Cookie 仅保存在服务端会话的白名单字段中，播放按账号实际权限执行。
+底部播放器支持暂停、拖动进度和逐行跳转，切换栏目时保留播放状态。账号授权通过官方二维码完成，凭证只保存在服务端会话的白名单字段内。
 
-![网易云账号连接界面](docs/images/use-case-netease-qr.png)
+![试听示例与逐行定位](docs/images/use-case-music-player.jpg)
 
-### 9. 志愿服务、顺序候补与取消规则
+</details>
 
-教师或获权学生可发布项目并管理本人名单，支持人数上限、顺序候补、空位自动转正、自定义奖励及毕业时长。正式参与每 180 天最多取消一次，候补可随时取消，过期项目置底且不可报名。
+<details>
+<summary>志愿服务、成绩和个人资料</summary>
 
-![志愿服务：项目、奖励、报名须知与候补规则](docs/images/use-case-volunteer.png)
+学生在报名前可以查看名额、候补顺序和取消规则。
 
-### 10. GPA 计算、目标预测与课程保存
+![志愿报名指南](docs/images/use-case-volunteer.jpg)
 
-学生可录入考核项目、权重和成绩，查看当前成绩与目标预测。考核项目支持触屏拖拽及键盘排序，课程按学生保存。
+按课程录入考核项目、权重和成绩，查看目标预测。
 
-![GPA 成绩计算器：考核项目、权重、成绩与目标预测](docs/images/use-case-gpa.png)
+![GPA 计算器](docs/images/use-case-gpa.jpg)
 
-### 11. 个人资料与持久登录
+从头像菜单打开个人信息，可编辑生日和个性签名。
 
-学生可设置生日、个性签名和头像，年龄按 Asia/Shanghai 计算且资料仅本人可见。登录支持 Cloudflare Turnstile、学生注册、14 天持久会话和单账号最新会话。
+![个人资料编辑](docs/images/use-case-profile.jpg)
 
-![个人信息：年龄、生日、个性签名与头像设置](docs/images/use-case-profile.png)
+</details>
 
-### 12. 教师与学生权限管理
+<details>
+<summary>管理端的名单、菜单、皮肤与更新记录</summary>
 
-管理员可添加、删除或批量导入教师和学生，并管理论坛审核、点歌审核、视频发布、志愿任务等权限。教师默认具备审核、视频和志愿权限，支持单人及批量操作。
+在学生管理中导入名单、批量操作或单独分配权限。
 
-![教师与学生管理：名单导入、批量操作与权限管理](docs/images/use-case-admin-students.png)
+![学生管理与批量操作](docs/images/use-case-admin-students.jpg)
 
-### 13. 网站设置、皮肤与栏目下架
+按周编辑三餐，支持逐行增删和整周保存。
 
-管理员可编辑网站名称、公告、栏目主副标题和毕业时长，切换注册、点歌和投票状态。论坛、点歌、志愿服务、食堂和 GPA 可分别下架与恢复；五套皮肤及预览支持响应式布局和减少动态效果。
+![每周菜单录入表](docs/images/use-case-admin-cafeteria.jpg)
 
-![网站设置：五栏目下架与恢复及开放设置](docs/images/use-case-admin-settings.png)
+设置站点名称、栏目开放状态和标语。只有明确配置的超级管理员可切换皮肤。
 
-### 14. 操作日志与完整更新记录
+![网站设置与五套皮肤](docs/images/use-case-admin-settings.jpg)
 
-后台提供操作日志、用户更新说明和中文技术日志，保留完整版本历史；用户端仅展示最近一次与用户直接相关的更新。
+用户更新说明与技术记录分开保存。学生端仅展示最近一次用户更新。
 
-![更新记录：用户说明、技术日志与版本历史](docs/images/use-case-admin-updates.png)
+![版本 1.3.8 的发布记录](docs/images/use-case-admin-updates.jpg)
 
-### 15. 移动端与单机 Java CLI
-
-手机端提供三横线折叠导航、触控目标和无横向溢出的布局。`local-java/` 另提供无依赖单机演示版，支持点歌、论坛置顶、志愿报名与候补等课堂功能。
-
-![移动端：折叠导航与每周三餐](docs/images/use-case-mobile.png)
-
-单机版自检命令：
-
-```sh
-java -cp out CampusMelodyCli --self-test
-```
-
-本次已实际运行并通过：`SELF-TEST PASSED`。
-
-当前版本：**1.3.7** · [GitHub Release](https://github.com/GoatYang123/CampusServices/releases/tag/v1.3.7)
-
-线上地址：`https://example.com`
-
-测试版地址：`https://example.com`
-
-管理员后台地址：`https://example.com/admin.html`
-
-本仓库是通用发行版。学校或组织的品牌、域名、备案信息、搜索站长验证文件及实际部署特权配置，均由部署方在私有仓库和生产环境中维护。
+</details>
 
 ## 1. 功能概览
 
@@ -119,7 +105,7 @@ java -cp out CampusMelodyCli --self-test
 | 模块 | 功能 |
 | --- | --- |
 | 主页欢迎页 | 默认进入独立 Home，提供实时校园数据、服务索引、蓝色液态玻璃、原蓝紫 WebGL 极光与四套季节 Canvas 场景，支持移动端和减少动态效果 |
-| 校园论坛 | 游客浏览；学生发帖、点赞、评论、转发；AI 审核与人工复核；审核员删除帖子；由私密环境配置的指定维护人员可置顶任意帖子 |
+| 校园论坛 | 支持长帖折叠、互动计数与卡片底部操作栏。游客浏览，学生发帖、点赞、评论、转发；AI 审核与人工复核；审核员删除帖子；由私密环境配置的指定维护人员可置顶任意帖子 |
 | 媒体 | 图片与授权视频上传、头像、图片预览、视频 Range 播放 |
 | 食堂每周菜品 | 后台按周通过表格录入每天早餐、午餐和晚餐，学生端按周、日期和餐段查看；旧菜品默认归入午餐，保留旧每日菜单兼容读取、学生实拍、图集和单层评价；图片 AI 审核；预设评价词直接发布，普通评论仅检查政治敏感和色情，其他反馈放行，必要时由学生审核员兜底；快捷评价词 TXT 导入 |
 | 校园点歌 | 网易云搜索、歌曲选择与留言、可配置审核、待播与历史、投票；每学期每人 1–1000 首可配置，2–8 月为春季学期、9 月至次年 1 月为秋季学期 |
@@ -129,7 +115,7 @@ java -cp out CampusMelodyCli --self-test
 | 志愿指南 | 发布区仅教师与获权学生可见；教师保留发布提示，普通学生和游客使用全宽报名指南 |
 | GPA | 分项权重与成绩、目标预测、按学生保存课程；考核项目支持触屏拖拽及键盘排序并持久化 |
 | 个人信息 | 查看与编辑生日、个性签名；年龄自动计算；头像设置 |
-| 登录与安全 | Cloudflare Turnstile、学生注册、14 天持久登录、单账号最新会话 |
+| 登录与安全 | 注册必填密码、名单内未设密码的学生可先登录再补设、头像菜单修改密码、Cloudflare Turnstile、14 天持久登录、单账号最新会话 |
 | 界面 | 全站液态玻璃、五套自研动态皮肤、中英双语、响应式布局、手机端三横线折叠导航、分段选项卡与顶部导航墨滴式过渡、五栏目独立下架与开放设置、按钮波纹与页面过渡、减少动态效果支持 |
 
 ### 管理后台
@@ -155,7 +141,7 @@ java -cp out CampusMelodyCli --self-test
 | 后端 | Java 17、Spring Boot、Spring MVC、Jakarta Validation |
 | 数据 | Spring JDBC、H2 文件数据库、TXT 学生名单 |
 | 前端 | 原生 HTML、CSS、JavaScript，无前端框架运行时依赖 |
-| 安全 | HMAC-SHA-256、CSRF、HttpOnly Cookie、Cloudflare Turnstile |
+| 安全 | PBKDF2-HMAC-SHA256 学生密码校验、HMAC-SHA-256、CSRF、HttpOnly Cookie、Cloudflare Turnstile |
 | AI 审核 | DeepSeek `deepseek-flash` 文本审核与 OpenAI 兼容学生图片审核；菜单使用表格录入，不使用 OCR；不确定、拒绝或不可用时转人工 |
 | 媒体 | FFmpeg 图片压缩、FFprobe 媒体校验、视频原文件直传与 Range 播放；视频不转码，超过 100M 拒绝 |
 | 构建 | Maven Wrapper，生成独立可执行 JAR |
@@ -164,8 +150,10 @@ java -cp out CampusMelodyCli --self-test
 
 ```text
 .
+├── docs/images/                # 通用界面实拍
 ├── local-java/                 # 单机 Java CLI 演示版
 └── server/                     # 多人 Web 版
+    ├── mvnw / mvnw.cmd         # Maven Wrapper
     ├── pom.xml
     ├── package.json            # 本地预览启动命令
     ├── scripts/dev.mjs
@@ -207,6 +195,10 @@ java -cp out CampusMelodyCli --self-test
 
 ### 启动 Web 版
 
+在 `server/` 下运行 `npm run dev` 可进行本机演示。测试名单可从 `src/test/resources/students.txt` 复制到 `students.txt`。请保留原始测试文件，仅使用副本试注册。
+
+使用下列 Maven Wrapper 命令或直接运行 JAR 前，须设置 `CAMPUS_ADMIN_USERNAME`、`CAMPUS_ADMIN_PASSWORD`、`CAMPUS_TEACHER_PASSWORD`。本机 HTTP 调试可在当前进程设置 `SESSION_COOKIE_SECURE=false`。HTTPS 环境保留默认值 `true`。
+
 Windows：
 
 ```bat
@@ -228,7 +220,7 @@ chmod +x mvnw
 - 管理后台：`http://localhost:7100/admin.html`
 - GPA 独立页面：`http://localhost:7100/gpa.html`
 
-本地预览命令 `npm run dev` 会提供仅用于本机体验的管理员 `admin / admin123` 和教师密码 `local-teacher-password`。直接运行 JAR 时不再提供默认密码，必须显式设置 `CAMPUS_ADMIN_PASSWORD` 与 `CAMPUS_TEACHER_PASSWORD`；**部署前必须使用独立的私密值**。
+本地预览命令 `npm run dev` 会提供仅用于本机体验的管理员 `admin / admin123` 和教师密码 `local-teacher-password`。直接运行 JAR 时拒绝使用上述体验密码。预览账号不会自动获得超级管理员、论坛置顶或志愿维护权限。
 
 ### 可选预览命令
 
@@ -236,7 +228,7 @@ chmod +x mvnw
 
 ```bash
 cd server
-npm run dev -- --host 0.0.0.0 --port 7100
+npm run dev -- --port 7100
 ```
 
 该命令仍启动同一个 Java 服务，不使用 Node 替代后端。未配置 `DEEPSEEK_API_KEY` 时，仅本地预览启动器会提供明确标识的演示图片与文本审核；菜单始终通过表格录入，不调用 OCR。生产 JAR 不启用演示服务，配置真实密钥后自动改用真实接口。
@@ -257,9 +249,9 @@ cd server
 ./mvnw clean test
 ```
 
-当前包含 **63 项测试**，覆盖：
+当前包含 **68 项测试**，覆盖以下场景。
 
-- 学生登录、注册、Turnstile 校验与私密配置。
+- 学生注册密码校验、名单内免密登录、首次设密与修改密码、会话轮换、教师身份隔离、Turnstile 校验和未配置特权时的行为。
 - 点歌投票、审核与播放状态；免审核自动通过、真实审核员、学期额度边界、旧学期隔离、旧唯一约束迁移及并发限额保护。
 - 论坛审核、点赞、评论、转发、审核员权限，以及测试维护账号的置顶、取消置顶、排序和普通学生越权拦截。
 - 每周菜单表格保存、七天日期校验、非周一与缺天拦截、三餐分组、旧菜品默认午餐、原菜品 ID 与图片评价关联保留、旧每日接口兼容、OCR 移除，以及图片 AI 通过与人工复核、单层评价无回复、预设评价词直发、普通评论宽松放行与人工兜底、评价词导入去重及游客／普通学生越权拦截。
@@ -291,10 +283,10 @@ java -jar target/campus-melody.jar
 | 变量 | 用途 |
 | --- | --- |
 | `SERVER_PORT` | 服务端口，默认 `7100` |
-| `CAMPUS_STUDENTS_FILE` | 学生名单路径，默认 `./students.txt` |
-| `CAMPUS_DATA_DIR` | H2 与媒体数据目录，默认 `./data` |
-| `CAMPUS_HASH_SECRET` | 学生哈希密钥，至少 32 字符 |
-| `CAMPUS_ADMIN_USERNAME` | 管理员账号 |
+| `CAMPUS_STUDENTS_FILE` | 学生名单路径，默认 `./students.txt`。开放注册时文件所在目录必须可写 |
+| `CAMPUS_DATA_DIR` | 保存 H2 数据库（含学生密码校验记录）与媒体，默认 `./data` |
+| `CAMPUS_HASH_SECRET` | 学生身份哈希密钥。显式设置时至少 32 个字符，未设置时在数据目录内生成。升级时保留原值 |
+| `CAMPUS_ADMIN_USERNAME` | 主管理员账号，必填，无默认值 |
 | `CAMPUS_ADMIN_PASSWORD` | 管理员密码，生产必填，无默认值 |
 | `CAMPUS_ADMIN_ADDITIONAL_USERNAME` | 可选第二管理员账号，仅通过服务器私密环境配置 |
 | `CAMPUS_ADMIN_ADDITIONAL_PASSWORD` | 可选第二管理员密码，仅通过服务器私密环境配置 |
@@ -311,13 +303,17 @@ java -jar target/campus-melody.jar
 | `TURNSTILE_EXPECTED_HOSTNAME` | 无默认值，启用时按实际部署域名配置 |
 | `TURNSTILE_VALIDATE_ACTION` | 是否校验登录／注册 action |
 | `NETEASE_API_ROOT` | 网易云 API 服务地址，默认本机 `7300` |
-| `SESSION_COOKIE_SECURE` | HTTPS 下应为 `true` |
+| `SESSION_COOKIE_SECURE` | 会话及持久登录 Cookie 默认仅限 HTTPS。本机 HTTP 预览可设为 `false` |
 | `CAMPUS_MEDIA_FFMPEG_PATH` | FFmpeg 路径，默认 `ffmpeg` |
 | `CAMPUS_MEDIA_FFPROBE_PATH` | FFprobe 路径，默认 `ffprobe` |
 
 - 未配置 Turnstile 时，相关组件自动隐藏；未配置 DeepSeek 时，新文本帖子直接转人工审核，不会直接公开。管理员或教师密码为空时服务拒绝启动，生产配置不包含默认密码。
 
-## 6. 部署
+## 6. 使用方自行部署
+
+本节供使用方在自己的环境中安装，仓库发布不执行以下操作。
+
+使用 `server/docker-compose.yml` 的用户请注意，1.3.8 改为挂载整个 `server/roster/` 目录，让程序可以原子替换名单文件。首次使用前将名单放到 `server/roster/students.txt`，并确保容器运行用户可写该目录。旧版用户应先备份，再复制现有 `server/students.txt` 到新位置，保留原有数据卷和密钥。直接运行 JAR 的默认名单路径不变。
 
 1. 执行 `./mvnw clean package`。
 2. 备份当前 JAR、`students.txt`、`data/` 和私密环境文件。
@@ -338,31 +334,23 @@ curl -fsS http://127.0.0.1:7100/api/updates/latest
 
 ## 7. 数据与隐私
 
-- 学生姓名使用带服务端密钥的 HMAC-SHA-256，避免直接枚举常见姓名。
+- 名单中的姓名用于登录，学生身份索引使用带服务端密钥的 HMAC-SHA-256。学生密码使用每人独立的随机盐和 PBKDF2-HMAC-SHA256（600,000 次迭代），只存校验记录，不写入 TXT 名单。
+- 名单内尚未设密的账号仅凭姓名即可登录。首次设置密码前不能单凭姓名确认本人身份，请在受控环境中安排首次登录并提醒学生尽早设密。
 - 生日与个性签名仅本人读取和修改，年龄由服务端按 `Asia/Shanghai` 计算。
 - Turnstile Secret key、DeepSeek API key、管理员密码、哈希密钥不得提交。
 - 不提交 `students.txt`、`data/`、上传媒体、日志、临时环境文件或部署密钥；不包含学校品牌、真实域名、备案、私有 IP、个人联系方式、服务器路径或本机路径。
 - 持久登录令牌只保存 SHA-256 哈希，生产 Cookie 使用 Secure、HttpOnly 与 SameSite=Lax。
-- 帖子删除为可审计的软删除；学生删除会清理注册、权限、登录令牌和个人资料。
+- 帖子删除为可审计的软删除；学生删除会清理密码记录、注册、权限、登录令牌和个人资料。
 
 ## 8. 版本历史
 
-版本历史通过提交和标签保存：
+公开发行版本从 `v1.3.6.1225V2` 起保留。每个版本均有同名标签和 GitHub Release。
 
-| 标签 | 日期 | 主要内容 |
+| 版本 | 日期 | 更新内容 |
 | --- | --- | --- |
-| `v1.3.1.1217` | 2026-12-17 | Turnstile 登录保护、AI 论坛审核、学生审核员 |
-| `v1.3.3.1220` | 2026-12-20 | 媒体与头像、持久登录、网易云播放和歌词 |
-| `v1.3.4.1222` | 2026-12-22 | 按钮与页面动画、减少动态效果支持；后续追加个人信息、歌曲与学生多选操作及完整 README |
-| `v1.3.4.1222V2` | 2026-12-23 | 登录与注册验证恢复、投稿审核状态提示及功能切换体验修复 |
-| `v1.3.4.1222V3` | 2026-12-23 | 左下角版本提醒、开发者版本帖及后台品牌与操作列优化 |
-| `v1.3.5` | 2026-12-23 | 志愿服务专栏、学生报名与顺序候补、教师名单及权限、参与管理和毕业时长配置 |
-| `v1.3.6` | 2026-12-24 | 外观优化：全站液态玻璃、五套可切换皮肤与动态 Canvas 背景 |
-| `v1.3.6.1225V2` | 2026-12-25 | 通用开源发行版：移除学校或组织专属品牌、域名和部署资产，特权配置私有化 |
-| `v1.3.7` | 2026-12-30 | 每周三餐、菜品图集与宽松评论规则、默认主页、历史动态背景和五栏目下架／恢复 |
-
-后续每个发布版本均应经过完整测试，再创建对应提交与 `v<版本号>` 标签。
-`v1.3.6.1225V2`前版本已经删除，以后只会保留该版本往后的版本文件。
+| [v1.3.8](https://github.com/GoatYang123/CampusServices/releases/tag/v1.3.8) | 2027-01-01 | 完善了登录和注册，优化了论坛的显示界面 |
+| [v1.3.7](https://github.com/GoatYang123/CampusServices/releases/tag/v1.3.7) | 2026-12-30 | 增加每周三餐、菜品图集与评价，默认打开主页 |
+| [v1.3.6.1225V2](https://github.com/GoatYang123/CampusServices/releases/tag/v1.3.6.1225V2) | 2026-12-25 | 发布通用版校园服务 |
 
 ## 9. 单机 Java CLI 版
 
@@ -376,7 +364,7 @@ curl -fsS http://127.0.0.1:7100/api/updates/latest
 
 Windows 运行 `run.bat`；macOS / Linux 执行 `chmod +x run.sh && ./run.sh`。仅要求 JDK 17+。名单、教师密码和记录均留在本机，详见 `local-java/README.md`。
 
-它与服务端 Web 版独立，不包含网页动画、播放器、GPA、媒体上传或多人会话，不用于生产多人部署。
+它与服务端 Web 版独立，不包含学生密码注册、网页动画、播放器、GPA、媒体上传或多人会话，不用于生产多人部署。
 
 ## 10. 参考与致谢
 

@@ -13,14 +13,19 @@ function argument(name, fallback) {
     return inline ? inline.slice(name.length + 1) : fallback;
 }
 const port = argument("--port", process.env.PORT || "7100");
-const host = argument("--host", "0.0.0.0");
+const host = argument("--host", "127.0.0.1");
 const env = { ...process.env, SERVER_PORT: port, SERVER_ADDRESS: host };
 // 仅本地预览提供体验账号；生产直接运行 JAR 时必须显式配置私密密码。
+env.CAMPUS_LOCAL_PREVIEW = "true";
+env.SESSION_COOKIE_SECURE ||= "false";
+env.CAMPUS_ADMIN_USERNAME ||= "admin";
 env.CAMPUS_ADMIN_PASSWORD ||= "admin123";
 env.CAMPUS_TEACHER_PASSWORD ||= "local-teacher-password";
-env.CAMPUS_SUPER_ADMIN_USERNAME ||= "admin";
-env.CAMPUS_FORUM_PIN_OPERATORS ||= "张三,李四";
-env.CAMPUS_VOLUNTEER_MAINTAINERS ||= "张三";
+if (!["127.0.0.1", "localhost", "::1"].includes(host)
+        && (env.CAMPUS_ADMIN_PASSWORD === "admin123" || env.CAMPUS_TEACHER_PASSWORD === "local-teacher-password"
+            || env.CAMPUS_ADMIN_ADDITIONAL_PASSWORD === "admin123")) {
+    throw new Error("体验密码仅限本机预览。请配置独立的管理员和教师密码后再使用其他监听地址。");
+}
 
 // 没有真实密钥时，仅在本地预览进程内提供明确标识的演示图片与文本审核；菜单始终使用表格录入。
 let localAiDemo = null;

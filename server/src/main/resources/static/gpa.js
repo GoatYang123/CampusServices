@@ -278,6 +278,7 @@ function applySession(session, notify = true) {
     csrfToken = session.csrfToken || "";
     studentName = session.role === "student" || session.role === "teacher" ? session.name : "";
     updateAccount();
+    if (document.body.classList.contains("gpa-page")) CampusPassword.sync(session);
     if (notify) document.dispatchEvent(new CustomEvent("campus:gpa-session", { detail: session }));
 }
 
@@ -501,7 +502,8 @@ document.querySelector("#gpa-login-form").addEventListener("submit", async event
     button.disabled = true;
     try {
         const turnstileToken = await requireGpaTurnstile();
-        const session = await api("/api/auth/student/login", { method: "POST", body: JSON.stringify({ name, turnstileToken }) });
+        const session = await api("/api/auth/student/login", { method: "POST", body: JSON.stringify({ name, password: document.querySelector("#gpa-password").value, turnstileToken }) });
+        document.querySelector("#gpa-password").value = "";
         applySession(session);
         saveStatus.textContent = "Signed in — select Save to server after reviewing your grades. / 已登录，核对成绩后点击保存。";
         await restoreSavedCourse();
@@ -573,5 +575,9 @@ return { initialize, setSession, applySlogans };
 })();
 
 if (document.body.classList.contains("gpa-page")) {
+    CampusPassword.bind(api, session => {
+        applySession(session, false);
+        saveStatus.textContent = "Password saved / 密码已保存";
+    });
     window.CampusGpa.initialize();
 }

@@ -73,6 +73,7 @@ function moveAuthIndicator(tab, animate = true) {
 
 function switchAuthPanel(panel) {
     const selected = ["login", "register", "teacher"].includes(panel) ? panel : "login";
+    $("#auth-dialog").scrollTop = 0;
     $(".auth-switch").dataset.active = selected;
     const tabs = { login: "#login-tab", register: "#register-tab", teacher: "#teacher-tab" };
     moveAuthIndicator($(tabs[selected]));
@@ -158,6 +159,7 @@ function avatarElement(url, name) {
 }
 
 function updateAuthUI() {
+    CampusPassword.sync(state.user);
     const signedIn = Boolean(state.user);
     $("#header-login-button").classList.toggle("hidden", signedIn);
     $("#header-profile-button").classList.toggle("hidden", !signedIn);
@@ -347,6 +349,10 @@ function startSessionMonitor() {
                 state.user.forumModerator = Boolean(session.forumModerator);
                 state.user.songModerator = Boolean(session.songModerator);
                 state.user.videoUploader = Boolean(session.videoUploader);
+                if (state.user.hasPassword !== session.hasPassword) {
+                    state.user.hasPassword = session.hasPassword;
+                    CampusPassword.sync(state.user);
+                }
                 updateModeratorAccess();
                 // 管理员审核后，在线用户无需重新登录即可看到通过提示。
                 if (submissionChanged) updateRequestState();
@@ -483,7 +489,7 @@ function readSeenUpdates() {
 }
 
 function currentSiteVersion() {
-    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.7";
+    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.8";
 }
 
 function markCurrentUpdateSeen() {
@@ -1355,23 +1361,107 @@ function switchPanel(panel) {
     }
 }
 
-function forumAction(kind, label, count) {
+const postIcons = {
+    like: "M3 10h4v11H3zM7 10l4-5 1-3c2 0 3 1.5 3 3.5L14 9h5.4a2 2 0 0 1 2 2.5l-1.7 7.8A2.1 2.1 0 0 1 17.6 21H11l-4-1.6",
+    comment: "M21 11.5a8.4 8.4 0 0 1-9 8.4 9.5 9.5 0 0 1-4-.9L3 21l1.8-4.4A8.4 8.4 0 1 1 21 11.5Z",
+    repost: "m14 4 8 7-8 7v-4C8 14 4 16 2 20c.6-7.2 4.6-12 12-12Z"
+};
+
+function forumAction(kind, en, zh) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "forum-action";
-    button.title = label;
-    button.setAttribute("aria-label", label);
-    const paths = {
-        comment: "M21 11.5a8.4 8.4 0 0 1-9 8.4 9.5 9.5 0 0 1-4-.9L3 21l1.8-4.4A8.4 8.4 0 1 1 21 11.5Z",
-        like: "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z",
-        repost: "m17 1 4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4m14-2v2a4 4 0 0 1-4 4H3"
-    };
-    const number = document.createElement("span");
-    number.className = "forum-action-count";
-    number.textContent = count;
-    button.append(svgIcon(paths[kind]), number);
+    button.title = en + " / " + zh;
+    button.setAttribute("aria-label", button.title);
+    const label = document.createElement("span");
+    label.className = "post-action-en";
+    label.textContent = en;
+    button.append(svgIcon(postIcons[kind]), label, zh);
     return button;
 }
+
+function postSummary(post) {
+    const row = document.createElement("div");
+    row.className = "post-summary";
+    row.setAttribute("aria-live", "polite");
+    const likes = document.createElement("span");
+    likes.className = "post-reactions";
+    const count = document.createElement("span");
+    likes.append(svgIcon(postIcons.like), count);
+    const activity = document.createElement("span");
+    row.append(likes, activity);
+    function refresh() {
+        row.classList.toggle("hidden", !post.likes && !post.comments && !post.reposts);
+        likes.classList.toggle("hidden", !post.likes);
+        count.textContent = post.likes;
+        likes.setAttribute("aria-label", post.likes + " likes / " + post.likes + " 个赞");
+        activity.textContent = [
+            post.comments && post.comments + " 条评论",
+            post.reposts && post.reposts + " 次转发"
+        ].filter(Boolean).join("  ·  ");
+    }
+    refresh();
+    return { row, refresh };
+}
+
+function postOptions(header) {
+    if (!canPinForumPosts() && !state.user?.forumModerator) return null;
+    const menu = document.createElement("details");
+    menu.className = "post-options";
+    const trigger = document.createElement("summary");
+    trigger.setAttribute("aria-label", "Post options / 帖子操作");
+    trigger.append(svgIcon("M5 12h.1M12 12h.1M19 12h.1"));
+    const panel = document.createElement("div");
+    menu.append(trigger, panel);
+    header.append(menu);
+    panel.addEventListener("click", () => { menu.open = false; });
+    menu.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+            menu.open = false;
+            trigger.focus();
+        }
+    });
+    return panel;
+}
+
+document.addEventListener("click", event => {
+    $$("#forum-feed .post-options[open]").forEach(menu => {
+        if (!menu.contains(event.target)) menu.open = false;
+    });
+});
+
+function postText(post) {
+    const block = document.createElement("div");
+    block.className = "post-text";
+    const content = document.createElement("p");
+    content.className = "forum-post-content is-clamped";
+    content.id = "post-content-" + post.id;
+    content.textContent = post.content;
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "post-expand hidden";
+    toggle.setAttribute("aria-controls", content.id);
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.textContent = "展开全文 / See more";
+    toggle.addEventListener("click", () => {
+        const collapsed = content.classList.toggle("is-clamped");
+        toggle.setAttribute("aria-expanded", String(!collapsed));
+        toggle.textContent = collapsed ? "展开全文 / See more" : "收起 / See less";
+        if (collapsed && block.getBoundingClientRect().top < 0) block.scrollIntoView({ block: "center" });
+    });
+    block.append(content, toggle);
+    return block;
+}
+
+// Recheck when navigating from Home or switching to a narrower screen.
+function measurePostText() {
+    $$("#forum-feed .forum-post-content.is-clamped").forEach(content => {
+        if (content.clientHeight) {
+            content.nextElementSibling.classList.toggle("hidden", content.scrollHeight <= content.clientHeight + 1);
+        }
+    });
+}
+new ResizeObserver(measurePostText).observe($("#forum-feed"));
 
 function forumCommentElement(comment) {
     const article = document.createElement("article");
@@ -1462,22 +1552,24 @@ function forumPostElement(post) {
     const time = document.createElement("time");
     time.dateTime = post.createdAt;
     time.textContent = formatTime(post.createdAt);
-    authorBlock.append(author, time);
+    const meta = document.createElement("div");
+    meta.className = "post-meta";
+    meta.append(time, "·", svgIcon("M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18M12 3c-5 4-5 14 0 18 5-4 5-14 0-18Z"));
+    meta.title = "Public / 公开";
+    authorBlock.append(author, meta);
     header.append(avatar, authorBlock);
     if (post.pinned) {
         const pinned = document.createElement("span");
         pinned.className = "forum-pinned-badge";
-        pinned.textContent = "Pinned / 置顶";
+        const english = document.createElement("span");
+        english.textContent = "Pinned / ";
+        pinned.append(english, "置顶");
         header.append(pinned);
     }
+    const options = postOptions(header);
     article.append(header);
 
-    if (post.content) {
-        const content = document.createElement("p");
-        content.className = "forum-post-content";
-        content.textContent = post.content;
-        article.append(content);
-    }
+    if (post.content) article.append(postText(post));
     const image = postImageElement(post.imageUrl, post.authorName);
     if (image) article.append(image);
     const video = postVideoElement(post.videoUrl, post.authorName);
@@ -1505,14 +1597,19 @@ function forumPostElement(post) {
 
     const actions = document.createElement("div");
     actions.className = "forum-post-actions";
-    const commentButton = forumAction("comment", "Comments / 评论", post.comments);
+    const summary = postSummary(post);
+    const commentButton = forumAction("comment", "Comment", "评论");
     commentButton.setAttribute("aria-expanded", "false");
-    const likeButton = forumAction("like", post.likedByMe ? "Unlike / 取消点赞" : "Like / 点赞", post.likes);
+    const likeButton = forumAction("like", "Like", "点赞");
+    if (post.likedByMe) {
+        likeButton.title = "Unlike / 取消点赞";
+        likeButton.setAttribute("aria-label", likeButton.title);
+    }
     likeButton.classList.toggle("liked", post.likedByMe);
     likeButton.setAttribute("aria-pressed", String(post.likedByMe));
-    const repostButton = forumAction("repost", "Repost / 转发", post.reposts);
+    const repostButton = forumAction("repost", "Share", "转发");
     repostButton.setAttribute("aria-expanded", "false");
-    actions.append(commentButton, likeButton, repostButton);
+    actions.append(likeButton, commentButton, repostButton);
     if (canPinForumPosts()) {
         const pinButton = document.createElement("button");
         pinButton.type = "button";
@@ -1535,7 +1632,7 @@ function forumPostElement(post) {
                 pinButton.disabled = false;
             }
         });
-        actions.append(pinButton);
+        options.append(pinButton);
     }
     if (state.user?.forumModerator) {
         const deleteButton = document.createElement("button");
@@ -1556,9 +1653,9 @@ function forumPostElement(post) {
                 deleteButton.disabled = false;
             }
         });
-        actions.append(deleteButton);
+        options.append(deleteButton);
     }
-    article.append(actions);
+    article.append(summary.row, actions);
 
     const commentPanel = document.createElement("div");
     commentPanel.className = "forum-interaction-panel hidden";
@@ -1638,7 +1735,7 @@ function forumPostElement(post) {
             commentInput.value = "";
             await loadForumComments(post.id, commentList, emptyComments);
             post.comments += 1;
-            commentButton.querySelector(".forum-action-count").textContent = post.comments;
+            summary.refresh();
             toast("Comment posted / 评论已发布");
         } catch (error) {
             commentError.textContent = error.message;
@@ -1658,7 +1755,7 @@ function forumPostElement(post) {
             const result = await api(`/api/forum/posts/${post.id}/like`, { method: "POST" });
             post.likes = result.likes;
             post.likedByMe = result.liked;
-            likeButton.querySelector(".forum-action-count").textContent = result.likes;
+            summary.refresh();
             likeButton.classList.toggle("liked", result.liked);
             likeButton.setAttribute("aria-pressed", String(result.liked));
             likeButton.title = result.liked ? "Unlike / 取消点赞" : "Like / 点赞";
@@ -1747,6 +1844,7 @@ async function loadForum() {
         if (!posts.length) feed.append(emptyForum());
         else {
             posts.forEach((post) => feed.append(forumPostElement(post)));
+            requestAnimationFrame(measurePostText);
             CampusMotion.list(feed.children);
         }
         state.forumLoaded = true;
@@ -2003,6 +2101,18 @@ async function openProfileDialog() {
     }
 }
 
+CampusPassword.bind(api, session => {
+    state.csrf = session.csrfToken;
+    state.user = session;
+    CampusPassword.sync(session);
+    window.CampusGpa.setSession(session);
+    $("#header-profile-button").focus();
+    toast("Password saved / 密码已保存");
+});
+$("#account-password-button").addEventListener("click", () => {
+    closeAccountMenu();
+    CampusPassword.open();
+});
 $("#account-profile-button").addEventListener("click", openProfileDialog);
 $("#close-profile").addEventListener("click", () => $("#profile-dialog").close());
 $("#profile-dialog").addEventListener("click", (event) => {
@@ -2037,6 +2147,9 @@ $("#profile-form").addEventListener("submit", async (event) => {
 
 $("#header-login-button").addEventListener("click", () => openAuthDialog());
 $("#close-auth").addEventListener("click", () => $("#auth-dialog").close());
+$("#auth-dialog").addEventListener("close", () => {
+    $$("#auth-dialog input[type=password]").forEach(input => { input.value = ""; });
+});
 $("#auth-dialog").addEventListener("click", (event) => {
     if (event.target === event.currentTarget) event.currentTarget.close();
 });
@@ -2167,7 +2280,7 @@ $("#login-form").addEventListener("submit", async (event) => {
         const turnstileToken = await requireTurnstile("login");
         const session = await api("/api/auth/student/login", {
             method: "POST",
-            body: JSON.stringify({ name: $("#student-name").value.trim(), turnstileToken })
+            body: JSON.stringify({ name: $("#student-name").value.trim(), password: $("#student-password").value, turnstileToken })
         });
         state.csrf = session.csrfToken;
         await showApp(session);
@@ -2190,12 +2303,15 @@ $("#register-form").addEventListener("submit", async (event) => {
     $("#register-error").textContent = "";
     let succeeded = false;
     try {
+        const password = $("#register-password").value;
+        CampusPassword.validate(password, $("#register-confirm-password").value);
         const turnstileToken = await requireTurnstile("register");
         const session = await api("/api/auth/student/register", {
             method: "POST",
             body: JSON.stringify({
                 name: $("#register-name").value.trim(),
                 birthDate: $("#register-birth-date").value,
+                password,
                 turnstileToken
             })
         });

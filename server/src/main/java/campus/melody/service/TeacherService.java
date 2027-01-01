@@ -24,10 +24,16 @@ public class TeacherService {
         this.defaultPassword = defaultPassword;
     }
 
+    @Value("${campus.local-preview:false}")
+    private boolean localPreview;
+
     @PostConstruct
     void checkConfiguration() {
         if (this.defaultPassword == null || this.defaultPassword.isBlank()) {
             throw new IllegalStateException("CAMPUS_TEACHER_PASSWORD must be configured before startup");
+        }
+        if (!localPreview && "local-teacher-password".equals(defaultPassword)) {
+            throw new IllegalStateException("The demo teacher password is for local preview only");
         }
     }
 

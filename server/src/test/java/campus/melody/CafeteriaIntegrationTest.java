@@ -327,7 +327,7 @@ class CafeteriaIntegrationTest {
         String script = Files.readString(Path.of("src/main/resources/static/cafeteria.js"), StandardCharsets.UTF_8);
         String adminScript = Files.readString(Path.of("src/main/resources/static/admin-cafeteria.js"), StandardCharsets.UTF_8);
         String css = Files.readString(Path.of("src/main/resources/static/cafeteria.css"), StandardCharsets.UTF_8);
-        assertThat(index).contains("id=\"cafeteria-nav\"", "id=\"cafeteria-view\"", "cafeteria.js", "cafeteria.css", "1.3.7",
+        assertThat(index).contains("id=\"cafeteria-nav\"", "id=\"cafeteria-view\"", "cafeteria.js", "cafeteria.css", "1.3.8",
                 "id=\"cafeteria-week-days\"", "id=\"cafeteria-previous-week\"", "id=\"cafeteria-next-week\"", "20261230-meal-menu",
                 "https://github.com/GoatYang123/CampusServices", "rel=\"noopener noreferrer\"");
         assertThat(admin).contains("data-admin-panel=\"cafeteria\"", "admin-cafeteria.js", "id=\"admin-cafeteria-week-form\"",
@@ -341,16 +341,16 @@ class CafeteriaIntegrationTest {
         assertThat(css).contains("#admin-cafeteria-week-form { min-width: 0; }", ".admin-cafeteria-week-table-wrap { width: 100%; min-width: 0;",
                 ".cafeteria-week-day {");
         mvc.perform(get("/api/settings/public"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.siteVersion").value("1.3.7"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.siteVersion").value("1.3.8"));
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.version").value("1.3.7"))
-                .andExpect(jsonPath("$.data.items[0].titleZh").value("发布新功能"))
-                .andExpect(jsonPath("$.data.items[0].descriptionZh").value("食堂菜单"));
+                .andExpect(jsonPath("$.data.version").value("1.3.8"))
+                .andExpect(jsonPath("$.data.items[0].titleZh").value("账号与论坛"))
+                .andExpect(jsonPath("$.data.items[0].descriptionZh").value("完善了登录和注册，优化了论坛的显示界面"));
         mvc.perform(get("/api/forum/posts"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].authorName").value("开发者"))
-                .andExpect(jsonPath("$.data[0].content").value(org.hamcrest.Matchers.containsString("版本更新｜1.3.7")));
+                .andExpect(jsonPath("$.data[0].content").value(org.hamcrest.Matchers.containsString("版本更新｜1.3.8")));
     }
 
     private long createMenu(Login admin) throws Exception {

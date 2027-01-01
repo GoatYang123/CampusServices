@@ -28,14 +28,16 @@ public class StudentRegistrationService {
     private final JdbcTemplate jdbc;
     private final StudentService students;
     private final HashService hashes;
+    private final StudentPasswordService passwords;
 
-    public StudentRegistrationService(JdbcTemplate jdbc, StudentService students, HashService hashes) {
+    public StudentRegistrationService(JdbcTemplate jdbc, StudentService students, HashService hashes, StudentPasswordService passwords) {
         this.jdbc = jdbc;
         this.students = students;
         this.hashes = hashes;
+        this.passwords = passwords;
     }
 
-    public synchronized String register(String rawName, LocalDate birthDate) {
+    public synchronized String register(String rawName, LocalDate birthDate, String password) {
         StudentRegistrationService.validateBirthDate(birthDate);
         String name = StudentService.cleanName(rawName);
         StudentService.validateName(name);
@@ -50,7 +52,14 @@ public class StudentRegistrationService {
             throw new BusinessException(HttpStatus.CONFLICT, "This name has already been registered / \u8be5\u59d3\u540d\u5df2\u5b8c\u6210\u6ce8\u518c\uff0c\u8bf7\u76f4\u63a5\u767b\u5f55");
         }
         try {
-            return this.students.add(name);
+            // Install the password before the new name becomes visible to roster login.
+            this.passwords.create(studentHash, password);
+            try {
+                return this.students.add(name);
+            } catch (RuntimeException ex) {
+                this.passwords.remove(studentHash);
+                throw ex;
+            }
         }
         catch (RuntimeException ex) {
             this.jdbc.update("DELETE FROM student_registrations WHERE student_hash = ?", new Object[]{studentHash});
@@ -58,7 +67,8 @@ public class StudentRegistrationService {
         }
     }
 
-    public void remove(String studentName) {
+    public synchronized void remove(String studentName) {
+        this.passwords.remove(this.hashes.studentHash(studentName));
         this.jdbc.update("DELETE FROM student_registrations WHERE student_hash = ?", new Object[]{this.hashes.studentHash(studentName)});
     }
 

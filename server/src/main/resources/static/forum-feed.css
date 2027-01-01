@@ -1,0 +1,82 @@
+/* Confine the new feed treatment to published post cards. */
+#forum-feed .forum-post {
+    --post-inset: 20px;
+    min-width: 0;
+    padding: 16px var(--post-inset) 5px;
+    border-radius: 18px;
+    background-color: color-mix(in srgb, var(--color-surface) 88%, transparent);
+    box-shadow: 0 2px 4px rgb(18 36 63 / 5%), 0 8px 24px rgb(18 36 63 / 6%);
+}
+#forum-feed .forum-post-header { gap: 11px; margin-bottom: 13px; }
+#forum-feed .forum-post-header .avatar { width: 44px; height: 44px; font-size: 17px; }
+#forum-feed .forum-post-author { flex: 1; gap: 2px; }
+#forum-feed .forum-post-author strong { font-size: 16px; line-height: 1.4; font-weight: 650; }
+#forum-feed .post-meta {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 13px; line-height: 1.45; color: var(--color-muted);
+}
+#forum-feed .post-meta time { font-size: inherit; }
+#forum-feed .post-meta svg { width: 14px; height: 14px; }
+#forum-feed .post-options { position: relative; margin-right: -8px; }
+#forum-feed .post-options summary {
+    display: grid; place-items: center; cursor: pointer; list-style: none;
+    width: 44px; height: 44px; color: var(--color-muted); border-radius: 50%;
+}
+#forum-feed .post-options summary::-webkit-details-marker { display: none; }
+#forum-feed .post-options summary:hover, #forum-feed .post-options[open] summary { background: var(--color-well); }
+#forum-feed .post-options summary svg { width: 24px; height: 24px; }
+#forum-feed .post-options summary path { stroke-width: 3.5; }
+#forum-feed .post-options > div {
+    display: grid; position: absolute; z-index: 3; top: calc(100% + 2px); right: 0; padding: 5px;
+    min-width: 170px; border: 1px solid var(--color-border); border-radius: 14px;
+    background: var(--color-surface); box-shadow: 0 6px 22px rgb(0 0 0 / 14%);
+}
+#forum-feed .post-options button { width: 100%; justify-content: flex-start; }
+#forum-feed .post-text { margin-bottom: 14px; }
+#forum-feed .forum-post-content { margin: 0; font-size: 16px; line-height: 1.58; }
+#forum-feed .forum-post-content.is-clamped {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden;
+}
+#forum-feed .post-expand {
+    min-height: 44px; padding: 0; margin: -2px 0 -9px; font-size: 14px; font-weight: 600;
+    border: 0; background: transparent; color: var(--color-accent);
+}
+#forum-feed .post-expand:hover { text-decoration: underline; text-underline-offset: 3px; }
+#forum-feed .forum-post > .forum-image-preview {
+    width: calc(100% + 2 * var(--post-inset));
+    margin: 12px calc(-1 * var(--post-inset)) 0;
+    border-radius: 0;
+}
+#forum-feed .forum-original { margin-bottom: 12px; overflow-wrap: anywhere; }
+#forum-feed .post-summary {
+    display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+    font-size: 14px; min-height: 40px; color: var(--color-muted);
+}
+#forum-feed .post-reactions { display: flex; align-items: center; gap: 7px; margin-right: auto; }
+#forum-feed .post-reactions svg {
+    width: 21px; height: 21px; padding: 4px; border-radius: 50%;
+    color: var(--color-on-accent); background: var(--color-accent);
+}
+#forum-feed .post-reactions path, #forum-feed .forum-action.liked path { fill: currentColor; }
+#forum-feed .forum-post-actions {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px;
+    border-top: 1px solid var(--color-border); padding-top: 5px;
+}
+#forum-feed .forum-post-actions .forum-action {
+    padding: 0 3px; min-height: 44px; gap: 7px; border-radius: 9px; font-size: 14px; font-weight: 600;
+}
+#forum-feed .forum-post-actions svg { width: 21px; height: 21px; flex-shrink: 0; }
+#forum-feed .post-action-en { font-weight: 550; }
+#forum-feed .forum-interaction-panel { margin: 4px 0 12px; }
+#forum-feed .forum-comment { background: var(--color-well); border-radius: 16px; }
+#forum-feed .forum-comment strong { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+    #forum-feed .forum-post { --post-inset: 15px; padding-top: 13px; }
+    #forum-feed .post-action-en, #forum-feed .forum-pinned-badge span { display: none; }
+    #forum-feed .post-meta { font-size: 12px; gap: 4px; }
+    #forum-feed .forum-post-header { gap: 8px; }
+    #forum-feed .post-summary { font-size: 13px; }
+    #forum-feed .forum-post-content { font-size: 15px; }
+    #forum-feed .forum-post-header .avatar { width: 40px; height: 40px; }
+    #forum-feed .forum-pinned-badge { padding: 4px 6px; }
+}

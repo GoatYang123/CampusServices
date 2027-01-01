@@ -31,11 +31,11 @@ import java.util.Set;
 public final class CampusMelodyCli {
     private static final Scanner SCANNER = new Scanner(System.in, StandardCharsets.UTF_8);
     private static final ZoneId CAMPUS_ZONE = ZoneId.of("Asia/Shanghai");
-    private static final Set<String> PIN_OPERATORS = configuredNames("CAMPUS_FORUM_PIN_OPERATORS", "demo-owner,demo-admin,demo-reviewer");
-    private static final Set<String> VOLUNTEER_MAINTAINERS = configuredNames("CAMPUS_VOLUNTEER_MAINTAINERS", "demo-owner");
+    private static Set<String> pinOperators = Set.of();
+    private static Set<String> volunteerMaintainers = Set.of();
 
-    private static Set<String> configuredNames(String variable, String fallback) {
-        String value = System.getenv().getOrDefault(variable, fallback);
+    private static Set<String> configuredNames(String variable) {
+        String value = System.getenv().getOrDefault(variable, "");
         return java.util.Arrays.stream(value.split(","))
             .map(NameNormalizer::normalize)
             .filter(name -> !name.isBlank())
@@ -46,9 +46,13 @@ public final class CampusMelodyCli {
 
     public static void main(String[] args) throws Exception {
         if (List.of(args).contains("--self-test")) {
+            pinOperators = Set.of("demo-owner", "demo-admin", "demo-reviewer");
+            volunteerMaintainers = Set.of("demo-owner");
             runSelfTest();
             return;
         }
+        pinOperators = configuredNames("CAMPUS_FORUM_PIN_OPERATORS");
+        volunteerMaintainers = configuredNames("CAMPUS_VOLUNTEER_MAINTAINERS");
         Path studentsFile = argumentPath(args, "--students=", Path.of("students.txt"));
         Path teachersFile = argumentPath(args, "--teachers=", Path.of("teachers.txt"));
         Path volunteerStudentsFile = argumentPath(args, "--volunteer-students=", Path.of("volunteer-students.txt"));
@@ -377,7 +381,7 @@ public final class CampusMelodyCli {
     }
 
     private static boolean isPinOperator(String name) {
-        return PIN_OPERATORS.contains(NameNormalizer.normalize(name));
+        return pinOperators.contains(NameNormalizer.normalize(name));
     }
 
     private static boolean hasName(Map<String, String> directory, String name) {
@@ -672,7 +676,7 @@ public final class CampusMelodyCli {
 
         void delete(long taskId, Session operator) throws IOException {
             VolunteerTask task = requireTask(taskId);
-            boolean developer = VOLUNTEER_MAINTAINERS.contains(NameNormalizer.normalize(operator.name()));
+            boolean developer = volunteerMaintainers.contains(NameNormalizer.normalize(operator.name()));
             if (!developer && !task.authorHash().equals(operator.hash())) throw new IllegalStateException("你只能删除自己创建的志愿项目，指定维护人员可执行维护。");
             tasks.remove(taskId);
             participations.values().removeIf(item -> item.taskId() == taskId);

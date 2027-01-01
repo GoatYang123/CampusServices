@@ -1,0 +1,54 @@
+/* Student sign-in, opt-in reminder and password editor. */
+.password-banner {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 14px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 9%, var(--color-surface));
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-accent) 18%, transparent);
+    font-size: 14px;
+}
+.password-banner svg { width: 19px; height: 19px; flex: none; }
+.password-banner svg:last-child { width: 16px; }
+.password-banner:hover strong, .password-banner:focus-visible strong { text-decoration: underline; text-underline-offset: 3px; }
+.banner-en { font-size: 13px; }
+#password-dialog { width: min(470px, calc(100% - 32px)); max-height: 92dvh; }
+#password-title { font-size: clamp(19px, 4vw, 23px); padding-right: 30px; }
+#password-owner { overflow-wrap: anywhere; font-size: 14px; }
+#password-form button { justify-content: center; gap: 10px; }
+#auth-dialog { max-height: 92dvh; padding: 0; }
+#auth-dialog .privacy-note { margin-top: 16px; padding-top: 12px; }
+#auth-dialog .auth-tab { min-height: 44px; }
+#auth-dialog .stack-form, #password-form { gap: 11px; margin-top: 16px; }
+#auth-dialog .auth-switch { margin-bottom: 16px; }
+#auth-dialog .form-error:empty, #password-error:empty { display: none; }
+#gpa-login-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#gpa-login-form button { grid-column: 1 / -1; justify-content: center; }
+@media (max-width: 900px) {
+    .gpa-account:has(#gpa-login-form:not(.hidden)) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+    .password-banner { gap: 6px; font-size: 13px; }
+    .banner-en { display: none; }
+    #gpa-login-form { grid-template-columns: minmax(0, 1fr); }
+    #auth-dialog .login-card { padding: 22px 18px 16px; }
+    #auth-dialog .dialog-close { top: 7px; right: 9px; }
+    #auth-dialog .auth-switch { margin: 14px 0; }
+    #auth-dialog .auth-tab { padding: 2px; line-height: 1.4; }
+    #auth-dialog .tab-zh { display: block; }
+    #auth-dialog .tab-zh::before { content: none; }
+    #auth-dialog h2 { font-size: 22px; }
+    #auth-dialog .section-zh { font-size: 14px; margin: 2px 0 8px; }
+    #auth-dialog .muted { font-size: 13px; line-height: 1.45; margin: 3px 0; }
+    #auth-dialog .stack-form { margin-top: 10px; gap: 9px; }
+    #auth-dialog .stack-form input { height: 44px; padding-inline: 10px; }
+    #auth-dialog .full-width { padding-inline: 13px; font-size: 14px; }
+    #auth-dialog .field-hint { line-height: 1.45; }
+    #password-dialog { padding: 27px 18px 20px; }
+}

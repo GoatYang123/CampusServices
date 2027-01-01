@@ -29,6 +29,7 @@ import campus.melody.service.NameNormalizer;
 import campus.melody.service.PersistentLoginService;
 import campus.melody.service.SongService;
 import campus.melody.service.StudentRegistrationService;
+import campus.melody.service.StudentPasswordService;
 import campus.melody.service.StudentService;
 import campus.melody.service.TeacherService;
 import campus.melody.service.TurnstileService;
@@ -57,6 +58,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping(value={"/api/auth"})
 public class AuthController {
     private final StudentService students;
+    private final StudentPasswordService passwords;
     private final AdminAuthService admins;
     private final SongService songs;
     private final HashService hashes;
@@ -71,8 +73,9 @@ public class AuthController {
     private final VolunteerService volunteers;
     private final DeploymentPrivileges privileges;
 
-    public AuthController(StudentService studentService, AdminAuthService adminAuthService, SongService songService, HashService hashService, LoginSessionService loginSessionService, StudentRegistrationService studentRegistrationService, SettingsRepository settingsRepository, ForumModeratorService forumModeratorService, TurnstileService turnstileService, MediaStorageService mediaStorageService, PersistentLoginService persistentLoginService, TeacherService teacherService, VolunteerService volunteerService, DeploymentPrivileges deploymentPrivileges) {
+    public AuthController(StudentService studentService, AdminAuthService adminAuthService, SongService songService, HashService hashService, LoginSessionService loginSessionService, StudentRegistrationService studentRegistrationService, SettingsRepository settingsRepository, ForumModeratorService forumModeratorService, TurnstileService turnstileService, MediaStorageService mediaStorageService, PersistentLoginService persistentLoginService, TeacherService teacherService, VolunteerService volunteerService, DeploymentPrivileges deploymentPrivileges, StudentPasswordService passwords) {
         this.students = studentService;
+        this.passwords = passwords;
         this.admins = adminAuthService;
         this.songs = songService;
         this.hashes = hashService;
@@ -92,7 +95,20 @@ public class AuthController {
     public Map<String, Object> studentLogin(@Valid @RequestBody StudentLoginRequest studentLoginRequest, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
         this.requireTurnstile(studentLoginRequest.turnstileToken(), "student-login", httpServletRequest);
         String string = this.students.authenticate(studentLoginRequest.name()).orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, "\u59d3\u540d\u4e0d\u5728\u5b66\u751f\u540d\u5355\u4e2d\uff0c\u8bf7\u68c0\u67e5\u540e\u91cd\u8bd5"));
+        this.passwords.verifyLogin(this.hashes.studentHash(string), studentLoginRequest.password());
         return ApiResponse.ok(this.startStudentSession(string, httpServletRequest, httpServletResponse));
+    }
+
+    @PostMapping("/student/password")
+    public Map<String, Object> saveStudentPassword(@Valid @RequestBody StudentPasswordRequest body,
+            HttpServletRequest request, HttpServletResponse response, HttpSession session) {
+        AuthSupport.StudentIdentity student = AuthSupport.requireStudent(session);
+        if (session.getAttribute("TEACHER_NAME") != null || this.students.authenticate(student.name()).isEmpty()) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Student accounts only. / 仅限在册学生设置密码");
+        }
+        this.passwords.save(student.hash(), body.currentPassword(), body.newPassword());
+        // Rotate both cookies and the CSRF token, keeping any coexisting admin identity.
+        return ApiResponse.ok(this.startStudentSession(student.name(), request, response));
     }
 
     @PostMapping(value={"/student/register"})
@@ -101,13 +117,14 @@ public class AuthController {
             throw new BusinessException(HttpStatus.FORBIDDEN, "Registration is currently closed. Please contact the station administrator. / \u5f53\u524d\u6682\u672a\u5f00\u653e\u6ce8\u518c\uff0c\u8bf7\u8054\u7cfb\u5e7f\u64ad\u7ad9\u7ba1\u7406\u5458");
         }
         this.requireTurnstile(studentRegistrationRequest.turnstileToken(), "student-register", httpServletRequest);
-        String string = this.registrations.register(studentRegistrationRequest.name(), studentRegistrationRequest.birthDate());
+        String string = this.registrations.register(studentRegistrationRequest.name(), studentRegistrationRequest.birthDate(), studentRegistrationRequest.password());
         return ApiResponse.ok(this.startStudentSession(string, httpServletRequest, httpServletResponse));
     }
 
     private Map<String, Object> startStudentSession(String string, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
         HttpSession httpSession = this.renewSession(httpServletRequest);
         String string2 = this.hashes.studentHash(string);
+        httpSession.removeAttribute("TEACHER_NAME");
         httpSession.setAttribute("STUDENT_HASH", (Object)string2);
         httpSession.setAttribute("STUDENT_NAME", (Object)string);
         this.persistentLogins.issue(string2, string, httpServletResponse);
@@ -194,6 +211,9 @@ public class AuthController {
         linkedHashMap.put("authenticated", string != null || string3 != null || teacher != null);
         linkedHashMap.put("role", teacher != null ? "teacher" : (string != null ? "student" : (string3 != null ? "admin" : "guest")));
         linkedHashMap.put("name", teacher != null ? teacher : (string != null ? string : string3));
+        if (string2 != null && teacher == null) {
+            linkedHashMap.put("hasPassword", this.passwords.hasPassword(string2));
+        }
         linkedHashMap.put("hasSubmitted", string2 != null && this.songs.hasSubmitted(string2));
         // 客户端据此区分“等待审核”和“审核已通过”，不暴露其他学生的投稿。
         linkedHashMap.put("submissionReviewStatus", string2 == null ? null : this.songs.submissionReviewStatus(string2));
@@ -241,11 +261,20 @@ public class AuthController {
         return httpSession;
     }
 
-    public record StudentLoginRequest(@NotBlank(message="\u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") @NotBlank(message="\u8bf7\u8f93\u5165\u5b66\u751f\u59d3\u540d") @Size(max=80, message="\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") String name, @Size(max=2048, message="Invalid verification token / \u9a8c\u8bc1\u4ee4\u724c\u65e0\u6548") @Size(max=2048, message="Invalid verification token / \u9a8c\u8bc1\u4ee4\u724c\u65e0\u6548") String turnstileToken) {
-    }
+    public record StudentLoginRequest(
+        @NotBlank(message="请输入学生姓名") @Size(max=80) String name,
+        @Size(max=128, message="Password too long / 密码过长") String password,
+        @Size(max=2048, message="Invalid verification token / 验证令牌无效") String turnstileToken) {}
 
-    public record StudentRegistrationRequest(@NotBlank(message="Student name is required / \u5b66\u751f\u59d3\u540d\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=80, message="Student names are limited to 80 characters / \u5b66\u751f\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") @NotBlank(message="Student name is required / \u5b66\u751f\u59d3\u540d\u4e0d\u80fd\u4e3a\u7a7a") @Size(max=80, message="Student names are limited to 80 characters / \u5b66\u751f\u59d3\u540d\u6700\u591a 80 \u4e2a\u5b57\u7b26") String name, @NotNull(message="Birth date is required / \u8bf7\u9009\u62e9\u751f\u65e5") @NotNull(message="Birth date is required / \u8bf7\u9009\u62e9\u751f\u65e5") LocalDate birthDate, @Size(max=2048, message="Invalid verification token / \u9a8c\u8bc1\u4ee4\u724c\u65e0\u6548") @Size(max=2048, message="Invalid verification token / \u9a8c\u8bc1\u4ee4\u724c\u65e0\u6548") String turnstileToken) {
-    }
+    public record StudentRegistrationRequest(
+        @NotBlank(message="Student name is required / 学生姓名不能为空") @Size(max=80) String name,
+        @NotNull(message="Birth date is required / 请选择生日") LocalDate birthDate,
+        @NotBlank(message="Password is required / 请设置密码") @Size(min=8, max=128, message="Use 8–128 characters / 密码需为 8–128 个字符") String password,
+        @Size(max=2048, message="Invalid verification token / 验证令牌无效") String turnstileToken) {}
+
+    public record StudentPasswordRequest(
+        @Size(max=128, message="Password too long / 密码过长") String currentPassword,
+        @NotBlank(message="Password is required / 请设置密码") @Size(min=8, max=128, message="Use 8–128 characters / 密码需为 8–128 个字符") String newPassword) {}
 
     public record TeacherLoginRequest(@NotBlank(message="Teacher name is required / 请输入教师姓名") @Size(max=80, message="Teacher names are limited to 80 characters / 教师姓名最多 80 个字符") String name, @NotBlank(message="Teacher password is required / 请输入教师密码") @Size(max=200, message="Invalid teacher password / 教师密码无效") String password) {
     }

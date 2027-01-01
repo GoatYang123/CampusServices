@@ -67,6 +67,14 @@ CREATE TABLE IF NOT EXISTS student_registrations (
     created_at TIMESTAMP NOT NULL
 );
 
+-- Roster-only students need no registration or date of birth to set a password.
+CREATE TABLE IF NOT EXISTS student_passwords (
+    student_hash VARCHAR(64) PRIMARY KEY,
+    salt VARCHAR(32) NOT NULL,
+    password_hash VARCHAR(64) NOT NULL,
+    iterations INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS student_profiles (
     student_hash VARCHAR(64) PRIMARY KEY,
     birth_date DATE NULL,
