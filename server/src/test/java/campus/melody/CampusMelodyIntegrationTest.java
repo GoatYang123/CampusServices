@@ -171,7 +171,7 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
-    void passwordSetupIsOnlyAvailableToStudentsAndBothLoginViewsUseIt() throws Exception {
+void passwordSetupIsOnlyAvailableToStudentsAndBothLoginViewsUseIt() throws Exception {
         teacherService.add("测试教师");
         MvcResult teacher = mvc.perform(post("/api/auth/teacher/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"测试教师\",\"password\":\"test-teacher-password\"}"))
@@ -185,10 +185,12 @@ class CampusMelodyIntegrationTest {
             .andExpect(status().isForbidden());
         for (String path : java.util.List.of("/index.html", "/gpa.html")) {
             String html = mvc.perform(get(path)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-            assertThat(html).contains("student-password.js", "password-banner", "password-form", "gpa-password");
+            assertThat(html).contains("student-password.js", "password-banner", "password-form", "class=\"gpa-account\" hidden", "saved-courses");
             if (path.equals("/index.html")) {
                 assertThat(html).contains("student-password", "register-password", "account-password-button",
-                    "register-confirm-password", "forum-feed.css", "compact-home");
+                    "register-confirm-password", "forum-feed.css", "campus-ui").doesNotContain("gpa-login-form");
+            } else {
+                assertThat(html).contains("gpa-open-login", "gpa-login-dialog", "gpa-password");
             }
         }
     }
@@ -545,7 +547,7 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
-    void motionAssetsAndReleaseAreAvailableAcrossTheSite() throws Exception {
+void motionAssetsAndReleaseAreAvailableAcrossTheSite() throws Exception {
         for (String path : List.of("/index.html", "/gpa.html", "/admin.html")) {
             String html = mvc.perform(get(path)).andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
@@ -574,7 +576,9 @@ class CampusMelodyIntegrationTest {
                 assertThat(html).contains("admin-bulk.js?v=1.3.8", "class=\"segmented-indicator\"",
                         "setting-forum-title", "setting-melody-subtitle", "setting-volunteer-title", "setting-gpa-subtitle",
                         "setting-site-skin", "class=\"skin-settings-card hidden\"", "data-skin-choice=\"DARK\"", "skin-choice-swatch-dark",
+                        "teacher-password-form", "teacher-new-password", "teacher-confirm-password",
                         "setting-forum-open", "Show forum", "上架论坛",
+                        "id=\"admin-password\"", "admin.js?v=1.3.8",
                         "skin.js?v=1.3.8", "data-skin=\"LIGHT\"",
                         "DARK", "CHRISTMAS", "SPRING_FESTIVAL", "SPRING_EQUINOX")
                         .doesNotContain("id=\"admin-panel-songs\"", "xiaxia-switch.js", "xiaxia-integration.css");
@@ -582,26 +586,26 @@ class CampusMelodyIntegrationTest {
         }
         String official = mvc.perform(get("/official.html")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(official).contains("测试未结束，结束后主站将会出现在这里", "official-welcome", "skin.js", "siteSkin")
-                .doesNotContain("admin.html", "id=\"header-login-button\"");
+        assertThat(official).contains("校园服务", "Campus Services", "测试未结束，结束后主站将会出现在这里",
+                        "official-welcome", "skin.js", "siteSkin", "campus-ui", "example.com")
+                .doesNotContain("ICP备", "admin.html", "id=\"header-login-button\"");
         String css = mvc.perform(get("/styles.css")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(css).contains("motion-ripple", "motion-view-enter", "prefers-reduced-motion",
+        assertThat(css).contains("--text-display: 32px", "--color-accent", "[hidden]",
                 ".header-actions.mobile-open", ".mobile-menu-toggle", ".volunteer-student-guide-steps",
                 ".segmented-indicator", ".teacher-checkbox", ".slogan-settings-grid",
                 "data-skin=\"DARK\"", "data-skin=\"CHRISTMAS\"", "data-skin=\"SPRING_FESTIVAL\"", "data-skin=\"SPRING_EQUINOX\"",
-                "Liquid glass pass (v4)", "backdrop-filter", "--glass-tint", "--glass-ink",
-                ":is(body[data-skin], body.admin-page)", "body[data-skin=\"LIGHT\"] {",
-                "dialog.rules-dialog", "dialog.auth-dialog", ".login-intro", ".update-toast", ".cookie-banner",
-                ".header-profile", ".music-player", ".song-item, .gpa-hero", "body.admin-page", "body[data-skin=\"SPRING_EQUINOX\"]:not([data-skin=\"LIGHT\"])",
-                ".song-policy-card", ".song-policy-controls", ".reviewer-cell");
+                ".auth-dialog", ".update-toast", ".cookie-banner", ".header-profile", ".music-player",
+                ".song-policy-card", ".song-policy-controls", ".reviewer-cell")
+                .doesNotContain("gradient(", "backdrop-filter", "motion-ripple");
         String skin = mvc.perform(get("/skin.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(skin).contains("window.CampusSkin", "makeDark", "makeChristmas", "makeFestival", "makeEquinox",
-                "requestAnimationFrame", "prefers-reduced-motion", "skin-canvas");
+        assertThat(skin).contains("window.CampusSkin", "dataset.skin", "DARK", "CHRISTMAS", "SPRING_FESTIVAL",
+                "SPRING_EQUINOX", "skins.includes(requested)").doesNotContain("requestAnimationFrame", "skin-canvas");
         String adminScript = mvc.perform(get("/admin.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(adminScript).contains("session.superAdmin", "CampusSkin?.apply", "skin-settings-card", "/api/settings/public", "song-moderator");
+        assertThat(adminScript).contains("session.superAdmin", "CampusSkin?.apply", "skin-settings-card", "/api/settings/public", "song-moderator",
+                "password: $(\"#admin-password\").value");
         String gpaScript = mvc.perform(get("/gpa.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(gpaScript).contains("initializeAssessmentDrag", "pointerdown", "ArrowUp", "markDirty",
@@ -614,10 +618,10 @@ class CampusMelodyIntegrationTest {
         assertThat(navigation).contains("mobile-open", "Escape", "aria-expanded");
         mvc.perform(get("/motion.js")).andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(
-                        org.hamcrest.Matchers.containsString("watchInkSwitches")));
+                        org.hamcrest.Matchers.containsString("prefers-reduced-motion")));
         mvc.perform(get("/styles.css")).andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(
-                        org.hamcrest.Matchers.containsString("ink-switch-knob")));
+                        org.hamcrest.Matchers.containsString(".switch-card input:checked::after")));
         String app = mvc.perform(get("/app.js")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(app).contains("$(\"#teacher-tab\").addEventListener(\"click\", () => switchAuthPanel(\"teacher\"))",
@@ -625,7 +629,8 @@ class CampusMelodyIntegrationTest {
                 "Share ideas, build community!", "applyServiceSlogans", "window.CampusGpa?.applySlogans",
                 "updateForumAvailability", "forumOpen",
                 "/api/song-moderation/songs", "songModerator", "updateSongModeratorAccess",
-                "/api/song-moderation/policy", "Preview / 试听", "reviewer-cell", "semesterSubmissionCount");
+                "/api/song-moderation/policy", "Preview / 试听", "reviewer-cell", "semesterSubmissionCount")
+                .contains("campus-services:seen-updates");
         mvc.perform(get("/api/updates/latest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.version").value("1.3.8"))
@@ -636,7 +641,7 @@ class CampusMelodyIntegrationTest {
     }
 
     @Test
-    void homeIsTheDefaultServiceAndNewDesignIsConnectedAcrossTheSite() throws Exception {
+void homeIsTheDefaultServiceAndNewDesignIsConnectedAcrossTheSite() throws Exception {
         String home = mvc.perform(get("/index.html")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         String admin = mvc.perform(get("/admin.html")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         String gpa = mvc.perform(get("/gpa.html")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
@@ -644,28 +649,28 @@ class CampusMelodyIntegrationTest {
         String welcome = Files.readString(Path.of("src/main/resources/static/welcome.js"), StandardCharsets.UTF_8);
         String design = Files.readString(Path.of("src/main/resources/static/design.css"), StandardCharsets.UTF_8);
         assertThat(home).contains("id=\"home-view\"", "id=\"home-nav\"", "id=\"home-services\"", "design.css",
-                "app.js?v=1.3.8&amp;r=student-password-feed", "welcome.js?v=1.3.8&amp;r=20261229-visibility");
+                "app.js?v=1.3.8&amp;r=campus-ui", "welcome.js?v=1.3.8&amp;r=campus-ui");
         assertThat(home).contains("id=\"forum-view\" class=\"forum-view hidden\"");
-        assertThat(home).contains("background.js", "20261230-classic-backgrounds");
+        assertThat(home).contains("home-overview", "home-counts", "campus-drawing").doesNotContain("background.js");
         assertThat(admin).contains("design.css", "setting-melody-open", "setting-volunteer-open", "setting-cafeteria-open", "setting-gpa-open",
-                "20261230-classic-backgrounds");
-        assertThat(gpa).contains("design.css", "20261230-classic-backgrounds");
+                "campus-ui");
+        assertThat(gpa).contains("design.css", "campus-ui");
         assertThat(app).contains("activeService: \"home\"", "[\"home\", \"forum\", \"melody\", \"volunteer\", \"cafeteria\", \"gpa\"]",
                 "window.CampusHome?.activate()", "window.CampusHome?.updateAccess()", "SERVICE_VISIBILITY_FIELDS", "applyServiceVisibility", "isServiceOpen");
         assertThat(Files.readString(Path.of("src/main/resources/static/skin.js"), StandardCharsets.UTF_8))
-                .contains("makeDark", "makeChristmas", "makeFestival", "makeEquinox", "prefers-reduced-motion", "skin === 'LIGHT'");
-        assertThat(welcome).contains("/api/cafeteria/menu?date=", "prefers-reduced-motion", "data-home-service",
-                "isServiceOpen(\"cafeteria\")", "食堂栏目已下架");
-        assertThat(design).contains(".home-hero", ".home-service-row", "@media (max-width: 640px)", "@media (prefers-reduced-motion: reduce)", "line-height: 1.16")
-                .doesNotContain("#b9472d");
+                .contains("window.CampusSkin", "dataset.skin");
+        assertThat(welcome).contains("/api/cafeteria/menu?date=", "data-home-service", "isServiceOpen(\"cafeteria\")",
+                "menu?.menuDate === today", "output.parentElement.hidden = !valid", "if (!item) return");
+        assertThat(design).contains(".home-hero", ".home-service-row", "@media (max-width: 640px)",
+                "@media (prefers-reduced-motion: reduce)", ":focus-visible", "campus.svg").doesNotContain("gradient(");
+        mvc.perform(get("/campus.svg")).andExpect(status().isOk());
     }
 
     @Test
-    void everyPageUsesUnifiedCampusServiceIdentityAndNavigation() throws Exception {
+void everyPageUsesUnifiedCampusServiceIdentityAndNavigation() throws Exception {
         for (String path : List.of("/index.html", "/gpa.html", "/admin.html")) {
             List<String> navigationLabels = switch (path) {
-                case "/index.html" -> List.of("Forum", "Melody", "GPA", "Updates");
-                case "/gpa.html" -> List.of("Forum", "Melody", "GPA", "Song guide", "Updates");
+                case "/index.html", "/gpa.html" -> List.of("Home", "Forum", "Melody", "Volunteer", "Cafeteria", "GPA", "Updates");
                 default -> List.of();
             };
             String html = mvc.perform(get(path))
@@ -677,7 +682,7 @@ class CampusMelodyIntegrationTest {
                     .doesNotContain("ICP备");
 
             if (path.equals("/admin.html")) {
-                assertThat(html).contains("class=\"brand admin-brand\"")
+                assertThat(html).contains("class=\"brand admin-brand\"", "id=\"admin-password\"")
                         .doesNotContain("<nav class=\"header-actions\"", "class=\"brand\" href=\"/\"");
                 continue;
             }
@@ -703,14 +708,37 @@ class CampusMelodyIntegrationTest {
                 .andExpect(header().string("Cache-Control", "no-cache, must-revalidate"));
 
         String home = mvc.perform(get("/index.html")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(home).contains("Your campus.", "Made simple.", "CAMPUS SERVICES", "Share ideas, build community!", "分享想法，共建社区！",
-                        "id=\"forum-view\"", "id=\"post-form\"", "id=\"melody-view\"", "id=\"updates-dialog\"", "id=\"update-toast\"", "版本更新",
+        assertThat(home).contains("id=\"home-title\"", "id=\"home-services\"", "校园服务", "id=\"service-title\"", "校园论坛",
+                                                "id=\"forum-view\"", "id=\"post-form\"", "id=\"melody-view\"", "id=\"updates-dialog\"", "id=\"update-toast\"", "版本更新",
                         "id=\"forum-moderation-link\"", "id=\"moderation-dialog\"", "id=\"moderation-list\"",
-                        "你的投稿已通过，静候佳音", "1.3.8")
+                        "你的投稿已通过，静候佳音", "1.3.8", "admin@example.com")
                 .doesNotContain("Your song.", "Your story.", "Share a melody.", "ICP备");
         mvc.perform(get("/api/settings/public"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.siteVersion").value("1.3.8"));
+    }
+
+@Test
+    void dialogPolishHidesNativeScrollbarAndKeepsCloseAccessible() throws Exception {
+        String design = mvc.perform(get("/design.css")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(design).contains("scrollbar-width: none", "overscroll-behavior: contain", "position: sticky",
+                        "box-shadow: 0 0 0 4px var(--color-surface)", "padding-right: 56px", ".student-table.song-table th:nth-child(5)").doesNotContain("gradient(", "backdrop-filter");
+        for (String path : List.of("/index.html", "/gpa.html")) {
+            String html = mvc.perform(get(path)).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(html).contains("design.css?v=1.3.8&amp;r=campus-ui-5", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg>");
+            assertThat(java.util.regex.Pattern.compile("<button[^>]*class=\"dialog-close\"[^>]*>[^<]</button>").matcher(html).find()).isFalse();
+        }
+        for (String path : List.of("/admin.html", "/official.html")) {
+            String html = mvc.perform(get(path)).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(html).contains("design.css?v=1.3.8&amp;r=campus-ui-5");
+        }
+        String appScript = mvc.perform(get("/app.js")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(appScript).contains("date.textContent = release.releaseDate;", "dialog.scrollTop = 0;")
+                .doesNotContain("new Intl.DateTimeFormat(\"en-GB\", { day: \"numeric\", month: \"long\", year: \"numeric\" })");
     }
 
     @Test
@@ -728,7 +756,7 @@ class CampusMelodyIntegrationTest {
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
                                 "birthDate", "2007-01-02", "signature", "  Campus music  "))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.age").value(19))
+                .andExpect(jsonPath("$.data.age").value(java.time.Period.between(java.time.LocalDate.parse("2007-01-02"), java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"))).getYears()))
                 .andExpect(jsonPath("$.data.birthDate").value("2007-01-02"))
                 .andExpect(jsonPath("$.data.signature").value("Campus music"));
         mvc.perform(get("/api/profile").session(login.session))
@@ -750,7 +778,7 @@ class CampusMelodyIntegrationTest {
         Login registered = register("年龄测试", "2008-02-03");
         mvc.perform(get("/api/profile").session(registered.session))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.age").value(18))
+                .andExpect(jsonPath("$.data.age").value(java.time.Period.between(java.time.LocalDate.parse("2008-02-03"), java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"))).getYears()))
                 .andExpect(jsonPath("$.data.birthDate").value("2008-02-03"));
     }
 

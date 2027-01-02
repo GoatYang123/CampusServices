@@ -1,80 +1,80 @@
 "use strict";
 
-// 独立主页：实时公开数据、服务导航与有节制的指针微交互。
 window.CampusHome = (() => {
-    const $home = (selector) => document.querySelector(selector);
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const finePointer = window.matchMedia("(pointer: fine)");
-    const today = () => new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    let loaded = false;
+    const el = selector => document.querySelector(selector);
+    const zone = { timeZone: "Asia/Shanghai" };
+    const dateKey = new Intl.DateTimeFormat("sv-SE", zone);
+    const dateLabel = new Intl.DateTimeFormat("en-US", {
+        ...zone, weekday: "long", month: "long", day: "numeric", year: "numeric"
+    });
+    const hour = new Intl.DateTimeFormat("en-GB", { ...zone, hour: "2-digit", hourCycle: "h23" });
+    let lastDate;
+    let requestId = 0;
 
-    function updateAccess() {
-        const signedIn = Boolean(state.user);
-        $home("#home-auth-button")?.classList.toggle("hidden", signedIn);
-        const note = $home("#home-session-note");
-        if (note) {
-            note.textContent = signedIn
-                ? `Signed in as ${state.user.name} / 欢迎回来，${state.user.name}`
-                : "Browsing as guest / 游客浏览，登录后参与互动";
-        }
+    function updateAccess(now = new Date()) {
+        const h = Number(hour.format(now));
+        const [en, zh] = h < 12 ? ["Good morning", "早上好"]
+            : h < 18 ? ["Good afternoon", "下午好"] : ["Good evening", "晚上好"];
+        const name = state.user?.name?.trim();
+        const secondary = document.createElement("span");
+        secondary.textContent = zh;
+        el("#home-title").replaceChildren(name ? en + ", " + name : en, secondary);
+        el("#home-date").dateTime = dateKey.format(now);
+        el("#home-date span").textContent = dateLabel.format(now) + " · " +
+            now.toLocaleDateString("zh-CN", { ...zone, weekday: "long" });
     }
 
-    function renderPublicData(menu) {
-        const settings = state.settings || {};
-        $home("#home-version").textContent = settings.siteVersion ? `Version ${settings.siteVersion}` : "Campus services";
-        $home("#home-pending-count").textContent = Number(settings.pendingCount || 0).toString().padStart(2, "0");
-        $home("#home-played-count").textContent = Number(settings.playedCount || 0).toString().padStart(2, "0");
-        $home("#home-student-count").textContent = Number(settings.studentCount || 0).toString().padStart(2, "0");
-        const dishes = menu?.dishes?.length || 0;
-        $home("#home-cafeteria-count").textContent = String(dishes).padStart(2, "0");
-        $home("#home-cafeteria-caption").textContent = menu
-            ? `${menu.menuDate} · 今日已发布菜单`
-            : `${today()} · 菜单尚未发布`;
+    function count(service, value) {
+        const output = el("#home-" + service + "-count");
+        const valid = Number.isInteger(value) && value >= 0;
+        output.textContent = valid ? value.toLocaleString("en-US") : "";
+        output.parentElement.hidden = !valid;
+        el(".home-live").hidden = !el(".home-counts > div:not([hidden])");
+    }
+
+    function renderOverview() {
+        const settings = state.settings;
+        const melody = isServiceOpen("melody");
+        count("pending", melody ? settings?.pendingCount : null);
+        count("played", melody ? settings?.playedCount : null);
+        count("student", settings?.studentCount);
+        if (!isServiceOpen("cafeteria")) count("cafeteria", null);
+        const release = state.latestUpdate;
+        const item = release?.items?.[0];
+        el(".home-update").hidden = !item;
+        if (!item) return;
+        el("#home-version").textContent = release.version;
+        el("#home-update-date").dateTime = release.releaseDate;
+        el("#home-update-date").textContent = release.releaseDate;
+        el("#home-update-topic").textContent = [item.titleEn, item.titleZh].filter(Boolean).join(" · ");
     }
 
     async function activate() {
-        updateAccess();
-        if (!isServiceOpen("cafeteria")) {
-            renderPublicData(null);
-            $home("#home-cafeteria-caption").textContent = `${today()} · 食堂栏目已下架`;
-            loaded = true;
-            return;
-        }
+        const now = new Date();
+        const today = dateKey.format(now);
+        const id = ++requestId;
+        updateAccess(now);
+        renderOverview();
+        if (today !== lastDate) count("cafeteria", null);
+        lastDate = today;
+        if (!isServiceOpen("cafeteria")) return;
         try {
-            const menu = await api(`/api/cafeteria/menu?date=${encodeURIComponent(today())}`);
-            renderPublicData(menu);
-            loaded = true;
+            const menu = await api(`/api/cafeteria/menu?date=${encodeURIComponent(today)}`);
+            if (id !== requestId || !isServiceOpen("cafeteria")) return;
+            count("cafeteria", menu?.menuDate === today ? menu.dishes?.length : null);
         } catch {
-            renderPublicData(null);
-            $home("#home-cafeteria-caption").textContent = "菜单读取失败，可进入食堂重试";
+            if (id === requestId) count("cafeteria", null);
         }
     }
 
-    function resetPointer(element) {
-        element.style.transform = "translate3d(0, 0, 0)";
-    }
-
-    function bindPointer(element, strength) {
-        if (!element) return;
-        element.addEventListener("pointermove", (event) => {
-            if (reducedMotion.matches || !finePointer.matches) return;
-            const rect = element.getBoundingClientRect();
-            const x = ((event.clientX - rect.left) / rect.width - 0.5) * strength;
-            const y = ((event.clientY - rect.top) / rect.height - 0.5) * strength;
-            element.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-        }, { passive: true });
-        element.addEventListener("pointerleave", () => resetPointer(element));
-        element.addEventListener("blur", () => resetPointer(element), true);
-    }
-
-    document.querySelectorAll("[data-home-service]").forEach((button) => {
+    document.querySelectorAll("[data-home-service]").forEach(button => {
         button.addEventListener("click", () => switchService(button.dataset.homeService));
     });
-    bindPointer($home(".home-live"), 8);
-    bindPointer($home(".home-primary-action"), 5);
-    reducedMotion.addEventListener("change", () => {
-        document.querySelectorAll(".home-live, .home-primary-action").forEach(resetPointer);
+    el(".home-update").addEventListener("click", () => openUpdateDialog());
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden || state.activeService !== "home") return;
+        if (dateKey.format(new Date()) !== lastDate) activate();
+        else updateAccess();
     });
-
-    return { activate, updateAccess, get loaded() { return loaded; } };
+    return { activate, updateAccess, renderOverview };
 })();

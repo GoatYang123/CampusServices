@@ -328,7 +328,7 @@ class CafeteriaIntegrationTest {
         String adminScript = Files.readString(Path.of("src/main/resources/static/admin-cafeteria.js"), StandardCharsets.UTF_8);
         String css = Files.readString(Path.of("src/main/resources/static/cafeteria.css"), StandardCharsets.UTF_8);
         assertThat(index).contains("id=\"cafeteria-nav\"", "id=\"cafeteria-view\"", "cafeteria.js", "cafeteria.css", "1.3.8",
-                "id=\"cafeteria-week-days\"", "id=\"cafeteria-previous-week\"", "id=\"cafeteria-next-week\"", "20261230-meal-menu",
+                "id=\"cafeteria-week-days\"", "id=\"cafeteria-previous-week\"", "id=\"cafeteria-next-week\"", "campus-ui",
                 "https://github.com/GoatYang123/CampusServices", "rel=\"noopener noreferrer\"");
         assertThat(admin).contains("data-admin-panel=\"cafeteria\"", "admin-cafeteria.js", "id=\"admin-cafeteria-week-form\"",
                 "id=\"admin-cafeteria-week-body\"", "20261230-meal-table-2")

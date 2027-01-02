@@ -84,7 +84,7 @@ function switchAuthPanel(panel) {
         $(tabs[name]).classList.toggle("active", active);
         $(tabs[name]).setAttribute("aria-selected", String(active));
     }
-    CampusMotion.view($(`#${selected}-panel`), selected === "register" ? 1 : -1);
+    CampusMotion.view($(`#${selected}-panel`));
     $("#login-error").textContent = "";
     $("#register-error").textContent = "";
     $("#teacher-login-error").textContent = "";
@@ -163,9 +163,16 @@ function updateAuthUI() {
     const signedIn = Boolean(state.user);
     $("#header-login-button").classList.toggle("hidden", signedIn);
     $("#header-profile-button").classList.toggle("hidden", !signedIn);
-    $("#guest-chip").classList.toggle("hidden", signedIn);
     $("#guest-post-prompt").classList.toggle("hidden", signedIn);
-    $("#post-form").classList.toggle("hidden", !signedIn);
+    $("#open-post-dialog").classList.toggle("hidden", !signedIn);
+    if (!signedIn) {
+        $("#post-dialog").close();
+        $("#post-form").reset();
+        $("#post-length").textContent = "0";
+        $("#post-error").textContent = "";
+        clearPostImage();
+        clearPostVideo();
+    }
     $("#guest-song-prompt").classList.toggle("hidden", signedIn);
     if (signedIn) {
         const name = state.user.name;
@@ -190,6 +197,8 @@ function openAuthDialog(message = "") {
     $("#login-error").textContent = message;
 }
 
+let initialView = new URLSearchParams(window.location.search).get("view");
+
 async function showGuest() {
     clearInterval(sessionMonitor);
     sessionMonitor = null;
@@ -198,15 +207,14 @@ async function showGuest() {
     stopNeteasePlayback();
     resetNeteaseAccountState();
     clearSelectedNeteaseTrack();
-    clearPostImage();
-    clearPostVideo();
     if ($("#auth-dialog").open) $("#auth-dialog").close();
     $("#app-view").classList.remove("hidden");
     $$(".service-nav-button").forEach((button) => button.classList.remove("hidden"));
     updateAuthUI();
     window.CampusGpa?.setSession({ role: "guest", csrfToken: "" });
     await Promise.all([loadSettings(), loadForum()]);
-    const requestedView = new URLSearchParams(window.location.search).get("view");
+    const requestedView = initialView;
+    initialView = null;
     switchService(["home", "forum", "melody", "volunteer", "cafeteria", "gpa"].includes(requestedView) ? requestedView : state.activeService || "home");
 }
 
@@ -222,7 +230,8 @@ async function showApp(session) {
     updateAuthUI();
     window.CampusGpa?.setSession(session);
     await Promise.all([loadSettings(), loadForum(), loadNeteaseAccount()]);
-    const requestedView = new URLSearchParams(window.location.search).get("view");
+    const requestedView = initialView;
+    initialView = null;
     switchService(["home", "forum", "melody", "volunteer", "cafeteria", "gpa"].includes(requestedView) ? requestedView : state.activeService || "home");
     startSessionMonitor();
 }
@@ -235,6 +244,13 @@ const SERVICE_SLOGAN_DEFAULTS = {
     gpa: { title: "Every mark. Every weight.", subtitle: "每一项成绩，都有它自己的分量。" }
 };
 
+const SERVICE_HEADINGS = {
+    forum: ["Forum", "校园论坛"],
+    melody: ["Melody", "校园点歌台"],
+    volunteer: ["Volunteer", "志愿服务"],
+    cafeteria: ["Cafeteria", "食堂每日菜品"]
+};
+
 function applyServiceSlogans(settings = state.settings) {
     if (state.activeService === "home") return;
     const active = SERVICE_SLOGAN_DEFAULTS[state.activeService] ? state.activeService : "forum";
@@ -245,12 +261,17 @@ function applyServiceSlogans(settings = state.settings) {
         if (window.CampusGpa?.applySlogans) window.CampusGpa.applySlogans({ gpaTitle: title, gpaSubtitle: subtitle });
         else {
             $("#gpa-title").textContent = title;
-            $("#gpa-view .gpa-hero > p").textContent = subtitle;
+            $("#gpa-view .gpa-hero .hero-zh").textContent = subtitle;
         }
         return;
     }
-    $("#service-title").textContent = title;
-    $("#service-description").textContent = subtitle;
+    // Keep administrator-written headings, shortening only the built-in copy.
+    const [en, zh] = SERVICE_HEADINGS[active];
+    const customized = title !== defaults.title || subtitle !== defaults.subtitle;
+    $("#service-eyebrow").hidden = !customized;
+    $("#service-eyebrow").textContent = customized ? en + " · " + zh : "";
+    $("#service-title").textContent = customized ? title : en;
+    $("#service-description").textContent = customized ? subtitle : zh;
 }
 
 function switchService(service) {
@@ -260,10 +281,7 @@ function switchService(service) {
     }
     const services = ["forum", "melody", "volunteer", "cafeteria", "gpa", "home"];
     const active = services.includes(service) ? service : "home";
-    // 保留志愿服务在导航第三位，Home 作为独立末位入口。
-    const serviceOrder = { forum: 0, melody: 1, volunteer: 2, cafeteria: 3, gpa: 4, home: 5 };
     const previous = state.activeService;
-    const direction = serviceOrder[active] >= serviceOrder[previous] ? 1 : -1;
     const forum = active === "forum";
     const melody = active === "melody";
     const gpa = active === "gpa";
@@ -272,7 +290,8 @@ function switchService(service) {
     const incoming = $(`#${active}-view`);
     state.activeService = active;
     applyServiceVisibility();
-    CampusMotion.slide(outgoing, incoming, direction);
+    CampusMotion.slide(outgoing, incoming);
+    if (previous !== active) window.scrollTo({ top: 0, behavior: "instant" });
     services.forEach((name) => {
         if (name !== previous && name !== active) $(`#${name}-view`).classList.add("hidden");
     });
@@ -298,11 +317,6 @@ function switchService(service) {
         else button.removeAttribute("aria-current");
     });
     CampusMotion.segmented($("#primary-navigation"), $(`#${active}-nav`));
-    $("#service-eyebrow").textContent = forum
-        ? "CAMPUS FORUM · 校园论坛"
-        : melody ? "CAMPUS RADIO · 让校园听见你的声音"
-        : active === "volunteer" ? "CAMPUS VOLUNTEER · 校园志愿服务"
-        : active === "cafeteria" ? "CAMPUS CAFETERIA · 食堂每日菜品" : "OSSD GRADE PLANNER · 成绩计算器";
     applyServiceSlogans();
     if (forum) {
         if (!state.forumLoaded) loadForum();
@@ -405,7 +419,8 @@ function applySiteIdentity(settings) {
     $(".brand").setAttribute("aria-label", `${siteName}首页 / Campus Services home`);
     $('meta[name="description"]').setAttribute("content", siteDescription.replace(/\s+/g, " "));
     CampusTurnstile.configure(settings);
-    $("#volunteer-graduation-hours").textContent = `${settings.volunteerGraduationHours ?? 40}h`;
+    const hours = settings.volunteerGraduationHours;
+    $("#volunteer-graduation-hours").textContent = hours == null ? "" : hours + "h";
     window.CampusSkin?.apply(settings.siteSkin);
     applyServiceSlogans(settings);
 }
@@ -435,15 +450,16 @@ async function loadSettings() {
     state.settings = settings;
     applySiteIdentity(settings);
     applyServiceVisibility();
-    $("#announcement-text").textContent = settings.announcement;
+    window.CampusHome?.renderOverview();
+    $("#announcement-text").textContent = settings.announcement?.replaceAll("\\n", "\n") || "";
     $("#rules-content").textContent = settings.rules;
     $("#pending-count").textContent = settings.pendingCount;
     $("#played-count").textContent = settings.playedCount;
     $("#tab-pending-count").textContent = settings.pendingCount;
-    const requestLimit = Number(settings.semesterRequestLimit) || 1;
+    const requestLimit = settings.semesterRequestLimit;
     const reviewRequired = settings.songReviewRequired !== false;
     $("#semester-request-limit").textContent = requestLimit;
-    $("#semester-request-limit-caption").textContent = `每人每学期 ${requestLimit} 首 · ${reviewRequired ? "审核后公开" : "免审核直接待播"}`;
+    $("#semester-request-limit-caption").textContent = requestLimit == null ? "" : `每人每学期 ${requestLimit} 首 · ${reviewRequired ? "审核后公开" : "免审核直接待播"}`;
     $("#pending-list-policy").textContent = reviewRequired
         ? "Only administrator-approved songs appear here. / 这里仅显示审核通过的歌曲。"
         : "Review is off. Submitted songs enter Up Next directly. / 当前免审核，歌曲提交后直接进入待播清单。";
@@ -489,7 +505,7 @@ function readSeenUpdates() {
 }
 
 function currentSiteVersion() {
-    return state.latestUpdate?.version || state.settings?.siteVersion || "1.3.8";
+    return state.latestUpdate?.version || state.settings?.siteVersion || "";
 }
 
 function markCurrentUpdateSeen() {
@@ -507,8 +523,7 @@ function renderLatestUpdate(release) {
     $("#update-version").textContent = release.version;
     const date = $("#update-date");
     date.dateTime = release.releaseDate;
-    const parsed = new Date(`${release.releaseDate}T00:00:00`);
-    date.textContent = `${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(parsed)} · ${release.releaseDate}`;
+    date.textContent = release.releaseDate;
     const items = release.items.map((item) => {
         const li = document.createElement("li");
         const title = document.createElement("strong");
@@ -527,18 +542,21 @@ async function loadLatestUpdate() {
     try {
         renderLatestUpdate(await api("/api/updates/latest"));
     } catch {
-        // 静态页面保留最近一次更新，接口暂时不可用时仍可查看。
+        $("#update-list").textContent = "Updates unavailable / 暂时无法读取更新记录";
     }
 }
 
 function openUpdateDialog() {
-    $("#update-version").textContent = currentSiteVersion();
+    const dialog = $("#updates-dialog");
+    dialog.scrollTop = 0;
+    $("#update-version").textContent = state.latestUpdate?.version || "";
     $("#update-toast").classList.add("hidden");
-    if (!$("#updates-dialog").open) $("#updates-dialog").showModal();
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
 }
 
 function maybeShowUpdateDialog() {
-    if (!readSeenUpdates().includes(currentSiteVersion())) showUpdateToast();
+    if (state.latestUpdate && !readSeenUpdates().includes(currentSiteVersion())) showUpdateToast();
 }
 
 function showUpdateToast() {
@@ -680,7 +698,6 @@ function updateVolunteerAccess() {
     $("#volunteer-publisher-layout").classList.toggle("hidden", !allowed);
     $("#volunteer-form").classList.toggle("hidden", !allowed);
     $("#volunteer-teacher-tips").classList.toggle("hidden", !teacher);
-    $("#volunteer-student-guide").classList.toggle("hidden", allowed);
     // 游客可从报名指南直接登录，已登录学生不再显示登录按钮。
     $("#volunteer-student-login").classList.toggle("hidden", Boolean(state.user));
 }
@@ -864,11 +881,7 @@ async function loadVolunteerTasks() {
     if (!tasks.length) {
         const empty = document.createElement("div");
         empty.className = "empty-state";
-        const title = document.createElement("strong");
-        title.textContent = "No service projects yet / 暂无志愿服务项目";
-        const text = document.createElement("span");
-        text.textContent = "Teachers and authorized students can publish the first project. / 教师和被授权的学生可以发布第一个项目";
-        empty.append(title, text);
+        empty.textContent = "No service projects yet / 暂无志愿服务项目";
         list.append(empty);
         return;
     }
@@ -1226,9 +1239,7 @@ function emptySongs(played) {
     container.append(svgIcon(played ? "m5 12 4 4L19 6" : "M9 18V5l11-2v13M9 8l11-2M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z", "empty-icon"));
     const title = document.createElement("strong");
     title.textContent = played ? "No broadcast history yet / 还没有播放历史" : "Up Next is empty / 待播清单暂时为空";
-    const text = document.createElement("span");
-    text.textContent = played ? "Played songs will appear here. / 歌曲播放后，会在这里留下记录。" : "Approved requests will appear here. / 审核通过的歌曲会出现在这里。";
-    container.append(title, text);
+    container.append(title);
     return container;
 }
 
@@ -1339,8 +1350,7 @@ async function loadSongs(kind) {
             return;
         }
         songs.forEach((song, index) => list.append(songElement(song, played, index)));
-        CampusMotion.list(list.children);
-    } catch (error) {
+        } catch (error) {
         handleError(error);
     }
 }
@@ -1538,7 +1548,7 @@ function canPinForumPosts() {
 
 function forumPostElement(post) {
     const article = document.createElement("article");
-    article.className = "card forum-post";
+    article.className = "forum-post";
     article.classList.toggle("forum-post-pinned", post.pinned);
     article.dataset.postId = post.id;
 
@@ -1823,6 +1833,7 @@ function updateForumAvailability() {
     const closed = state.settings?.forumOpen === false;
     const wasClosed = state.forumClosed === true;
     state.forumClosed = closed;
+    if (closed) $("#post-dialog").close();
     $("#forum-closed").classList.toggle("hidden", !closed);
     $("#forum-view .forum-layout").classList.toggle("hidden", closed);
     if (wasClosed !== closed) state.forumLoaded = false;
@@ -1845,8 +1856,7 @@ async function loadForum() {
         else {
             posts.forEach((post) => feed.append(forumPostElement(post)));
             requestAnimationFrame(measurePostText);
-            CampusMotion.list(feed.children);
-        }
+                }
         state.forumLoaded = true;
     } catch (error) {
         if (!state.forumLoaded) feed.replaceChildren(emptyForum("Posts could not be loaded / 帖子暂时无法加载"));
@@ -2154,7 +2164,10 @@ $("#auth-dialog").addEventListener("click", (event) => {
     if (event.target === event.currentTarget) event.currentTarget.close();
 });
 document.addEventListener("click", (event) => {
-    if (event.target.closest(".login-required")) openAuthDialog("Sign in to join the conversation. / 登录后即可参与互动");
+    if (event.target.closest(".login-required")) {
+        event.target.closest("dialog")?.close();
+        openAuthDialog();
+    }
     if (!event.target.closest(".header-account")) closeAccountMenu();
 });
 document.addEventListener("keydown", (event) => {
@@ -2396,7 +2409,23 @@ document.addEventListener("campus:gpa-session", (event) => {
     }
     updateAuthUI();
 });
-$("#forum-melody-link").addEventListener("click", () => switchService("melody"));
+const postDialog = $("#post-dialog");
+$("#open-post-dialog").addEventListener("click", () => {
+    if (!state.user || state.forumClosed) return;
+    postDialog.showModal();
+    $("#post-content").focus({ preventScroll: true });
+});
+$("#close-post-dialog").addEventListener("click", () => postDialog.close());
+postDialog.addEventListener("click", event => {
+    if (event.target === postDialog && !$("#submit-post").disabled) postDialog.close();
+});
+postDialog.addEventListener("cancel", event => {
+    if ($("#submit-post").disabled) event.preventDefault();
+});
+postDialog.addEventListener("close", () => {
+    $("#post-video-preview-video").pause();
+    if (state.user && state.activeService === "forum") $("#open-post-dialog").focus({ preventScroll: true });
+});
 $("#forum-moderation-link").addEventListener("click", openModerationDialog);
 $("#close-moderation").addEventListener("click", () => $("#moderation-dialog").close());
 $("#refresh-moderation").addEventListener("click", loadModerationQueue);
@@ -2411,7 +2440,7 @@ $("#forum-refresh").addEventListener("click", async () => {
 $("#post-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const controls = [...form.querySelectorAll("button")];
+    const controls = [...postDialog.querySelectorAll("button:enabled, input:enabled, textarea:enabled")];
     controls.forEach((control) => { control.disabled = true; });
     const videoFile = state.postVideo?.file || null;
     $("#post-error").textContent = "";
@@ -2436,6 +2465,7 @@ $("#post-form").addEventListener("submit", async (event) => {
         clearPostImage();
         clearPostVideo();
         $("#post-length").textContent = "0";
+        postDialog.close();
         await loadForum();
         if (post.moderationStatus === "APPROVED") {
             toast("AI approved. Posted to Campus Forum / AI 审核通过，帖子已发布");

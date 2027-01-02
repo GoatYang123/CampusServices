@@ -3,42 +3,55 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#f5f5f7">
-    <meta name="description" content="Campus GPA Calculator — enter an individual weight for every quiz, assignment, project, test and final exam.">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="description" content="OSSD GPA Calculator — enter an individual weight for every quiz, assignment, project, test and final exam.">
     <title>GPA 成绩计算器 · 校园服务</title>
-    <link rel="icon" href="/favicon.svg?v=1.3.8" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css?v=1.3.8&amp;r=20261223-skins">
-    <link rel="stylesheet" href="/gpa.css?v=1.3.8&amp;r=20261223-gpa-drag">
-    <link rel="stylesheet" href="/design.css?v=1.3.8&amp;r=20261229-original-blue-home">
+    <link rel="icon" href="/favicon.svg?v=1.3.8&amp;r=campus-ui-3" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=1.3.8&amp;r=campus-ui-3">
+    <link rel="stylesheet" href="/gpa.css?v=1.3.8&amp;r=campus-ui-3">
     <script src="/turnstile.js?v=1.3.8" defer></script>
-    <script src="/motion.js?v=1.3.8&amp;r=20261226-forum-toggle" defer></script>
-    <script src="/navigation.js?v=1.3.8&amp;r=20261226-forum-toggle" defer></script>
-    <link rel="stylesheet" href="/student-access.css?v=1.3.8&amp;r=password-feed">
+    <script src="/motion.js?v=1.3.8&amp;r=campus-ui-3" defer></script>
+    <script src="/navigation.js?v=1.3.8&amp;r=campus-ui-3" defer></script>
+    <link rel="stylesheet" href="/student-access.css?v=1.3.8&amp;r=campus-ui-3">
     <script src="/student-password.js?v=1.3.8&amp;r=set-password" defer></script>
-    <script src="/gpa.js?v=1.3.8&amp;r=student-password" defer></script>
-    <script src="/skin.js?v=1.3.8&amp;r=20261230-classic-backgrounds" defer></script>
-    <script src="/background.js?v=1.3.8&amp;r=20261230-classic-backgrounds" defer></script>
+    <script src="/gpa.js?v=1.3.8&amp;r=campus-ui-3" defer></script>
+    <script src="/skin.js?v=1.3.8&amp;r=campus-ui-3" defer></script>
+    <link rel="stylesheet" href="/design.css?v=1.3.8&amp;r=campus-ui-5">
 </head>
 <body class="student-page gpa-page" data-skin="LIGHT">
-<canvas class="ambient-background" aria-hidden="true"></canvas>
 <header class="site-header">
     <div class="header-inner">
         <a class="brand" href="/" aria-label="校园服务首页 / Campus Services home">
-            <img class="brand-mark brand-logo" src="/favicon.svg?v=1.3.8" alt="" aria-hidden="true">
+            <img class="brand-mark brand-logo" src="/favicon.svg?v=1.3.8&amp;r=campus-ui-3" alt="" aria-hidden="true">
             <span><strong>校园服务</strong><small>Campus Services</small></span>
         </a>
         <nav class="header-actions" id="primary-navigation" aria-label="Quick navigation / 快捷导航">
             <span class="segmented-indicator top-nav-indicator" aria-hidden="true"></span>
+            <a class="text-button" href="/">Home <span class="nav-zh">主页</span></a>
             <a class="text-button" href="/?view=forum">Forum <span class="nav-zh">校园论坛</span></a>
             <a class="text-button" href="/?view=melody">Melody <span class="nav-zh">校园点歌台</span></a>
             <a class="text-button" href="/?view=volunteer">Volunteer <span class="nav-zh">志愿服务</span></a>
+            <a class="text-button" href="/?view=cafeteria">Cafeteria <span class="nav-zh">食堂每日菜品</span></a>
             <a class="text-button gpa-current active" href="/gpa.html" aria-current="page">GPA <span class="nav-zh">成绩计算器</span></a>
-            <a class="text-button" href="/?view=guidelines">Song guide <span class="nav-zh">点歌须知</span></a>
             <a class="text-button" href="/?view=updates">Updates <span class="nav-zh">版本更新</span></a>
         </nav>
-        <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="Open navigation / 打开导航" aria-expanded="false" aria-controls="primary-navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <div class="header-account">
+            <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="Open navigation / 打开导航" aria-expanded="false" aria-controls="primary-navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+            <button id="gpa-open-login" class="header-login-button" type="button" aria-haspopup="dialog">Sign in <span class="button-zh">登录</span></button>
+        </div>
     </div>
 </header>
+<dialog class="rules-dialog" id="gpa-login-dialog" aria-labelledby="gpa-login-title">
+    <button type="button" class="dialog-close" aria-label="Close / 关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2 id="gpa-login-title">Sign in <span class="label-zh">学生登录</span></h2>
+    <form id="gpa-login-form" class="gpa-login-form stack-form" novalidate>
+        <div><label for="gpa-student-name-input">Student name <span class="label-zh">学生姓名</span></label><input id="gpa-student-name-input" name="name" maxlength="80" autocomplete="username" placeholder="Name on the roster / 名单内姓名" required></div>
+        <div><label for="gpa-password">Password <span class="label-zh">密码</span></label><input id="gpa-password" type="password" name="password" autocomplete="current-password" maxlength="128" placeholder="If set / 未设置可留空"></div>
+        <div class="turnstile-field"><div id="gpa-turnstile" class="turnstile-widget"></div></div>
+        <button id="gpa-login-button" class="primary-button" type="submit">Sign in <span class="button-zh">登录</span></button>
+        <p class="form-error" id="gpa-login-error" role="alert"></p>
+    </form>
+</dialog>
 <button type="button" id="password-banner" class="password-banner hidden" aria-haspopup="dialog">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3.5 5.5v6.3c0 5.1 4.1 8.6 8.5 10.2 4.4-1.6 8.5-5.1 8.5-10.2V5.5L12 2ZM12 9v4m0 3v.1"/></svg>
     <span>您未设置密码，<strong>点击去设置</strong></span>
@@ -46,7 +59,7 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
 </button>
 <dialog id="password-dialog" class="rules-dialog password-dialog" aria-labelledby="password-title">
-    <button id="close-password" class="dialog-close" type="button" aria-label="Close / 关闭">×</button>
+    <button id="close-password" class="dialog-close" type="button" aria-label="Close / 关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h2 id="password-title"></h2>
     <p class="muted" id="password-owner"></p>
     <form id="password-form" class="stack-form">
@@ -57,7 +70,7 @@
         <input id="new-password" type="password" name="newPassword" autocomplete="new-password" minlength="8" maxlength="128" required placeholder="8–128 characters / 8–128 个字符">
         <label for="confirm-password">Confirm password <span class="label-zh">确认密码</span></label>
         <input id="confirm-password" type="password" name="confirmPassword" autocomplete="new-password" minlength="8" maxlength="128" required>
-        <p class="field-hint">Use this password next time you sign in. / 下次登录时需要输入此密码。</p>
+
         <button type="submit" class="primary-button full-width">Save password <span class="button-zh">保存密码</span></button>
         <p class="form-error" id="password-error" role="alert"></p>
     </form>
@@ -66,25 +79,16 @@
 <main class="page-shell gpa-shell">
     <section class="gpa-hero" aria-labelledby="gpa-title">
         <div>
-            <p class="eyebrow">OSSD GRADE PLANNER</p>
-            <h1 id="gpa-title">Every mark.<br><span>Every weight.</span></h1>
-            <p class="hero-zh">每一项成绩，都有它自己的分量。</p>
+            <h1 id="gpa-title">GPA calculator</h1>
+            <p class="hero-zh">成绩计算器</p>
         </div>
-        <p>Start with the assessments you know. Your current grade uses completed work only, and the forecast guides your next step.<span>先填写已知项目即可。当前成绩只计算已完成部分，目标预测会告诉你后续需要努力达到的水平。</span></p>
     </section>
 
-    <section class="card gpa-account" aria-labelledby="storage-title">
+    <section class="gpa-account" hidden aria-labelledby="storage-title">
         <div class="gpa-account-intro">
-            <p class="eyebrow">PRIVATE GRADE STORAGE</p>
-            <h2 id="storage-title">Your grades, ready next time.</h2>
-            <p class="section-zh">登录后按课程保存，下次继续录入。</p>
+            <h2 id="storage-title">Saved courses</h2>
+            <p class="section-zh">已保存课程</p>
         </div>
-        <form id="gpa-login-form" class="gpa-login-form" novalidate>
-            <div><label for="gpa-student-name-input">Student name <span class="label-zh">学生姓名</span></label><input id="gpa-student-name-input" name="name" maxlength="80" autocomplete="username" placeholder="Name on the roster / 名单内姓名" required></div>
-            <div><label for="gpa-password">Password <span class="label-zh">密码</span></label><input id="gpa-password" type="password" name="password" autocomplete="current-password" maxlength="128" placeholder="If set / 未设置可留空"></div>
-            <div class="turnstile-field"><div id="gpa-turnstile" class="turnstile-widget"></div></div>
-            <button id="gpa-login-button" class="secondary-button" type="submit">Sign in to save <span class="button-zh">登录并保存成绩</span></button>
-        </form>
         <div id="gpa-student-panel" class="gpa-student-panel hidden">
             <div class="gpa-signed-in"><small>Signed in / 当前学生</small><strong id="gpa-student-name"></strong></div>
             <div class="gpa-course-picker">
@@ -102,13 +106,13 @@
     <div class="gpa-layout">
         <section class="card gpa-form-card" aria-labelledby="planner-title">
             <div class="section-heading">
-                <div><p class="eyebrow">COURSE DETAILS</p><h2 id="planner-title">Assessment planner</h2><p class="section-zh">课程成绩计算</p></div>
-                <span id="weight-status" class="weight-status">0% planned · 100% unassigned</span>
+                <div><h2 id="planner-title">Assessment planner</h2><p class="section-zh">课程成绩计算</p></div>
+                <span id="weight-status" class="weight-status"></span>
             </div>
             <form id="gpa-form" novalidate>
                 <div class="form-two-columns gpa-course-fields">
-                    <div><label for="subject">Subject <span class="label-zh">课程名称</span></label><input id="subject" maxlength="80" value="ICS3U" autocomplete="off" required></div>
-                    <div><label for="target">Target grade <span class="label-zh">目标成绩（%）</span></label><input id="target" type="number" min="0" max="100" step="0.01" value="80" required></div>
+                    <div><label for="subject">Subject <span class="label-zh">课程名称</span></label><input id="subject" maxlength="80" autocomplete="off" required></div>
+                    <div><label for="target">Target grade <span class="label-zh">目标成绩（%）</span></label><input id="target" type="number" min="0" max="100" step="0.01" required></div>
                 </div>
 
                 <div class="assessment-head" aria-hidden="true"><span></span><span>Item / 项目</span><span>Category / 类别</span><span>Weight % / 权重</span><span>Score % / 分数</span><span></span></div>
@@ -120,14 +124,14 @@
                 </div>
                 <p id="gpa-error" class="form-error" role="alert"></p>
                 <div class="gpa-submit-actions">
-                    <button id="save-grades-button" class="secondary-button" type="button" disabled>Save to server <span class="button-zh">保存到服务器</span></button>
+                    <button id="save-grades-button" hidden class="secondary-button" type="button" disabled>Save to server <span class="button-zh">保存到服务器</span></button>
                     <button id="calculate-button" class="primary-button" type="submit"><span>Calculate my grade <span class="button-zh">计算当前成绩</span></span><span aria-hidden="true">→</span></button>
                 </div>
-                <p id="save-status" class="save-status" role="status">Sign in to save this course on the server. / 登录后可保存这门课程。</p>
+                <p id="save-status" class="save-status" role="status">Sign in to save courses. / 登录后可保存课程。</p>
             </form>
         </section>
 
-        <aside class="gpa-results" aria-live="polite">
+        <aside class="gpa-results" hidden aria-live="polite">
             <section class="gpa-result-main">
                 <p class="eyebrow">CURRENT WEIGHTED GRADE</p>
                 <div class="grade-line"><strong id="current-grade">—</strong><span>%</span><b id="grade-level">Level —</b></div>
@@ -137,7 +141,7 @@
             </section>
             <section class="card target-card">
                 <p class="eyebrow">TARGET FORECAST</p>
-                <h2 id="target-heading">Plan your next step.</h2>
+                <h2 id="target-heading">Target grade</h2>
                 <p id="target-message" class="section-zh">输入成绩后，这里会显示目标预测。</p>
                 <div class="required-grade"><strong id="required-grade">—</strong><span>%</span></div>
                 <p id="required-label">Required average on remaining work</p>

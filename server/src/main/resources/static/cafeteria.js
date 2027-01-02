@@ -102,7 +102,7 @@ window.CampusCafeteria = (() => {
         $cafeteria("#cafeteria-photo-count").textContent = String(photoCount);
         $cafeteria("#cafeteria-comment-count").textContent = String(commentCount);
         $cafeteria("#cafeteria-menu-caption").textContent = local.week
-            ? `${local.week.weekStart} 至 ${local.week.weekEnd} · 每周表格菜单，同学们分享真实菜品图片`
+            ? `${local.week.weekStart} 至 ${local.week.weekEnd}`
             : "选择周次查看菜单";
         if (!dishes.length) {
             list.append(emptyMessage(`${local.selectedDate} 没有菜品。可选择本周其他日期查看。 / No dishes are listed for this day.`));

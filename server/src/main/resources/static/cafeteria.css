@@ -3,99 +3,99 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 28px;
-    margin-bottom: 20px;
-    padding: 28px 30px;
+    gap: 32px;
+    margin-bottom: 24px;
+    padding: 32px 32px;
 }
-.cafeteria-toolbar h2 { margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -.035em; }
+.cafeteria-toolbar h2 { margin: 0; font-size: var(--text-display); line-height: 1.2; letter-spacing: -.035em; }
 .cafeteria-toolbar .eyebrow { margin-bottom: 8px; }
-.cafeteria-date-actions { display: grid; grid-template-columns: minmax(150px, 1fr); gap: 9px; flex-shrink: 0; width: min(280px, 100%); }
-.cafeteria-date-actions label { font-size: 12px; font-weight: 600; }
+.cafeteria-date-actions { display: grid; grid-template-columns: minmax(150px, 1fr); gap: 8px; flex-shrink: 0; width: min(280px, 100%); }
+.cafeteria-date-actions label { font-size: var(--text-small); font-weight: 600; }
 .cafeteria-date-actions .secondary-button { width: 100%; }
-.cafeteria-week-navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-.cafeteria-week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin: 4px 0 20px; }
-.cafeteria-week-day { min-width: 0; min-height: 66px; padding: 10px 8px; border: 1px solid var(--glass-edge); border-radius: 15px; background: var(--glass-sheen), var(--glass-tint); color: var(--color-text); text-align: center; }
+.cafeteria-week-navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cafeteria-week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 8px 0 24px; }
+.cafeteria-week-day { min-width: 0; min-height: 66px; padding: 8px 8px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: var(--color-text); text-align: center; }
 .cafeteria-week-day strong, .cafeteria-week-day small { display: block; }
-.cafeteria-week-day small { margin-top: 5px; color: var(--color-muted); font-size: 10px; }
+.cafeteria-week-day small { margin-top: 8px; color: var(--color-muted); font-size: var(--text-small); }
 .cafeteria-week-day.active { border-color: var(--color-accent); background: var(--primitive-blue-soft); color: var(--color-accent); }
 .cafeteria-week-day:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-.cafeteria-meal-section + .cafeteria-meal-section { margin-top: 30px; }
-.cafeteria-meal-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 2px 14px; padding-bottom: 10px; border-bottom: 1px solid var(--color-border); }
-.cafeteria-meal-heading h3 { margin: 0; font-size: 21px; }
+.cafeteria-meal-section + .cafeteria-meal-section { margin-top: 32px; }
+.cafeteria-meal-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 8px 16px; padding-bottom: 8px; border-bottom: 1px solid var(--color-border); }
+.cafeteria-meal-heading h3 { margin: 0; font-size: var(--text-heading); }
 .cafeteria-meal-heading small { color: var(--color-muted); }
 .admin-cafeteria-meal-heading td { background: var(--color-well); color: var(--color-accent); }
-.cafeteria-dish-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 22px; }
+.cafeteria-dish-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 24px; }
 .cafeteria-dish-card { min-width: 0; overflow: hidden; }
 .cafeteria-dish-open { width: 100%; min-height: 260px; padding: 0; border: 0; background: transparent; color: var(--color-text); text-align: left; }
 .cafeteria-dish-visual { position: relative; display: grid; place-items: center; width: 100%; height: 210px; overflow: hidden; background: var(--color-well); color: var(--color-muted); }
 .cafeteria-dish-visual img { width: 100%; height: 100%; object-fit: cover; transition: transform .25s ease-out; }
 .cafeteria-dish-open:hover .cafeteria-dish-visual img { transform: scale(1.035); }
-.cafeteria-photo-placeholder { padding: 24px; font-size: 13px; text-align: center; }
-.cafeteria-dish-copy { display: flex; flex-direction: column; padding: 20px 22px 22px; }
-.cafeteria-dish-copy strong { font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
-.cafeteria-dish-copy small { margin-top: 7px; color: var(--color-muted); }
-.cafeteria-card-action { margin-top: 16px; color: var(--color-accent); font-size: 12px; font-weight: 650; }
-.cafeteria-public-note { margin: 26px 4px; color: var(--color-muted); font-size: 12px; line-height: 1.8; }
+.cafeteria-photo-placeholder { padding: 24px; font-size: var(--text-base); text-align: center; }
+.cafeteria-dish-copy { display: flex; flex-direction: column; padding: 24px 24px 24px; }
+.cafeteria-dish-copy strong { font-size: var(--text-heading); line-height: 1.35; overflow-wrap: anywhere; }
+.cafeteria-dish-copy small { margin-top: 8px; color: var(--color-muted); }
+.cafeteria-card-action { margin-top: 16px; color: var(--color-accent); font-size: var(--text-small); font-weight: 650; }
+.cafeteria-public-note { margin: 24px 8px; color: var(--color-muted); font-size: var(--text-small); line-height: 1.8; }
 .cafeteria-dish-dialog { width: min(900px, calc(100% - 32px)); max-height: 88dvh; overflow-y: auto; }
-.cafeteria-detail-section { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--color-border); }
+.cafeteria-detail-section { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--color-border); }
 .cafeteria-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
-.cafeteria-detail-heading h3 { margin: 0; font-size: 18px; }
-.cafeteria-detail-heading h3 .section-zh { display: inline; margin-left: 6px; font-size: 13px; }
-.cafeteria-detail-heading > span { color: var(--color-muted); font-size: 11px; }
-.cafeteria-photo-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.cafeteria-gallery-item { min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); color: var(--color-muted); text-align: left; }
+.cafeteria-detail-heading h3 { margin: 0; font-size: var(--text-heading); }
+.cafeteria-detail-heading h3 .section-zh { display: inline; margin-left: 8px; font-size: var(--text-base); }
+.cafeteria-detail-heading > span { color: var(--color-muted); font-size: var(--text-small); }
+.cafeteria-photo-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.cafeteria-gallery-item { min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); color: var(--color-muted); text-align: left; }
 .cafeteria-gallery-item img { display: block; width: 100%; height: 170px; object-fit: cover; }
-.cafeteria-gallery-item span { display: block; padding: 9px 11px; font-size: 11px; overflow-wrap: anywhere; }
-.cafeteria-upload-form, .cafeteria-comment-form { display: grid; gap: 12px; margin-top: 18px; padding: 18px; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-background); }
-.cafeteria-upload-form label, .cafeteria-comment-form label { font-size: 13px; font-weight: 650; }
-.cafeteria-upload-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
-.cafeteria-upload-row input { min-width: 0; height: auto; min-height: 48px; padding: 9px 12px; }
-.cafeteria-phrase-list { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 16px; }
-.cafeteria-phrase-button { min-height: 48px; padding: 0 16px; border: 1px solid var(--color-border); border-radius: 980px; background: var(--color-surface); color: var(--color-text); font-size: 13px; }
+.cafeteria-gallery-item span { display: block; padding: 8px 8px; font-size: var(--text-small); overflow-wrap: anywhere; }
+.cafeteria-upload-form, .cafeteria-comment-form { display: grid; gap: 16px; margin-top: 16px; padding: 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-background); }
+.cafeteria-upload-form label, .cafeteria-comment-form label { font-size: var(--text-base); font-weight: 650; }
+.cafeteria-upload-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+.cafeteria-upload-row input { min-width: 0; height: auto; min-height: 48px; padding: 8px 16px; }
+.cafeteria-phrase-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.cafeteria-phrase-button { min-height: 48px; padding: 0 16px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: var(--color-text); font-size: var(--text-base); }
 .cafeteria-dish-dialog .dialog-close, .cafeteria-moderation-dialog .dialog-close { min-width: 48px; min-height: 48px; }
 .cafeteria-phrase-button:hover:not(:disabled) { border-color: var(--color-accent); background: var(--primitive-blue-soft); color: var(--color-accent); }
 .cafeteria-comment-form .primary-button { justify-self: start; }
-.cafeteria-comment-list { display: grid; gap: 10px; margin-top: 18px; }
-.cafeteria-comment { padding: 15px 17px; border: 1px solid var(--color-border); border-radius: 15px; background: var(--color-surface); }
-.cafeteria-comment > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.cafeteria-comment strong { font-size: 13px; }
-.cafeteria-comment time { color: var(--color-muted); font-size: 11px; }
-.cafeteria-comment p { margin: 7px 0 0; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
-.cafeteria-moderation-item { display: grid; gap: 14px; padding: 20px; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-surface); }
-.cafeteria-moderation-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.cafeteria-comment-list { display: grid; gap: 8px; margin-top: 16px; }
+.cafeteria-comment { padding: 16px 16px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); }
+.cafeteria-comment > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.cafeteria-comment strong { font-size: var(--text-base); }
+.cafeteria-comment time { color: var(--color-muted); font-size: var(--text-small); }
+.cafeteria-comment p { margin: 8px 0 0; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cafeteria-moderation-item { display: grid; gap: 16px; padding: 24px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+.cafeteria-moderation-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .cafeteria-moderation-heading span, .cafeteria-moderation-item > small { color: var(--color-muted); line-height: 1.6; }
-.cafeteria-moderation-image { width: min(100%, 480px); max-height: 420px; border-radius: 14px; object-fit: contain; background: var(--color-well); }
-.cafeteria-moderation-content { margin: 0; font-size: 17px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.cafeteria-moderation-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.cafeteria-moderation-actions .table-button { min-height: 44px; padding: 0 18px; }
+.cafeteria-moderation-image { width: min(100%, 480px); max-height: 420px; border-radius: 8px; object-fit: contain; background: var(--color-well); }
+.cafeteria-moderation-content { margin: 0; font-size: var(--text-heading); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cafeteria-moderation-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cafeteria-moderation-actions .table-button { min-height: 44px; padding: 0 16px; }
 
 /* 后台菜单与评价词。 */
-.admin-cafeteria-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
-.admin-cafeteria-card { padding: 26px; }
+.admin-cafeteria-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.admin-cafeteria-card { padding: 24px; }
 .admin-cafeteria-card h2, .admin-cafeteria-card h3 { margin: 0; }
-.admin-cafeteria-card form { margin-top: 20px; }
+.admin-cafeteria-card form { margin-top: 24px; }
 .admin-cafeteria-week-card { grid-column: 1 / -1; min-width: 0; }
 #admin-cafeteria-week-form { min-width: 0; }
-.admin-cafeteria-week-controls { display: grid; grid-template-columns: auto minmax(190px, 1fr) auto; align-items: end; gap: 14px; }
-.admin-cafeteria-week-controls label { align-self: center; font-size: 12px; font-weight: 650; }
+.admin-cafeteria-week-controls { display: grid; grid-template-columns: auto minmax(190px, 1fr) auto; align-items: end; gap: 16px; }
+.admin-cafeteria-week-controls label { align-self: center; font-size: var(--text-small); font-weight: 650; }
 .admin-cafeteria-week-controls input { min-width: 0; min-height: 48px; }
-.admin-cafeteria-week-table-wrap { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; border: 1px solid var(--color-border); border-radius: 16px; }
+.admin-cafeteria-week-table-wrap { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; border: 1px solid var(--color-border); border-radius: 12px; }
 .admin-cafeteria-week-table { width: 100%; min-width: 560px; border-collapse: collapse; table-layout: fixed; }
-.admin-cafeteria-week-table th, .admin-cafeteria-week-table td { padding: 10px 12px; border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: middle; }
-.admin-cafeteria-week-table thead th { background: var(--color-background); color: var(--color-muted); font-size: 12px; }
+.admin-cafeteria-week-table th, .admin-cafeteria-week-table td { padding: 8px 16px; border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: middle; }
+.admin-cafeteria-week-table thead th { background: var(--color-background); color: var(--color-muted); font-size: var(--text-small); }
 .admin-cafeteria-week-table thead th:first-child { width: 145px; }
 .admin-cafeteria-week-table thead th:last-child { width: 92px; }
 .admin-cafeteria-week-table tbody th { background: var(--color-background); }
 .admin-cafeteria-week-table tbody th strong, .admin-cafeteria-week-table tbody th time { display: block; }
-.admin-cafeteria-week-table tbody th time { margin-top: 6px; color: var(--color-muted); font-size: 11px; font-weight: 500; }
+.admin-cafeteria-week-table tbody th time { margin-top: 8px; color: var(--color-muted); font-size: var(--text-small); font-weight: 500; }
 .admin-cafeteria-week-table .admin-cafeteria-day-start > * { border-top: 2px solid var(--color-border); }
 .admin-cafeteria-dish-input { width: 100%; min-width: 0; min-height: 46px; margin: 0; }
 .admin-cafeteria-dish-action { text-align: center !important; }
-.admin-cafeteria-dish-action .table-button { min-width: 64px; min-height: 44px; padding: 0 10px; }
-.admin-cafeteria-add-row td { padding: 8px 12px; }
+.admin-cafeteria-dish-action .table-button { min-width: 64px; min-height: 44px; padding: 0 8px; }
+.admin-cafeteria-add-row td { padding: 8px 16px; }
 .admin-cafeteria-add-row .secondary-button { min-height: 44px; }
-.admin-cafeteria-phrase-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
-.admin-cafeteria-phrase-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 7px 10px 7px 15px; border: 1px solid var(--color-border); border-radius: 13px; }
+.admin-cafeteria-phrase-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.admin-cafeteria-phrase-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 8px 8px 16px; border: 1px solid var(--color-border); border-radius: 8px; }
 .admin-cafeteria-phrase-row strong { overflow-wrap: anywhere; }
 .admin-cafeteria-phrase-row .table-button { flex-shrink: 0; min-height: 44px; }
 
@@ -105,28 +105,28 @@
     .admin-cafeteria-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-    .cafeteria-toolbar { align-items: stretch; flex-direction: column; padding: 22px 18px; }
-    .cafeteria-toolbar h2 { font-size: 24px; }
+    .cafeteria-toolbar { align-items: stretch; flex-direction: column; padding: 24px 16px; }
+    .cafeteria-toolbar h2 { font-size: var(--text-heading); }
     .cafeteria-date-actions { width: 100%; }
     .cafeteria-week-days { gap: 8px; }
-    .cafeteria-week-day { min-height: 62px; padding: 8px 4px; }
-    .cafeteria-dish-grid { grid-template-columns: 1fr; gap: 14px; }
+    .cafeteria-week-day { min-height: 62px; padding: 8px 8px; }
+    .cafeteria-dish-grid { grid-template-columns: 1fr; gap: 16px; }
     .cafeteria-dish-open { min-height: 0; }
     .cafeteria-dish-visual { height: 220px; }
     .cafeteria-dish-dialog { width: calc(100% - 20px); max-height: 92dvh; }
-    .cafeteria-photo-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .cafeteria-photo-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .cafeteria-gallery-item img { height: 130px; }
-    .cafeteria-detail-heading { align-items: flex-start; flex-direction: column; gap: 4px; }
+    .cafeteria-detail-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
     .cafeteria-upload-row { grid-template-columns: 1fr; }
     .cafeteria-upload-row .primary-button, .cafeteria-comment-form .primary-button { width: 100%; }
-    .cafeteria-phrase-button { flex: 1 1 calc(50% - 9px); padding: 0 10px; }
+    .cafeteria-phrase-button { flex: 1 1 calc(50% - 9px); padding: 0 8px; }
     .cafeteria-moderation-heading { flex-direction: column; }
     .cafeteria-moderation-actions { display: grid; grid-template-columns: 1fr 1fr; }
-    .admin-cafeteria-card { padding: 22px 18px; }
+    .admin-cafeteria-card { padding: 24px 16px; }
     .admin-cafeteria-week-controls { grid-template-columns: 1fr 1fr; align-items: stretch; }
     .admin-cafeteria-week-controls label { grid-column: 1 / -1; }
     .admin-cafeteria-week-controls input { grid-column: 1 / -1; width: 100%; }
-    .admin-cafeteria-week-controls .secondary-button { width: 100%; padding-left: 10px; padding-right: 10px; }
+    .admin-cafeteria-week-controls .secondary-button { width: 100%; padding-left: 8px; padding-right: 8px; }
     .admin-cafeteria-phrase-list { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
